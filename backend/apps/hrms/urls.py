@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.urls import path
 
+from .views.expense_payment import ExpenseMarkPaidView
 from .views import (
     BirthdaySettingsView,
     BirthdayView,
@@ -94,6 +95,7 @@ urlpatterns = [
     path('expenses/status/',                       ExpenseStatusListView.as_view(),   name='expense-statuses'),
     path('expenses/stats/',                          ExpenseStatsView.as_view(),        name='expense-stats'),
     path('expenses/<int:expense_number>/',            ExpenseDetailView.as_view(),     name='expense-detail'),
+    path('expenses/<int:expense_number>/mark-paid/',  ExpenseMarkPaidView.as_view(),   name='expense-mark-paid'),
 
     # Leave — policy
     path('leave/rules/',                 LeaveRuleSettingsView.as_view(), name='leave-rules'),

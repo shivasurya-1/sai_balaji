@@ -2968,6 +2968,8 @@ class EmployeeDocument(models.Model):
                                 related_name='+',
                             )
     verified_at           = models.DateTimeField(null=True, blank=True)
+    # Levels passed in the Branch Admin -> Admin -> SuperAdmin approval (services_document_approval); 3 means verified.
+    approval_stage        = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         db_table = 'hrms_employee_documents'
@@ -3175,6 +3177,7 @@ from apps.accounts.models_asset_v2b import AssetRequest, AssetDepreciationRule  
 # Imported last so Django registers it with the app; kept in its own module
 # because models.py is already far beyond a reasonable file length.
 from .models_personnel_action import PersonnelActionRequest  # noqa: E402,F401
+from .models_document_approval import DocumentApprovalStep  # noqa: E402,F401
 
 # Edit Record panel drafts (additive) — see models_edit_draft.py.
 from .models_edit_draft import EmployeeEditDraft  # noqa: E402,F401

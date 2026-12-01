@@ -307,12 +307,18 @@ export const API = {
     submissionDetail: (id: string) => `/document-submissions/${id}/`,
   },
 
+  documentApprovals: {
+    list: "/document-approvals/",
+    detail: (docId: number) => `/document-approvals/${docId}/`,
+    decide: (docId: number) => `/document-approvals/${docId}/decide/`,
+  },
   expenses: {
     list: "/expenses/",
     stats: "/expenses/stats/",
     categories: "/expenses/categories/",
     updateStatus: "/expenses/status/",
     detail: (id: string) => `/expenses/${id}/`,
+    markPaid: (id: string) => `/expenses/${id}/mark-paid/`,
     approve: (id: string) => `/expenses/${id}/approve/`,
   },
 
@@ -637,6 +643,12 @@ export const API = {
     loanForeclose: (id: string) => `/payroll/loans/${id}/foreclose/`,
     loanEmiPostpone: (id: string) => `/payroll/loans/emis/${id}/postpone/`,
     loanTypes: "/payroll/loan-types/",
+    // Loan / advance requests: the employee asks, Admin approves and sets the EMI (which creates the loan)
+    myLoanRequests: "/payroll/my-loan-requests/",
+    cancelMyLoanRequest: (id: string) => `/payroll/my-loan-requests/${id}/cancel/`,
+    loanRequests: "/payroll/loan-requests/",
+    approveLoanRequest: (id: string) => `/payroll/loan-requests/${id}/approve/`,
+    rejectLoanRequest: (id: string) => `/payroll/loan-requests/${id}/reject/`,
     performanceHolds: "/payroll/performance-holds/",
     performanceHoldRelease: "/payroll/performance-holds/release/",
 

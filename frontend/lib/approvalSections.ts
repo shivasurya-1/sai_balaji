@@ -1,7 +1,7 @@
 // Which tabs the Approvals page shows. Pure, so every combination of permissions can be tested without a browser.
 // Each tab is gated by what its own workflow's API requires; the server still enforces all of it.
 
-export type ApprovalSectionKey = "overview" | "approvals" | "attendance" | "timesheets" | "personnel" | "face_registration";
+export type ApprovalSectionKey = "overview" | "approvals" | "attendance" | "timesheets" | "personnel" | "face_registration" | "documents";
 
 export interface ApprovalAccess {
   /** leave / expense / WFH / separation / regularization approvals (Team Approvals). */
@@ -16,6 +16,8 @@ export interface ApprovalAccess {
   /** hr_help.respond, or full access (superuser / settings.edit): the queue of every employee's HR Help ticket, profile corrections
    *  included. It is a row of the My Approvals overview (opened in place), not a tab of its own. */
   canRespondHrHelp?: boolean;
+  /** documents.verify_branch / documents.verify_admin or SuperAdmin: the three-level employee document approval. */
+  canApproveDocuments?: boolean;
 }
 
 export interface ApprovalSection {
@@ -35,6 +37,7 @@ export function approvalSectionsFor(access: ApprovalAccess): ApprovalSection[] {
     ...(access.canApproveAttendance ? [{ key: "attendance" as const, label: "Attendance Approval", icon: "ti-calendar-check" }] : []),
     ...(access.canApproveTimesheets ? [{ key: "timesheets" as const, label: "Timesheets", icon: "ti-clock-check" }] : []),
     ...(access.canSeePersonnel ? [{ key: "personnel" as const, label: "Personnel Actions", icon: "ti-bolt" }] : []),
+    ...(access.canApproveDocuments ? [{ key: "documents" as const, label: "Documents", icon: "ti-file-check" }] : []),
     ...(access.canApproveFace ? [{ key: "face_registration" as const, label: "Face Registration", icon: "ti-face-id" }] : []),
   ];
   // The overview is the front door to the others: only worth showing when there is something to open.

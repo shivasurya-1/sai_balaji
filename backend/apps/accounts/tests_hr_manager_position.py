@@ -6,7 +6,7 @@ Access follows the seat a person holds today. An administrator sets what the HR 
 gets those capabilities, only while the placement covers today. Nothing here is role based and nothing looks at a title.
 
 Capabilities mapped to the EXISTING keys: view / create (hire) / edit employees, manage / approve onboarding, view
-attendance, approve leave. "Manage leave policies" has no dedicated key: policy writes accept `leave.approve` today.
+attendance, approve leave. Leave policy writes need settings.edit or leave_rules.manage (not part of this set).
 Payroll, system settings and permission administration are NOT part of the set.
 """
 from __future__ import annotations
@@ -44,7 +44,7 @@ def capability_probes(target: User) -> list[tuple]:
         ('onboarding.approve', 'get', '/api/onboarding/approvals/', None),
         ('attendance.view', 'get', '/api/attendance/records/', None),
         ('leave.approve', 'post', f'/api/leave/requests/{ZERO}/approve/', {'action': 'approve'}),
-        ('manage leave policies', 'put', '/api/leave/policy/casual/', {}),
+        # Leave policies need settings.edit or leave_rules.manage (Sai Balaji), not leave.approve.
     ]
 
 
@@ -114,7 +114,7 @@ class HrManagerPositionTests(TestCase):
         self._assert_capabilities(self.hr_employee, set())  # before the assignment: nothing
         employee = self._hr_manager()
         self._assert_capabilities(employee, {'employees.view', 'employees.create', 'employees.edit', 'onboarding.edit',
-                                             'onboarding.approve', 'attendance.view', 'leave.approve', 'manage leave policies'})
+                                             'onboarding.approve', 'attendance.view', 'leave.approve'})
         granted = set(effective_permission_codenames(employee))
         self.assertTrue(set(HR_MANAGER_KEYS) <= granted)
         for key in NEVER_BY_DEFAULT:
@@ -126,7 +126,7 @@ class HrManagerPositionTests(TestCase):
         keys = [key for key in HR_MANAGER_KEYS if key != 'onboarding.approve']
         employee = self._hr_manager(keys=keys)
         self._assert_capabilities(employee, {'employees.view', 'employees.create', 'employees.edit', 'onboarding.edit',
-                                             'attendance.view', 'leave.approve', 'manage leave policies'})
+                                             'attendance.view', 'leave.approve'})
 
     def test_an_employee_without_an_assignment_is_denied_everywhere(self):
         self._hr_manager()  # the seat is configured and held by somebody else
@@ -231,7 +231,7 @@ class HrManagerPositionTests(TestCase):
 
     def test_existing_non_hr_seats_keep_working_and_stay_limited(self):
         lead = make_user('hrm_lead@test.com', role=make_role('hrm_lead', permission_codenames=['leave.approve', 'leave.view'], can_manage_team=True), employee_id='HM030', branch=BRANCH_A)
-        self._assert_capabilities(lead, {'leave.approve', 'manage leave policies'})
+        self._assert_capabilities(lead, {'leave.approve'})
         self._assert_capabilities(self.other_employee, set())
 
     def test_a_title_alone_grants_nothing_and_a_non_hr_title_with_the_rows_works(self):

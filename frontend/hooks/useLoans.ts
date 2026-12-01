@@ -3,7 +3,7 @@
 import { useFetch } from "@/hooks/useFetch";
 import { API } from "@/lib/api/endpoints";
 import clientApi from "@/lib/clientApi";
-import type { EmployeeLoanDetail, EmployeeLoan, LoanCreateRequest, LoanType } from "@/types/loans";
+import type { EmployeeLoanDetail, EmployeeLoan, LoanCreateRequest, LoanRequestRow, LoanType } from "@/types/loans";
 import type { Paginated } from "@/types/projects";
 
 export interface LoanFilters {
@@ -47,4 +47,30 @@ export async function forecloseLoan(loanId: string): Promise<void> {
 
 export async function postponeEmi(emiId: string): Promise<void> {
   await clientApi.post(API.payroll.loanEmiPostpone(emiId));
+}
+
+/** The signed-in employee's own loan / advance requests. */
+export function useMyLoanRequests() {
+  return useFetch<Paginated<LoanRequestRow>>(API.payroll.myLoanRequests);
+}
+
+/** Requests for Admin to decide (server-scoped). */
+export function useLoanRequests(status: string) {
+  return useFetch<Paginated<LoanRequestRow>>(`${API.payroll.loanRequests}${status ? `?status=${status}` : ""}`);
+}
+
+export async function askForLoan(request: { amount: string; reason: string; requested_installment: string | null }): Promise<void> {
+  await clientApi.post(API.payroll.myLoanRequests, request);
+}
+
+export async function cancelLoanRequest(id: string): Promise<void> {
+  await clientApi.post(API.payroll.cancelMyLoanRequest(id));
+}
+
+export async function approveLoanRequest(id: string, monthlyInstallment: string, disbursementDate: string): Promise<void> {
+  await clientApi.post(API.payroll.approveLoanRequest(id), { monthly_installment: monthlyInstallment, disbursement_date: disbursementDate });
+}
+
+export async function rejectLoanRequest(id: string, note: string): Promise<void> {
+  await clientApi.post(API.payroll.rejectLoanRequest(id), { note });
 }

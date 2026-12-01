@@ -81,6 +81,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'core.audit_middleware.WriteAuditMiddleware',   # audit rows for writes to views that keep none themselves
 ]
 
 ROOT_URLCONF = 'config.urls'

@@ -60,7 +60,14 @@ export default function PerformActionModal({ employee, onClose, onApplied, initi
   const canEdit  = usePermission("employees.edit");
   const canRaise = usePermission("employees.raise_action");
   const { showToast } = useToast();
-  const raisesRequest = !canEdit && canRaise && actionType !== "separation";
+  // Sai Balaji: a promotion needs one Admin / SuperAdmin approval, so anyone else (Head Office HR) raises it as a request.
+  // Mirrors services_personnel_actions.can_approve_promotions; the server refuses a direct designation change otherwise.
+  const holdsEmployeeApprove = usePermission("employees.approve");
+  const holdsPayrollEdit = usePermission("payroll.edit");
+  const canApprovePromotions = (holdsEmployeeApprove && canEdit && holdsPayrollEdit) || getStoredUser()?.is_superuser === true;
+  const raisesRequest = actionType === "promotion"
+    ? !canApprovePromotions && canRaise
+    : !canEdit && canRaise && actionType !== "separation";
 
   const data = usePerformActionData(employee, actionType, values.moveUnitId);
   const { detail, currentRecord } = data;

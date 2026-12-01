@@ -679,16 +679,26 @@ class OnboardingDocumentVerifyView(APIView):
         if _employee_out_of_branch_scope(request.user, doc.user):
             return error('Document not found.', http_status=status.HTTP_404_NOT_FOUND)
 
-        doc.verification_status = verification_status
-        doc.verification_note = note
-        doc.verified_by = request.user
-        doc.verified_at = timezone.now()
-        doc.save(update_fields=['verification_status', 'verification_note', 'verified_by', 'verified_at'])
-
+        # Sai Balaji: a document is verified only after Branch Admin, Admin and SuperAdmin approve it in turn
+        # (services_document_approval). 'verified' here passes the level waiting for this reviewer; any onboarding
+        # reviewer can send a document back.
+        from apps.accounts.services_document_approval import DocumentApprovalError, approve, send_back
+        try:
+            if verification_status == EmployeeDocument.VERIFICATION_VERIFIED:
+                level = approve(doc, request.user, note)
+            else:
+                level = send_back(doc, request.user, note, any_reviewer=True)
+        except DocumentApprovalError as exc:
+            return error(str(exc), http_status=status.HTTP_409_CONFLICT)
+        AuditLog.objects.create(user=request.user, action=f'document_{verification_status}', module='documents',
+                                object_id=str(doc.id), changes={'level': level, 'note': note, 'employee': str(doc.user_id)},
+                                branch=doc.user.branch or '', ip_address=get_client_ip(request))
+        doc.refresh_from_db()
         return success('Document review saved.', data={
             'id': str(doc.id),
             'verification_status': doc.verification_status,
             'verification_note': doc.verification_note,
+            'approval_stage': doc.approval_stage,
         })
 
 

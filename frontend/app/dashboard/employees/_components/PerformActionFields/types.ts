@@ -100,7 +100,7 @@ export function approvalRouteFor(
   // step is satisfied by raising it.
   if (requiresApproval) {
     switch (action) {
-      case "promotion":      return tr("Reporting manager (raises) → HR Business Partner, then Payroll Admin if a new CTC is included.");
+      case "promotion":      return tr("Head Office HR (raises) → one approval by Admin or SuperAdmin, which applies the new designation and salary from the effective date.");
       case "org_assignment": return tr("Reporting manager (raises) → HR Business Partner.");
       case "pay_change":     return tr("HR Business Partner → Payroll Admin.");
       case "confirmation":   return tr("Reporting manager (raises) → HR Business Partner.");
@@ -109,7 +109,7 @@ export function approvalRouteFor(
   }
   switch (action) {
     case "promotion":
-      return tr("Requires employees.edit — applied directly by whoever has that permission (typically the reporting manager or HR); no queued approval step exists for this action yet.");
+      return tr("Admin or SuperAdmin applies this directly: new designation and salary from the effective date.");
     case "org_assignment":
       return reportingManagerName
         ? tr("Requires employees.edit — currently held by {name} or HR; no queued approval step exists for this action yet.", { name: reportingManagerName })

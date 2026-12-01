@@ -22,6 +22,7 @@ import EmployeeRequestModal from "../../my-requests/_components/EmployeeRequestM
 import WfhRequestModal from "../../work-from-home/_components/WfhRequestModal";
 import WfhRequestDetailModal from "../../work-from-home/_components/WfhRequestDetailModal";
 import NewRequestChooser, { type NewRequestKind } from "./NewRequestChooser";
+import LoanRequestsCard from "./LoanRequestsCard";
 import {
   MyCorrectionRequest, MyRequestItem, PaginatedResponse, STATUS_LABEL,
   correctionToMyItem, expenseToMyItem, hrHelpToMyItem, leaveToMyItem, toSortableTime, wfhToMyItem,
@@ -105,6 +106,8 @@ export default function EssRequestsTab({ isReadOnly = false }: { isReadOnly?: bo
           ))}
         </div>
       </div>
+
+      <LoanRequestsCard isReadOnly={isReadOnly} />
 
       {detail?.kind === "leave" && (
         <LeaveRequestDetailModal

@@ -90,13 +90,14 @@ class PersonnelActionPipelineTests(TestCase):
         as_payroll = _api(self.payroll).get(self.url).data['data']['results'][0]
         self.assertEqual(as_payroll['before']['annual_ctc'], '500000.00')
 
-    def test_promotion_with_ctc_adds_a_payroll_step(self):
+    def test_promotion_with_ctc_needs_one_admin_approval(self):
+        # Sai Balaji: one Admin / SuperAdmin approval applies designation and pay (tests_promotion_approval).
         from apps.accounts.models import OrgUnit, Position
         unit = OrgUnit.objects.create(name='U')
         position = Position.objects.create(org_unit=unit, title='Lead')
         data = self._raise(action_type='promotion', reason='performance_based', position=str(position.id),
                            annual_ctc='1200000').data['data']
-        self.assertEqual([s['key'] for s in data['steps']], ['manager', 'hr', 'payroll'])
+        self.assertEqual([s['key'] for s in data['steps']], ['admin'])
 
     def test_invalid_input_is_rejected_at_raise_time(self):
         self.assertEqual(self._raise(reason='nonsense').status_code, 400)

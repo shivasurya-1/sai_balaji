@@ -14,7 +14,7 @@ Maker-checker rules enforced here, not in the views:
 """
 from __future__ import annotations
 
-from core.access import can_manage_team
+from core.access import can_manage_team, employee_in_scope
 import logging
 from datetime import datetime
 from typing import Optional
@@ -33,11 +33,15 @@ logger = logging.getLogger(__name__)
 STEP_MANAGER = 'manager'
 STEP_HR      = 'hr'
 STEP_PAYROLL = 'payroll'
+# Sai Balaji: a promotion raised by Head Office HR takes effect after ONE approval by Admin or SuperAdmin, who then
+# applies both the new designation and the new salary from the effective date.
+STEP_ADMIN   = 'admin'
 
 STEP_LABELS = {
     STEP_MANAGER: 'Reporting manager',
     STEP_HR:      'HR Business Partner',
     STEP_PAYROLL: 'Payroll Admin',
+    STEP_ADMIN:   'Admin / SuperAdmin',
 }
 
 # Mirrors the reference's approval routes. Org assignment / Confirmation list
@@ -45,7 +49,7 @@ STEP_LABELS = {
 # them, a second pair of eyes with real apply authority (HR) is appended —
 # otherwise the maker would be the only checker.
 BASE_ROUTES = {
-    PAR.TYPE_PROMOTION:      [STEP_MANAGER, STEP_HR],
+    PAR.TYPE_PROMOTION:      [STEP_ADMIN],
     PAR.TYPE_ORG_ASSIGNMENT: [STEP_MANAGER, STEP_HR],
     PAR.TYPE_CONFIRMATION:   [STEP_MANAGER, STEP_HR],
     PAR.TYPE_PAY_CHANGE:     [STEP_HR, STEP_PAYROLL],
@@ -85,7 +89,14 @@ def can_decide_step(user: User, req: PAR, step: dict) -> bool:
         return has_perm(user, 'employees.approve') and has_perm(user, 'employees.edit') and _covers(user, employee)
     if key == STEP_PAYROLL:
         return has_perm(user, 'payroll.edit') and _covers(user, employee)
+    if key == STEP_ADMIN:
+        return can_approve_promotions(user) and employee_in_scope(user, employee)
     return False
+
+
+def can_approve_promotions(user: User) -> bool:
+    """Admin (employees.approve with the employee-edit and payroll-edit rights the change needs) or SuperAdmin."""
+    return user.is_superuser or all(has_perm(user, code) for code in ('employees.approve', 'employees.edit', 'payroll.edit'))
 
 
 def current_step(req: PAR) -> Optional[dict]:
@@ -109,7 +120,7 @@ def _route_for(action_type: str, payload: dict) -> list:
     route = list(BASE_ROUTES[action_type])
     # A promotion that also carries a new CTC needs the person who holds
     # payroll.edit to apply that half — HR alone cannot write salary.
-    if action_type == PAR.TYPE_PROMOTION and payload.get('annual_ctc') and STEP_PAYROLL not in route:
+    if action_type == PAR.TYPE_PROMOTION and payload.get('annual_ctc') and STEP_PAYROLL not in route and STEP_ADMIN not in route:
         route.append(STEP_PAYROLL)
     return route
 
@@ -296,7 +307,7 @@ def decide(req_id, user: User, decision: str, note: str = '') -> PAR:
     note = (note or '').strip()
     if decision == 'reject' and not note:
         raise ActionRequestError('Add a reason for rejecting this request.')
-    if decision == 'approve' and step['key'] == STEP_HR and req.payload.get('position'):
+    if decision == 'approve' and step['key'] in (STEP_HR, STEP_ADMIN) and req.payload.get('position'):
         _check_position_authority(user, req.employee, req.payload['position'])  # the HR approver is the one who applies it
 
     step.update(
@@ -359,8 +370,8 @@ def _apply(req: PAR) -> None:
     from .views.employees_detail import EmployeeDetailView
 
     employee, payload = req.employee, req.payload
-    hr_user = _step_approver(req, STEP_HR)
-    payroll_user = _step_approver(req, STEP_PAYROLL)
+    hr_user = _step_approver(req, STEP_HR) or _step_approver(req, STEP_ADMIN)
+    payroll_user = _step_approver(req, STEP_PAYROLL) or _step_approver(req, STEP_ADMIN)
     code = employee.employee_id
     effective = req.effective_from.isoformat()
     done: list[str] = []
@@ -371,10 +382,12 @@ def _apply(req: PAR) -> None:
                      'position change')
             done.append('position')
             if payload.get('annual_ctc'):
-                _must_ok(_dispatch(EmployeeSalaryConfigListView, 'post', {},
-                                   {'employee': str(employee.id), 'annual_ctc': payload['annual_ctc'],
-                                    'effective_from': effective, 'reason': 'promotion'}, payroll_user),
-                         'pay change')
+                salary = {'employee': str(employee.id), 'annual_ctc': payload['annual_ctc'],
+                          'effective_from': effective, 'reason': 'promotion'}
+                promotion = _promotion_record_for(employee, req.effective_from)
+                if promotion is not None:
+                    salary['linked_promotion'] = str(promotion.pk)   # ties the pay revision to this promotion
+                _must_ok(_dispatch(EmployeeSalaryConfigListView, 'post', {}, salary, payroll_user), 'pay change')
         elif req.action_type == PAR.TYPE_ORG_ASSIGNMENT:
             body = {'effective_date': effective, 'reason': req.reason}
             if payload.get('position'):
@@ -405,6 +418,11 @@ def _apply(req: PAR) -> None:
     req.applied_at = timezone.now()
     req.save(update_fields=['status', 'applied_at', 'updated_at'])
     _audit(hr_user or payroll_user, req, 'personnel_action_applied')
+
+
+def _promotion_record_for(employee: User, effective_from):
+    from .models import PromotionRecord
+    return PromotionRecord.objects.filter(employee=employee, effective_date=effective_from).order_by('-created_at').first()
 
 
 def _must_ok(response, what: str) -> None:
@@ -439,7 +457,7 @@ def _notify_next_approvers(req: PAR) -> None:
     if step['key'] == STEP_MANAGER and req.employee.reporting_manager_id:
         candidates = [req.employee.reporting_manager]
     else:
-        codename = 'employees.approve' if step['key'] == STEP_HR else 'payroll.edit'
+        codename = 'employees.approve' if step['key'] in (STEP_HR, STEP_ADMIN) else 'payroll.edit'
         candidates = [u for u in User.objects.filter(is_active=True)
                       if has_perm(u, codename) and can_decide_step(u, req, step)][:25]
     label = req.get_action_type_display()

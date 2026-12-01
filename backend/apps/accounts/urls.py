@@ -1,4 +1,7 @@
 from django.urls import path
+from apps.accounts.views.document_approvals import (
+    DocumentApprovalDecideView, DocumentApprovalDetailView, DocumentApprovalListView,
+)
 from apps.accounts.views_email_log import (
     EmailLogDetailView,
     EmailLogListView,
@@ -235,6 +238,9 @@ urlpatterns = [
     path('employees/<str:employee_id>/reporting-manager/',       EmployeeReportingManagerView.as_view(), name='employee-reporting-manager'),
     path('employees/<str:employee_id>/approval-matrix/',         EmployeeApprovalMatrixView.as_view(),   name='employee-approval-matrix'),
     path('employees/<str:employee_id>/approver-assignments/',    EmployeeApproverAssignmentsView.as_view(), name='employee-approver-assignments'),
+    path('document-approvals/',                       DocumentApprovalListView.as_view(),   name='document-approvals'),
+    path('document-approvals/<int:doc_id>/',          DocumentApprovalDetailView.as_view(), name='document-approval-detail'),
+    path('document-approvals/<int:doc_id>/decide/',   DocumentApprovalDecideView.as_view(), name='document-approval-decide'),
     path('employees/<str:employee_id>/documents/',               EmployeeProfileDocumentView.as_view(),  name='employee-documents'),
     path('employees/<str:employee_id>/photo/',                   EmployeePhotoView.as_view(),             name='employee-photo'),
     path('employees/<str:employee_id>/custom-file-fields/',      EmployeeCustomFieldFileValueView.as_view(), name='employee-custom-file-fields'),

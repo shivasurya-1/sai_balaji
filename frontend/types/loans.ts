@@ -56,3 +56,23 @@ export interface LoanCreateRequest {
   disbursement_date: string;
   notes: string;
 }
+
+export type LoanRequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+/** An employee's loan / salary advance request (Admin approves and sets the EMI, which creates the loan). */
+export interface LoanRequestRow {
+  id: string;
+  employee: string;
+  employee_name: string;
+  employee_code: string;
+  amount: string;
+  requested_installment: string | null;
+  reason: string;
+  status: LoanRequestStatus;
+  decision_note: string;
+  decided_by_name: string;
+  decided_at: string | null;
+  loan: string | null;
+  monthly_installment: string | null;
+  created_at: string;
+}

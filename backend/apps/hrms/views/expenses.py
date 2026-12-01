@@ -12,7 +12,8 @@ from rest_framework.views import APIView
 from apps.accounts.utils import send_template_email
 from core.pagination import paginate, paginated_data
 from core.permissions import has_perm as _has_perm
-from core.responses import error, first_error, success
+from core.responses import error, first_error, get_client_ip, success
+from apps.accounts.models import AuditLog
 from core.template_context import expense_context, universal_context
 
 from ..models import (
@@ -250,15 +251,16 @@ class ExpenseDetailView(APIView):
         # Optional notification email — the approve/reject modal lets the
         # approver pick a template and fill in its variables; previously this
         # was accepted and silently discarded, so nothing was ever sent.
+        # Every decision is recorded; before, the audit row was written only when no email was sent.
         template_name = request.data.get('template_name')
+        AuditLog.objects.create(
+            user=request.user, action=f'expense_{status_val}', module='expenses', object_id=str(expense.pk),
+            changes={'kind': 'expense', 'decision': status_val, 'amount': str(expense.amount),
+                     'notified': bool(template_name)},
+            branch=expense.employee.branch or '', ip_address=get_client_ip(request),
+        )
         if template_name:
             self._send_decision_email(expense, template_name, request.data.get('extra_context') or {}, request.user)
-        else:
-            from apps.accounts.models import AuditLog
-            AuditLog.objects.create(
-                user=request.user, action='approval_without_notification', module='expenses', object_id=str(expense.pk),
-                changes={'kind': 'expense', 'decision': status_val}, branch=expense.employee.branch or '',
-            )
 
         return success(f'Expense {status_val}.', self._fresh(expense.pk, request))
 

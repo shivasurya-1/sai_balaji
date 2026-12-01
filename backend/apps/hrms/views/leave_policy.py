@@ -90,6 +90,12 @@ from core.view_mixins import RouteMatchedMethodsMixin
 
 # ─── Leave Policy ──────────────────────────────────────────────────────────────
 
+def _can_manage_policies(user) -> bool:
+    """Leave types and their rules are company policy: Admin (settings.edit) or Head Office HR (leave_rules.manage).
+    leave.approve alone (every Project Manager and Branch Admin) used to be enough to change or delete them."""
+    return _has_perm(user, 'settings.edit') or _has_perm(user, 'leave_rules.manage')
+
+
 class LeavePolicyView(RouteMatchedMethodsMixin, APIView):
     permission_classes = [IsAuthenticated, HasCompletedOnboardingStatus]
 
@@ -128,7 +134,7 @@ class LeavePolicyView(RouteMatchedMethodsMixin, APIView):
         )
 
     def put(self, request, leave_type: str):
-        if not (_has_perm(request.user, 'settings.edit') or _has_perm(request.user, 'leave.approve')):
+        if not _can_manage_policies(request.user):
             return error('Permission denied.', http_status=status.HTTP_403_FORBIDDEN)
         policy = LeavePolicy.objects.filter(leave_type=leave_type).first()
         if not policy:
@@ -147,7 +153,7 @@ class LeavePolicyView(RouteMatchedMethodsMixin, APIView):
     def post(self, request, leave_type: str = None):
         if leave_type:
             return self.put(request, leave_type)
-        if not (_has_perm(request.user, 'settings.edit') or _has_perm(request.user, 'leave.approve')):
+        if not _can_manage_policies(request.user):
             return error('Permission denied.', http_status=status.HTTP_403_FORBIDDEN)
         serializer = LeavePolicyCreateSerializer(data=request.data)
         if not serializer.is_valid():
@@ -164,7 +170,7 @@ class LeavePolicyView(RouteMatchedMethodsMixin, APIView):
         return success('Leave type created.', LeavePolicySerializer(policy).data, http_status=status.HTTP_201_CREATED)
 
     def delete(self, request, leave_type: str):
-        if not (_has_perm(request.user, 'settings.edit') or _has_perm(request.user, 'leave.approve')):
+        if not _can_manage_policies(request.user):
             return error('Permission denied.', http_status=status.HTTP_403_FORBIDDEN)
         _BUILTIN = {'casual', 'earned', 'sick', 'lwp', 'maternity', 'paternity'}
         if leave_type in _BUILTIN:

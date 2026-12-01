@@ -139,7 +139,10 @@ class EmployeeDocumentView(RouteMatchedMethodsMixin, APIView):
         except (ED.DoesNotExist, ValueError, TypeError):   # a malformed id (letters where a number belongs) is also "not found"
             return None, error('Document not found.', http_status=status.HTTP_404_NOT_FOUND)
         if doc.user_id != request.user.id:
-            if not _has_perm(request.user, 'employees.edit'):
+            # Document approvers (Branch Admin / Admin levels) must open the file to approve it.
+            is_reviewer = any(_has_perm(request.user, code) for code in
+                              ('employees.edit', 'documents.verify_branch', 'documents.verify_admin'))
+            if not is_reviewer:
                 return None, error('Permission denied.', http_status=status.HTTP_403_FORBIDDEN)
             # HR/manager access to someone else's document is limited to employees in the requester's scope; anything
             # outside it looks like a missing document.

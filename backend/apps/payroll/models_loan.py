@@ -103,3 +103,34 @@ class LoanEmiSchedule(models.Model):
 
     def __str__(self):
         return f'{self.loan_id} EMI#{self.installment_number}'
+
+
+class LoanRequest(models.Model):
+    """An employee asks for a loan or salary advance (requirements 5: "Employee requests a loan or advance; Admin approves
+    and sets the EMI"). Approving it creates the EmployeeLoan with the EMI Admin set; payroll then recovers it."""
+    STATUS_PENDING = 'pending'
+    STATUS_APPROVED = 'approved'
+    STATUS_REJECTED = 'rejected'
+    STATUS_CANCELLED = 'cancelled'
+    STATUSES = (STATUS_PENDING, STATUS_APPROVED, STATUS_REJECTED, STATUS_CANCELLED)  # no `choices=` (house rule)
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    employee = models.ForeignKey('accounts.User', on_delete=models.CASCADE, related_name='loan_requests')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    requested_installment = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                                help_text='What the employee proposes to repay each month (optional).')
+    reason = models.CharField(max_length=255)
+    status = models.CharField(max_length=10, default=STATUS_PENDING)
+    decided_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='loan_requests_decided')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=255, blank=True, default='')
+    loan = models.OneToOneField(EmployeeLoan, on_delete=models.SET_NULL, null=True, blank=True, related_name='request')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'payroll_loan_requests'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.employee_id} asks {self.amount} ({self.status})'

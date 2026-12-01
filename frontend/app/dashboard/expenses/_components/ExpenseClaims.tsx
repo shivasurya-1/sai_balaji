@@ -38,6 +38,10 @@ export interface Expense {
   employee_name:  string;
   branch_name:    string;
   created_at:     string;
+  paid_at?:           string | null;
+  paid_by_name?:      string;
+  payment_reference?: string;
+  paid_in_payroll?:   boolean;
 }
 
 type ExpenseStats = ExpenseStatsData;

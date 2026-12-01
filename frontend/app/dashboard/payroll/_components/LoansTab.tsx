@@ -6,6 +6,7 @@ import { usePermission } from "@/hooks/usePermission";
 import { useLoans } from "@/hooks/useLoans";
 import type { LoanStatus } from "@/types/loans";
 import LoanFormModal from "./LoanFormModal";
+import LoanRequestsPanel from "./LoanRequestsPanel";
 import LoanScheduleModal, { rupees } from "./LoanScheduleModal";
 
 const STATUS: Record<LoanStatus, { label: string; badge: string }> = {
@@ -28,6 +29,7 @@ export default function LoansTab() {
 
   return (
     <div style={{ marginTop: 24 }}>
+      <LoanRequestsPanel canEdit={canEdit} onDecided={refetch} />
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 20 }}>
         <input className="field-input" style={{ width: 240 }} placeholder={t("Search by name or code")} value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }} />

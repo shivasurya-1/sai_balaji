@@ -65,6 +65,8 @@ class ExpenseSerializer(serializers.ModelSerializer):
     expense_ref    = serializers.SerializerMethodField()
     employee_code  = serializers.SerializerMethodField()
     employee_email = serializers.SerializerMethodField()
+    paid_by_name   = serializers.CharField(source='paid_by.full_name', read_only=True, default='')
+    paid_in_payroll = serializers.SerializerMethodField()
 
     class Meta:
         model  = Expense
@@ -72,7 +74,11 @@ class ExpenseSerializer(serializers.ModelSerializer):
             'expense_number', 'expense_ref', 'title', 'category', 'amount', 'expense_date',
             'description', 'status', 'receipts',
             'employee_name', 'employee_code', 'employee_email', 'branch_name', 'created_at',
+            'paid_at', 'paid_by_name', 'payment_reference', 'paid_in_payroll',
         ]
+
+    def get_paid_in_payroll(self, obj: Expense) -> bool:
+        return obj.disbursed_in_payslip_id is not None
 
     def get_employee_code(self, obj: Expense) -> str:
         return (obj.employee.employee_id or '') if obj.employee_id else ''

@@ -142,6 +142,12 @@ class Expense(models.Model):
         null=True, blank=True,
         related_name='disbursed_expenses',
     )
+    # Set when the expense is paid outside payroll (bank transfer or cash). An expense is paid one way only:
+    # either through a payslip (disbursed_in_payslip) or separately (paid_at).
+    paid_at           = models.DateTimeField(null=True, blank=True)
+    paid_by           = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True,
+                                          related_name='expenses_paid')
+    payment_reference = models.CharField(max_length=100, blank=True, default='')
     created_at   = models.DateTimeField(auto_now_add=True)
     updated_at   = models.DateTimeField(auto_now=True)
 

@@ -74,6 +74,9 @@ from apps.payroll.views.payslip_requests import (
     MyPayslipRequestFileView, MyPayslipRequestListView, PayslipRequestFileView, PayslipRequestIssueView, PayslipRequestListView,
     PayslipRequestPdfView, PayslipRequestRejectView, RequestMyPayslipView,
 )
+from apps.payroll.views.loan_requests import (
+    CancelMyLoanRequestView, LoanRequestApproveView, LoanRequestListView, LoanRequestRejectView, MyLoanRequestsView,
+)
 from apps.payroll.views.performance_holds import PerformanceHoldListView, PerformanceHoldReleaseView
 from apps.payroll.views.loans import (
     LoanDetailView, LoanEmiPostponeView, LoanForecloseView, LoanListCreateView, LoanTypeListView,
@@ -187,6 +190,11 @@ urlpatterns = [
     path('loans/<uuid:pk>/foreclose/', LoanForecloseView.as_view(), name='payroll-loan-foreclose'),
     path('loans/emis/<uuid:pk>/postpone/', LoanEmiPostponeView.as_view(), name='payroll-loan-emi-postpone'),
     path('loan-types/', LoanTypeListView.as_view(), name='payroll-loan-types'),
+    path('my-loan-requests/', MyLoanRequestsView.as_view(), name='my-loan-requests'),
+    path('my-loan-requests/<uuid:pk>/cancel/', CancelMyLoanRequestView.as_view(), name='my-loan-request-cancel'),
+    path('loan-requests/', LoanRequestListView.as_view(), name='loan-requests'),
+    path('loan-requests/<uuid:pk>/approve/', LoanRequestApproveView.as_view(), name='loan-request-approve'),
+    path('loan-requests/<uuid:pk>/reject/', LoanRequestRejectView.as_view(), name='loan-request-reject'),
     path('performance-holds/', PerformanceHoldListView.as_view(), name='payroll-performance-holds'),
     path('performance-holds/release/', PerformanceHoldReleaseView.as_view(), name='payroll-performance-hold-release'),
     # ── Payroll adjustments ──────────────────────────────────────────────────

@@ -94,6 +94,16 @@ CODE_DEFINED_PERMISSIONS = [
         False,
     ),
     (
+        'documents.verify_branch', 'documents', 'verify_branch',
+        "First level of employee document approval (Branch Admin), for employees in your branch.",
+        False,
+    ),
+    (
+        'documents.verify_admin', 'documents', 'verify_admin',
+        'Second level of employee document approval (Admin), after the Branch Admin. SuperAdmin gives the final approval.',
+        False,
+    ),
+    (
         'regions.manage', 'regions', 'manage',
         'Add and edit regions and choose which region each branch belongs to.',
         False,
@@ -132,7 +142,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
             'org_structure.edit', 'audit.view', 'dashboard.view_company_wide', 'reports.view', 'reports.export',
             'payroll.view', 'payroll.create', 'payroll.edit', 'payroll.export', 'leave.view', 'leave.approve',
             'attendance.view', 'attendance.export', 'projects.view', 'projects.manage', 'announcements.view',
-            'announcements.create', 'announcements.edit',
+            'announcements.create', 'announcements.edit', 'documents.verify_admin',
         ],
     },
     {
@@ -154,6 +164,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
             'payroll.export', 'employees.view', 'employees.create', 'employees.edit', 'employees.export',
             'employees.view_sensitive', 'documents.view', 'documents.edit', 'onboarding.approve', 'onboarding.edit',
             'separation.approve', 'tax_declarations.approve', 'hr_help.respond', 'wfh.approve', 'timesheet.approve',
+            'employees.raise_action',
             'projects.view', 'reports.view', 'reports.export', 'dashboard.view_company_wide', 'announcements.view',
             'announcements.create', 'announcements.edit', 'audit.view',
         ],
@@ -172,7 +183,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
         'can_manage_team': False, 'can_manage_branch': True, 'data_scope': 'branch',
         'permissions': [
             'leave.view', 'leave.approve', 'employees.view', 'attendance.view', 'attendance.create', 'documents.view',
-            'documents.edit', 'projects.view', 'projects.manage', 'wfh.approve', 'announcements.view',
+            'documents.edit', 'documents.verify_branch', 'projects.view', 'projects.manage', 'wfh.approve', 'announcements.view',
         ],
     },
     {

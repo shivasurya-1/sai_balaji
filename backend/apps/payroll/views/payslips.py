@@ -122,6 +122,7 @@ def _apply_expense_ids(payslip, expense_ids):
         employee=payslip.employee,
         status='approved',
         disbursed_in_payslip__isnull=True,
+        paid_at__isnull=True,          # already paid separately
     ).values_list('id', 'amount'))
     if not rows:
         return 0
@@ -258,6 +259,7 @@ class ExpenseSummaryForCycleView(APIView):
         expenses = Expense.objects.filter(
             employee_id__in=list(emp_payslip.keys()),
             status='approved',
+            paid_at__isnull=True,
         ).filter(
             django_models.Q(disbursed_in_payslip__isnull=True) |
             django_models.Q(disbursed_in_payslip_id__in=payslip_ids)

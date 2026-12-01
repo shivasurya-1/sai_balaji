@@ -29,15 +29,14 @@ class DocumentVerificationTests(TestCase):
         )
         self.doc.file.save('pan.pdf', ContentFile(b'%PDF-1.4 fake'), save=True)
 
-    def test_mark_verified(self):
+    def test_onboarding_reviewer_cannot_verify_alone(self):
+        # Sai Balaji: verification needs Branch Admin, Admin and SuperAdmin in turn (tests_document_approval).
         resp = self.client.post(reverse('onboarding-document-verify', args=[self.doc.id]), {
             'verification_status': 'verified',
         }, format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.status_code, 409, resp.data)
         self.doc.refresh_from_db()
-        self.assertEqual(self.doc.verification_status, 'verified')
-        self.assertEqual(self.doc.verified_by_id, self.hr_user.id)
-        self.assertIsNotNone(self.doc.verified_at)
+        self.assertEqual(self.doc.verification_status, 'pending')
 
     def test_needs_correction_requires_a_note(self):
         resp = self.client.post(reverse('onboarding-document-verify', args=[self.doc.id]), {

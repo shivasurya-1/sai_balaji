@@ -4,6 +4,7 @@ import { useT } from "@/hooks/useI18n";
 import { useFetch } from "@/hooks/useFetch";
 import { API } from "@/lib/api/endpoints";
 import Modal from "@/components/Modal";
+import ExpensePayment from "./ExpensePayment";
 import {
   type Expense, CATEGORY_LABEL, STATUS_BADGE, formatDate,
 } from "./ExpenseClaims";
@@ -17,7 +18,7 @@ export default function ExpenseDetailModal({ initialData, onClose }: Props) {
   const t = useT();
   // Row data renders immediately; GET /expenses/<expense_number>/ then supplies
   // the current state in case status changed since the list loaded.
-  const { data, loading, error } = useFetch<Expense>(
+  const { data, loading, error, refetch } = useFetch<Expense>(
     API.expenses.detail(String(initialData.expense_number))
   );
   const expense = data ?? initialData;
@@ -94,6 +95,8 @@ export default function ExpenseDetailModal({ initialData, onClose }: Props) {
               <p className="text-sm text-[var(--on-bg)]">{expense.description}</p>
             </div>
           )}
+
+          <ExpensePayment expense={expense} onPaid={refetch} />
 
           {expense.receipts.length > 0 && (
             <div className="border-t border-[var(--outline-v)] pt-4">

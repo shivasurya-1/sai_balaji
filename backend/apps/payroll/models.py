@@ -102,7 +102,8 @@ class PayrollSettings(models.Model):
         default=True,
         help_text='Deduct the monthly income tax (TDS) estimate from payslips. Switch off only where tax is handled outside payroll.',
     )
-    enable_reimbursements = models.BooleanField(default=True)
+    # Off: approved expenses are paid separately (marked paid on the expense), not added to payslips.
+    enable_reimbursements = models.BooleanField(default=False)
     enable_bonuses = models.BooleanField(default=True)
     basic_pay_visible_lines = models.JSONField(
         default=default_basic_pay_visible_lines,
@@ -1109,7 +1110,7 @@ from apps.payroll.models_reversal import ReversalEntry  # noqa: E402,F401
 # Phase 7B Task E.
 from apps.payroll.models_arrears import ArrearsRequest, ArrearsLine  # noqa: E402,F401
 # Phase 7B Task F.
-from apps.payroll.models_loan import LoanType, EmployeeLoan, LoanEmiSchedule  # noqa: E402,F401
+from apps.payroll.models_loan import LoanType, EmployeeLoan, LoanEmiSchedule, LoanRequest  # noqa: E402,F401
 # Phase 7B Task G.
 from apps.payroll.models_payment_instruction import PaymentInstruction  # noqa: E402,F401
 # Phase 7B Task H.

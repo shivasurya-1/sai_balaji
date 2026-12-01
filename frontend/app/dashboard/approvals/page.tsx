@@ -9,6 +9,7 @@ import AttendanceApprovalTab from "./_components/AttendanceApprovalTab";
 import FaceRegistrationApprovalsTab from "./_components/FaceRegistrationApprovalsTab";
 import PersonnelActionsTab from "./_components/PersonnelActionsTab";
 import TimesheetApprovalsTab from "./_components/TimesheetApprovalsTab";
+import DocumentApprovalsTab from "./_components/DocumentApprovalsTab";
 import MyApprovalsOverview from "./_components/MyApprovalsOverview";
 import { isUnrestrictedUser } from "@/lib/auth";
 import { approvalSectionsFor, sectionFromLink, type ApprovalSectionKey } from "@/lib/approvalSections";
@@ -47,9 +48,13 @@ export default function ApprovalsPage() {
   // Sai Balaji: no timesheet approvals while timesheets are switched off (lib/features.ts).
   const canApproveTimesheets = FEATURES.timesheets && (user?.can_manage_team === true || user?.is_superuser === true || holdsTimesheetApprove);
 
+  // Documents: Branch Admin, Admin and SuperAdmin approve in turn (the server lists only what waits for this person's level).
+  const holdsDocumentApproval = useAnyPermission("documents.verify_branch", "documents.verify_admin");
+  const canApproveDocuments = holdsDocumentApproval || user?.is_superuser === true;
+
   const sections = useMemo(
-    () => approvalSectionsFor({ canApprove, canApproveAttendance, canApproveTimesheets, canSeePersonnel, canApproveFace, canRespondHrHelp }),
-    [canApprove, canApproveAttendance, canApproveTimesheets, canApproveFace, canSeePersonnel, canRespondHrHelp],
+    () => approvalSectionsFor({ canApprove, canApproveAttendance, canApproveTimesheets, canSeePersonnel, canApproveFace, canRespondHrHelp, canApproveDocuments }),
+    [canApprove, canApproveAttendance, canApproveTimesheets, canApproveFace, canSeePersonnel, canRespondHrHelp, canApproveDocuments],
   );
 
   useEffect(() => {
@@ -99,6 +104,7 @@ export default function ApprovalsPage() {
       {section === "approvals"         && canApprove           && <TeamApprovalsSection initialFilters={linkedFilters} />}
       {section === "attendance"        && canApproveAttendance && <div className="settings-card"><AttendanceApprovalTab /></div>}
       {section === "personnel"         && canSeePersonnel      && <PersonnelActionsTab />}
+      {section === "documents"         && canApproveDocuments  && <DocumentApprovalsTab />}
       {section === "face_registration" && canApproveFace        && <div className="settings-card"><FaceRegistrationApprovalsTab /></div>}
     </div>
   );
