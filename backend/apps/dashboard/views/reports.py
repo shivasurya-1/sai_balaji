@@ -21,7 +21,9 @@ from apps.accounts.models import User
 from apps.dashboard.services_report_delivery import (
     MAX_NOTE_LENGTH, MAX_RECIPIENTS, DeliveryRefused, email_report, filename_for, render_csv,
 )
-from apps.dashboard.services_reports import MAX_ROWS, build_report, get_report, reports_for
+from apps.dashboard.services_report_formats import FORMATS, render_pdf, render_xlsx
+from apps.dashboard.services_reports import MAX_ROWS, build_report, clean_params, get_report, reports_for
+from apps.accounts.models import AuditLog
 from core.permissions import HasCompletedOnboardingStatus, has_perm
 from core.responses import error, get_client_ip, success
 
@@ -33,7 +35,7 @@ def _catalog_entry(spec) -> dict:
     return {
         'key': spec.key, 'title': spec.title, 'description': spec.description,
         'filters': [{'key': f.key, 'label': f.label, 'kind': f.kind, 'default': f.default,
-                     'options': [{'value': value, 'label': label} for value, label in f.options]} for f in spec.filters],
+                     'options': [{'value': value, 'label': label} for value, label in f.all_options()]} for f in spec.filters],
         'email_omits': list(spec.sensitive_columns),
     }
 
@@ -85,16 +87,42 @@ class ReportPreviewView(APIView):
         return success('Report preview retrieved.', data={'headers': data.headers, 'rows': data.rows[:PREVIEW_ROWS], 'row_count': len(data.rows)})
 
 
+def _filters_text(spec, raw: dict) -> str:
+    """The filters as people read them ('Pay cycle: 21 Oct 2026 – 20 Nov 2026'), for the heading of a PDF."""
+    cleaned = clean_params(spec, raw)
+    parts = []
+    for item in spec.filters:
+        if item.key in cleaned:
+            labels = dict(item.all_options())
+            parts.append(f'{item.label}: {labels.get(str(cleaned[item.key]), cleaned[item.key])}')
+    return ', '.join(parts)
+
+
 class ReportDownloadView(APIView):
+    """?file_type=csv (default), xlsx or pdf."""
     permission_classes = [IsAuthenticated, HasCompletedOnboardingStatus]
 
     def get(self, request, key: str):
         spec, refusal = _spec_for(request, key)
         if refusal:
             return refusal
-        data = build_report(request.user, spec, request.query_params.dict())
-        response = HttpResponse(render_csv(data), content_type='text/csv; charset=utf-8')
-        response['Content-Disposition'] = f'attachment; filename="{filename_for(spec)}"'
+        file_format = request.query_params.get('file_type') or 'csv'   # not 'format': DRF reserves it for renderers
+        if file_format not in FORMATS:
+            return error('file_type must be csv, xlsx or pdf.')
+        raw = request.query_params.dict()
+        data = build_report(request.user, spec, raw)
+        if file_format == 'xlsx':
+            body = render_xlsx(data, spec.title)
+        elif file_format == 'pdf':
+            body = render_pdf(data, spec.title, _filters_text(spec, raw))
+        else:
+            body = render_csv(data)
+        content_type, extension = FORMATS[file_format]
+        response = HttpResponse(body, content_type=content_type)
+        response['Content-Disposition'] = f'attachment; filename="{filename_for(spec).rsplit(".", 1)[0]}.{extension}"'
+        AuditLog.objects.create(user=request.user, action='report_downloaded', module='reports', object_id=spec.key,
+                                changes={'format': file_format, 'rows': len(data.rows), 'filters': _filters_text(spec, raw)},
+                                branch=getattr(request.user, 'branch', '') or '', ip_address=get_client_ip(request))
         return response
 
 

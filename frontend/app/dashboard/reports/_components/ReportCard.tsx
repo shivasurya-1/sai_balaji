@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useToast } from "@/components/ToastProvider";
 import { useReportActions, useReportPreview } from "@/hooks/useReports";
 import { defaultFilters } from "@/lib/reportQuery";
-import type { ReportCatalog, ReportDefinition, ReportFilterValues } from "@/types/reports";
+import type { ReportCatalog, ReportDefinition, ReportFilterValues, ReportFormat } from "@/types/reports";
 import SendReportModal from "./SendReportModal";
 import { ReportStyles } from "./reportStyles";
 
@@ -19,6 +19,8 @@ function lookOf(report: ReportDefinition): { icon: string; accent: string } {
   const text = `${report.key} ${report.title}`.toLowerCase();
   if (text.includes("timesheet")) return { icon: "ti-clock-hour-4", accent: "#9333ea" };
   if (text.includes("candidate") || text.includes("recruit")) return { icon: "ti-user-search", accent: "#ea580c" };
+  if (text.includes("loan")) return { icon: "ti-cash-banknote", accent: "#b45309" };
+  if (text.includes("payroll") || text.includes("pf and esi") || text.includes("loss of pay")) return { icon: "ti-receipt-rupee", accent: "#0f766e" };
   if (text.includes("leave")) return { icon: "ti-beach", accent: "#16a34a" };
   if (text.includes("work from home") || text.includes("wfh")) return { icon: "ti-home-2", accent: "#0ea5e9" };
   if (text.includes("attendance")) return { icon: "ti-calendar-check", accent: "#2563eb" };
@@ -35,12 +37,13 @@ export default function ReportCard({ report, limits }: ReportCardProps) {
   const [filters, setFilters] = useState<ReportFilterValues>(() => defaultFilters(report));
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [format, setFormat] = useState<ReportFormat>("xlsx");
   const stable = useMemo(() => filters, [filters]);
   const preview = useReportPreview(report.key, stable, isPreviewing);
   const actions = useReportActions(report.key, stable);
 
   async function handleDownload() {
-    if (await actions.download()) showToast(t("{title} downloaded.", { title: report.title }), "success");
+    if (await actions.download(format)) showToast(t("{title} downloaded.", { title: report.title }), "success");
   }
 
   async function handleSend(recipientIds: string[], note: string) {
@@ -87,8 +90,14 @@ export default function ReportCard({ report, limits }: ReportCardProps) {
 
       {/* One row: the main action takes the width; email and preview are small icon buttons with a tooltip and a spoken name. */}
       <div className="rp-actions">
+        <select className="field-input field-select" style={{ width: 92 }} aria-label={t("File format")} value={format}
+          onChange={event => setFormat(event.target.value as ReportFormat)}>{/* the options below are exactly the ReportFormat values */}
+          <option value="xlsx">Excel</option>
+          <option value="pdf">PDF</option>
+          <option value="csv">CSV</option>
+        </select>
         <button type="button" className="btn btn-filled btn-sm rp-download" onClick={handleDownload} disabled={actions.isBusy}>
-          <i className="ti ti-download" /> {t("Download CSV")}
+          <i className="ti ti-download" /> {t("Download")}
         </button>
         <button type="button" className="rp-icon-btn" title={t("Email report")} aria-label={t("Email report")} onClick={() => { actions.clearError(); setIsSending(true); }}>
           <i className="ti ti-mail-forward" />

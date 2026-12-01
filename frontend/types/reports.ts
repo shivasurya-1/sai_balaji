@@ -39,3 +39,6 @@ export interface ReportRecipient {
 }
 
 export type ReportFilterValues = Record<string, string>;
+
+/** Download formats the server builds (dashboard/services_report_formats.py). */
+export type ReportFormat = "xlsx" | "pdf" | "csv";

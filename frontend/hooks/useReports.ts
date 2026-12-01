@@ -7,7 +7,7 @@ import { API } from "@/lib/api/endpoints";
 import { useFetch } from "@/hooks/useFetch";
 import { downloadBlob, filenameFromDisposition } from "@/lib/downloadBlob";
 import { withQuery } from "@/lib/reportQuery";
-import type { ReportCatalog, ReportFilterValues, ReportPreview, ReportRecipient } from "@/types/reports";
+import type { ReportCatalog, ReportFilterValues, ReportFormat, ReportPreview, ReportRecipient } from "@/types/reports";
 
 /** The reports this person may run (the server lists only those their permissions allow). */
 export function useReportCatalog() {
@@ -42,13 +42,14 @@ export function useReportActions(key: string, filters: ReportFilterValues) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const download = useCallback(async (): Promise<boolean> => {
+  const download = useCallback(async (format: ReportFormat = "csv"): Promise<boolean> => {
     setIsBusy(true);
     setError("");
     try {
-      const response = await clientApi.get<Blob>(withQuery(API.dashboard.reportDownload(key), filters), { responseType: "blob" });
+      const url = withQuery(API.dashboard.reportDownload(key), { ...filters, file_type: format });
+      const response = await clientApi.get<Blob>(url, { responseType: "blob" });
       const header = response.headers["content-disposition"] as string | undefined;
-      downloadBlob(response.data, filenameFromDisposition(header, `${key}-report.csv`));
+      downloadBlob(response.data, filenameFromDisposition(header, `${key}-report.${format}`));
       return true;
     } catch (err: unknown) {
       setError(messageOf(err, tr("Could not download this report.")));

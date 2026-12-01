@@ -31,6 +31,11 @@ class FilterSpec:
     kind: str                                   # "select" or "date"
     options: tuple[tuple[str, str], ...] = ()
     default: str = ''
+    # For options read from the database when the report is opened (pay cycles, leave years).
+    options_fn: Callable[[], tuple[tuple[str, str], ...]] | None = None
+
+    def all_options(self) -> tuple[tuple[str, str], ...]:
+        return self.options_fn() if self.options_fn else self.options
 
 
 @dataclass
@@ -231,6 +236,28 @@ REPORTS: tuple[ReportSpec, ...] = (
                'timesheet.report', timesheet_reports.weekly_summary, _TIMESHEET_FILTERS),
 )
 
+# Sai Balaji reports (services_reports_payroll): pay-period attendance, leave balances and the payroll reports.
+from apps.dashboard import services_reports_payroll as payroll_reports  # noqa: E402
+
+_CYCLE_FILTER = FilterSpec('cycle', 'Pay cycle', 'select', options_fn=payroll_reports.cycle_options)
+REPORTS += (
+    ReportSpec('attendance_period', 'Attendance (pay period)', 'Per employee: present, late, absent, leave and LOP days for a date range '
+               '(default: the last completed pay period).', 'attendance.view', payroll_reports.attendance_period,
+               (FilterSpec('from', 'From', 'date'), FilterSpec('to', 'To', 'date'))),
+    ReportSpec('leave_balances', 'Leave balances', 'Entitled, carried forward, used and available leave per employee and leave type.',
+               'leave.approve', payroll_reports.leave_balances,
+               (FilterSpec('year', 'Leave year', 'select', options_fn=payroll_reports.leave_year_options),)),
+    ReportSpec('lop', 'Loss of pay (LOP)', 'Employees with loss-of-pay days in a pay cycle, with the amount deducted.', 'payroll.view',
+               payroll_reports.lop, (_CYCLE_FILTER,)),
+    ReportSpec('pf_esi', 'PF and ESI', 'PF wages and employee / employer PF and ESI for a pay cycle, with totals.', 'payroll.view',
+               payroll_reports.pf_esi, (_CYCLE_FILTER,)),
+    ReportSpec('payroll_register', 'Payroll register', 'Every payslip in a pay cycle: earnings, deductions and net pay, with totals.',
+               'payroll.view', payroll_reports.payroll_register, (_CYCLE_FILTER,)),
+    ReportSpec('loan_balances', 'Loan and advance balances', 'Loans and salary advances with amount, instalment, repaid and outstanding.',
+               'payroll.view', payroll_reports.loan_balances,
+               (_status_filter(('active', 'Active'), ('closed', 'Repaid'), ('foreclosed', 'Closed early')),)),
+)
+
 # Sai Balaji: reports of switched-off modules are not offered.
 from django.conf import settings as _settings  # noqa: E402
 
@@ -257,7 +284,7 @@ def clean_params(spec: ReportSpec, raw: dict) -> dict:
     cleaned: dict = {}
     for item in spec.filters:
         value = str((raw or {}).get(item.key, item.default) or '').strip()
-        if item.kind == 'select' and value in {option[0] for option in item.options}:
+        if item.kind == 'select' and value in {option[0] for option in item.all_options()}:
             cleaned[item.key] = value
         elif item.kind == 'date' and value:
             try:
