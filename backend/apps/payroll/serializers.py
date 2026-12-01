@@ -1,0 +1,777 @@
+import re
+
+from rest_framework import serializers
+
+from .tax_declaration_schema import DETAILS_KEY
+from .tax_declaration_validation import validate_declared_investments
+from .models import (
+    PayrollSettings,
+    StatutoryConfig,
+    SalaryStructure,
+    SalaryComponent,
+    BranchPayrollConfig,
+    EmployeeSalaryConfig,
+    PayrollCycle,
+    ManagerAttendanceApproval,
+    EmployeePayslip,
+    PayslipQuery,
+    PayrollAdjustment,
+    EmployeeTaxDeclaration,
+    PayComponent,
+    BASIC_PAY_EDITOR_LINE_CODES,
+)
+
+
+class PayrollSettingsSerializer(serializers.ModelSerializer):
+    pay_day_basis = serializers.ChoiceField(choices=PayrollSettings.DAY_BASES, required=False)
+    contribution_rounding = serializers.ChoiceField(choices=PayrollSettings.ROUNDING_MODES, required=False)
+    net_pay_rounding = serializers.ChoiceField(choices=PayrollSettings.ROUNDING_MODES, required=False)
+    payslip_access = serializers.ChoiceField(choices=PayrollSettings.PAYSLIP_ACCESS_MODES, required=False)
+
+    class Meta:
+        model = PayrollSettings
+        fields = [
+            'id',
+            'cycle_start_day',
+            'cycle_end_day',
+            'pay_day',
+            'approval_levels',
+            'employee_query_window_hours',
+            'default_working_days_per_month',
+            'pay_day_basis',
+            'statutory_on_earned_pay',
+            'deduct_income_tax',
+            'pf_default_rate',
+            'pf_default_wage_ceiling',
+            'performance_hold_percent',
+            'contribution_rounding',
+            'net_pay_rounding',
+            'payslip_access',
+            'enable_reimbursements',
+            'enable_bonuses',
+            'basic_pay_visible_lines',
+            'eps_rate',
+            'edli_rate',
+            'edli_wage_ceiling',
+            'epf_admin_rate',
+            # Exposed so the ESS payslip screen can show a real "Gratuity
+            # provision" figure (basic * gratuity_rate / 100 — same formula
+            # services_estimate.py already uses for the Hire wizard CTC
+            # preview) instead of fabricating one. Gratuity itself is still
+            # not persisted per payslip anywhere (see the model docstring),
+            # so this stays a live estimate rather than a historical record.
+            'gratuity_rate',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_performance_hold_percent(self, value):
+        if value < 0 or value > 100:
+            raise serializers.ValidationError('The performance hold must be between 0 and 100 percent.')
+        return value
+
+    def validate_basic_pay_visible_lines(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError('Visible pay breakup rows must be a list of line codes.')
+        if any(not isinstance(code, str) or code not in BASIC_PAY_EDITOR_LINE_CODES for code in value):
+            raise serializers.ValidationError('The list contains an unknown pay breakup line.')
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError('Visible pay breakup rows must not contain duplicates.')
+        return value
+
+    def validate_eps_rate(self, value):
+        if value is not None and not (0 < value <= 100):
+            raise serializers.ValidationError('EPS rate must be between 0.01 and 100.')
+        return value
+
+    def validate_edli_rate(self, value):
+        if value is not None and not (0 < value <= 100):
+            raise serializers.ValidationError('EDLI rate must be between 0.01 and 100.')
+        return value
+
+    def validate_epf_admin_rate(self, value):
+        if value is not None and not (0 <= value <= 100):
+            raise serializers.ValidationError('EPF admin rate must be between 0 and 100.')
+        return value
+
+    def validate_edli_wage_ceiling(self, value):
+        if value is not None and value <= 0:
+            raise serializers.ValidationError('EDLI wage ceiling must be greater than 0.')
+        return value
+
+    def validate(self, data):
+        start = data.get('cycle_start_day', getattr(self.instance, 'cycle_start_day', None))
+        end = data.get('cycle_end_day', getattr(self.instance, 'cycle_end_day', None))
+        pay = data.get('pay_day', getattr(self.instance, 'pay_day', None))
+        for field, val in [('cycle_start_day', start), ('cycle_end_day', end), ('pay_day', pay)]:
+            if val is not None and not (1 <= val <= 31):
+                raise serializers.ValidationError({field: 'Must be between 1 and 31.'})
+        return data
+
+
+class StatutoryConfigSerializer(serializers.ModelSerializer):
+    state_name = serializers.CharField(source='state.name', read_only=True)
+    state_code = serializers.CharField(source='state.code', read_only=True)
+
+    class Meta:
+        model = StatutoryConfig
+        fields = [
+            'id',
+            'state',
+            'state_name',
+            'state_code',
+            'pt_applicable',
+            'pt_slabs',
+            'esi_applicable',
+            'esi_wage_ceiling',
+            'esi_employee_rate',
+            'esi_employer_rate',
+            'esi_daily_wage_exemption_threshold',
+            'lwf_applicable',
+            'lwf_employee_amount',
+            'lwf_employer_amount',
+            'lwf_frequency',
+            'lwf_due_months',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'state_name', 'state_code', 'created_at', 'updated_at']
+
+    def validate_lwf_due_months(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError('lwf_due_months must be a list of month numbers.')
+        for month in value:
+            if not isinstance(month, int) or isinstance(month, bool) or not (1 <= month <= 12):
+                raise serializers.ValidationError('Each due month must be an integer between 1 and 12.')
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError('Due months must not contain duplicates.')
+        return value
+
+    def validate_esi_wage_ceiling(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('ESI wage ceiling cannot be negative.')
+        return value
+
+    def validate_esi_employee_rate(self, value):
+        if value is not None and not (0 <= value <= 100):
+            raise serializers.ValidationError('ESI employee rate must be between 0 and 100.')
+        return value
+
+    def validate_esi_employer_rate(self, value):
+        if value is not None and not (0 <= value <= 100):
+            raise serializers.ValidationError('ESI employer rate must be between 0 and 100.')
+        return value
+
+    def validate_lwf_employee_amount(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('LWF employee amount cannot be negative.')
+        return value
+
+    def validate_lwf_employer_amount(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('LWF employer amount cannot be negative.')
+        return value
+
+    def validate_pt_slabs(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError('pt_slabs must be a list of slabs.')
+        prev_min = None
+        for i, slab in enumerate(value):
+            if not isinstance(slab, dict):
+                raise serializers.ValidationError(f'Slab {i + 1} must be an object with min/max/amount.')
+            slab_min, slab_max, amount = slab.get('min'), slab.get('max'), slab.get('amount')
+            if not isinstance(slab_min, (int, float)) or isinstance(slab_min, bool) or slab_min < 0:
+                raise serializers.ValidationError(f'Slab {i + 1}: min must be a non-negative number.')
+            if slab_max is not None and (not isinstance(slab_max, (int, float)) or isinstance(slab_max, bool)):
+                raise serializers.ValidationError(f'Slab {i + 1}: max must be a number or left blank for no upper limit.')
+            if slab_max is not None and slab_max <= slab_min:
+                raise serializers.ValidationError(f'Slab {i + 1}: max must be greater than min.')
+            if not isinstance(amount, (int, float)) or isinstance(amount, bool) or amount < 0:
+                raise serializers.ValidationError(f'Slab {i + 1}: PT amount must be a non-negative number.')
+            if prev_min is not None and slab_min < prev_min:
+                raise serializers.ValidationError('Slabs must be ordered by ascending min.')
+            prev_min = slab_min
+        return value
+
+    def validate(self, data):
+        frequency = data.get('lwf_frequency', getattr(self.instance, 'lwf_frequency', StatutoryConfig.LWF_MONTHLY))
+        due_months = data.get('lwf_due_months', getattr(self.instance, 'lwf_due_months', None) or [])
+        if frequency == StatutoryConfig.LWF_ANNUAL and len(due_months) != 1:
+            raise serializers.ValidationError({
+                'lwf_due_months': 'Annual LWF requires exactly one due month.',
+            })
+        if frequency == StatutoryConfig.LWF_HALFYEARLY and len(set(due_months)) != 2:
+            raise serializers.ValidationError({
+                'lwf_due_months': 'Half-yearly LWF requires exactly two distinct due months.',
+            })
+        return data
+
+
+class SalaryComponentSerializer(serializers.ModelSerializer):
+    effective_from = serializers.DateField(read_only=True)
+    reset_override = serializers.BooleanField(read_only=True)
+    affected_employee_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = SalaryComponent
+        fields = [
+            'id',
+            'code',
+            'name',
+            'component_type',
+            'calculation_type',
+            'value',
+            'is_taxable',
+            'is_active',
+            'order',
+            'effective_from',
+            'reset_override',
+            'affected_employee_count',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'code', 'effective_from', 'reset_override', 'created_at', 'updated_at']
+
+    def validate(self, data):
+        value = data.get('value', getattr(self.instance, 'value', None))
+        calc_type = data.get('calculation_type', getattr(self.instance, 'calculation_type', None))
+        if value is not None:
+            if value < 0:
+                raise serializers.ValidationError({'value': 'Value cannot be negative.'})
+            if calc_type in (
+                'percentage_of_ctc',
+                'percentage_of_basic',
+                'percentage_of_basic_plus_da',
+            ) and value > 100:
+                raise serializers.ValidationError({'value': 'Percentage cannot exceed 100.'})
+        return data
+
+
+class CompanyAllowanceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PayComponent
+        fields = [
+            'id',
+            'code',
+            'name',
+            'payslip_label',
+            'is_taxable',
+            'is_active',
+            'display_order',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'code', 'created_at', 'updated_at']
+
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Allowance name is required.')
+        duplicate = PayComponent.objects.filter(
+            is_company_allowance=True, name__iexact=value,
+        )
+        if self.instance:
+            duplicate = duplicate.exclude(pk=self.instance.pk)
+        if duplicate.exists():
+            raise serializers.ValidationError('An allowance with this name already exists.')
+        return value
+
+
+class SalaryStructureSerializer(serializers.ModelSerializer):
+    components = serializers.SerializerMethodField()
+
+    def get_components(self, obj):
+        from apps.payroll.services_salary_structure import (
+            affected_employee_count,
+            structure_component_configurations,
+        )
+
+        as_of = self.context.get('effective_as_of')
+        include_future = self.context.get('include_future', as_of is None)
+        configurations = structure_component_configurations(
+            obj,
+            as_of=as_of,
+            include_future=include_future,
+        )
+        employee_count = affected_employee_count(obj)
+        for config in configurations:
+            config['affected_employee_count'] = employee_count
+        return SalaryComponentSerializer(configurations, many=True).data
+
+    class Meta:
+        model = SalaryStructure
+        fields = [
+            'id',
+            'name',
+            'description',
+            'is_default',
+            'is_active',
+            'ctc_includes_employer_pf',
+            'employer_esi_in_ctc',
+            'designations',
+            'components',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_designations(self, value):
+        if not isinstance(value, list) or any(not isinstance(name, str) for name in value):
+            raise serializers.ValidationError('Designations must be a list of names.')
+        cleaned = sorted({name.strip() for name in value if name.strip()}, key=str.lower)
+        if any(len(name) > 100 for name in cleaned):
+            raise serializers.ValidationError('A designation name is too long.')
+        return cleaned
+
+
+class SalaryStructureListSerializer(serializers.ModelSerializer):
+    """Lightweight serializer for list views — no nested components."""
+
+    class Meta:
+        model = SalaryStructure
+        fields = ['id', 'name', 'description', 'is_default', 'is_active', 'ctc_includes_employer_pf', 'employer_esi_in_ctc',
+                  'designations', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+
+class BranchPayrollConfigSerializer(serializers.ModelSerializer):
+    branch_name = serializers.CharField(source='branch.branch_name', read_only=True)
+    branch_state = serializers.CharField(source='branch.state.name', read_only=True)
+    structure_name = serializers.CharField(source='salary_structure.name', read_only=True)
+
+    class Meta:
+        model = BranchPayrollConfig
+        fields = [
+            'id',
+            'branch',
+            'branch_name',
+            'branch_state',
+            'salary_structure',
+            'structure_name',
+            'pf_applicable',
+            'pf_employee_rate',
+            'pf_employer_rate',
+            'pf_wage_ceiling',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'branch_name', 'branch_state', 'structure_name', 'created_at', 'updated_at']
+
+    def _validate_rate(self, value, label):
+        if value is None:
+            return value
+        if value < 0:
+            raise serializers.ValidationError(f'{label} cannot be negative.')
+        if value > 100:
+            raise serializers.ValidationError(f'{label} cannot exceed 100%.')
+        return value
+
+    def validate_pf_employee_rate(self, value):
+        return self._validate_rate(value, 'PF Employee Rate')
+
+    def validate_pf_employer_rate(self, value):
+        return self._validate_rate(value, 'PF Employer Rate')
+
+    def validate_pf_wage_ceiling(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('PF Wage Ceiling cannot be negative.')
+        return value
+
+
+class EmployeeSalaryConfigSerializer(serializers.ModelSerializer):
+    employee_name = serializers.CharField(source='employee.full_name', read_only=True)
+    employee_id_code = serializers.CharField(source='employee.employee_id', read_only=True)
+    structure_name = serializers.CharField(source='salary_structure.name', read_only=True)
+    resolved_salary_structure = serializers.SerializerMethodField()
+    monthly_ctc = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+    reason_display = serializers.CharField(source='get_reason_display', read_only=True)
+    pf_mode = serializers.ChoiceField(choices=EmployeeSalaryConfig.PF_MODES, required=False)
+    esi_mode = serializers.ChoiceField(choices=EmployeeSalaryConfig.ESI_MODES, required=False)
+    # The employee's own tax-regime election (their most recent declaration) — shown, never edited, in the
+    # Basic pay dialog because the employee elects it once per financial year.
+    employee_tax_regime = serializers.SerializerMethodField()
+    # Snapshot strings, not a nested serializer — a promotion record's own
+    # designation/role fields are themselves already immutable snapshots
+    # (see PromotionRecord's docstring), so echoing them back here needs no
+    # extra query beyond the FK's own values.
+    linked_promotion_designation = serializers.CharField(
+        source='linked_promotion.new_designation', read_only=True, default=None,
+    )
+    linked_promotion_effective_date = serializers.DateField(
+        source='linked_promotion.effective_date', read_only=True, default=None,
+    )
+
+    class Meta:
+        model = EmployeeSalaryConfig
+        fields = [
+            'id',
+            'employee',
+            'employee_name',
+            'employee_id_code',
+            'annual_ctc',
+            'monthly_ctc',
+            'salary_structure',
+            'structure_name',
+            'resolved_salary_structure',
+            'effective_from',
+            'reason',
+            'reason_display',
+            'reason_note',
+            'linked_promotion',
+            'linked_promotion_designation',
+            'linked_promotion_effective_date',
+            'pay_scale_group',
+            'pay_scale_level',
+            'basic_percent',
+            'earnings_override',
+            'pf_mode',
+            'esi_mode',
+            'performance_hold',
+            'employee_tax_regime',
+            'is_active',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'employee_name', 'employee_id_code', 'employee_tax_regime',
+            'structure_name', 'monthly_ctc', 'reason_display',
+            'resolved_salary_structure',
+            'linked_promotion_designation', 'linked_promotion_effective_date',
+            'created_at', 'updated_at',
+        ]
+
+    def get_employee_tax_regime(self, obj):
+        declaration = obj.employee.tax_declarations.order_by('-financial_year_start').first()
+        return declaration.tax_regime if declaration else ''
+
+    def get_resolved_salary_structure(self, obj):
+        if obj.salary_structure_id:
+            return str(obj.salary_structure_id)
+        branch_structure_id = BranchPayrollConfig.objects.filter(
+            branch__branch_name=obj.employee.branch,
+            salary_structure__is_active=True,
+        ).values_list('salary_structure_id', flat=True).first()
+        if branch_structure_id:
+            return str(branch_structure_id)
+        default_id = SalaryStructure.objects.filter(is_default=True, is_active=True).values_list('id', flat=True).first()
+        return str(default_id) if default_id else None
+
+    def validate_annual_ctc(self, value):
+        if value is not None and value <= 0:
+            raise serializers.ValidationError('Annual CTC must be greater than 0.')
+        return value
+
+    def validate_pay_scale_group(self, value):
+        if value and not re.fullmatch(r'L[1-5]', value):
+            raise serializers.ValidationError('Pay scale group must be L1 to L5.')
+        return value
+
+    def validate_pay_scale_level(self, value):
+        if value and not re.fullmatch(r'0[1-4]', value):
+            raise serializers.ValidationError('Pay scale level must be 01 to 04.')
+        return value
+
+    def validate_basic_percent(self, value):
+        if value not in (40, 45, 50):
+            raise serializers.ValidationError('Basic must be 40%, 45% or 50% of CTC.')
+        return value
+
+    def validate_earnings_override(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError('Overrides must be an object of monthly amounts.')
+        allowed = set(EmployeeSalaryConfig.OVERRIDABLE_EARNINGS)
+        structure = self.initial_data.get('salary_structure')
+        if not structure and self.instance:
+            structure = self.instance.salary_structure_id
+        if structure:
+            allowed.update(
+                SalaryComponent.objects.filter(structure_id=structure).values_list('code', flat=True)
+            )
+        cleaned = {}
+        for key, amount in value.items():
+            if key not in allowed:
+                raise serializers.ValidationError(f'{key} cannot be overridden.')
+            try:
+                number = float(amount)
+            except (TypeError, ValueError):
+                raise serializers.ValidationError(f'{key} must be a number.')
+            if number < 0:
+                raise serializers.ValidationError(f'{key} cannot be negative.')
+            cleaned[key] = round(number)
+        return cleaned
+
+    def validate(self, attrs):
+        # linked_promotion must belong to the same employee this config is
+        # being assigned to — otherwise a crafted request could tag one
+        # employee's CTC revision as "for" a completely different
+        # employee's promotion.
+        linked_promotion = attrs.get('linked_promotion')
+        employee = attrs.get('employee') or getattr(self.instance, 'employee', None)
+        if linked_promotion is not None and employee is not None and linked_promotion.employee_id != employee.id:
+            raise serializers.ValidationError({
+                'linked_promotion': "That promotion record doesn't belong to this employee.",
+            })
+        return attrs
+
+
+class PayrollCycleSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.CharField(source='created_by.full_name', read_only=True)
+    l1_approver_name = serializers.CharField(
+        source='attendance_approved_by_l1.full_name', read_only=True,
+    )
+    l2_approver_name = serializers.CharField(
+        source='attendance_approved_by_l2.full_name', read_only=True,
+    )
+    cancelled_by_name = serializers.CharField(source='cancelled_by.full_name', read_only=True)
+    payslip_count = serializers.SerializerMethodField()
+    branch_name = serializers.CharField(source='branch.branch_name', read_only=True)
+
+    class Meta:
+        model = PayrollCycle
+        fields = [
+            'id',
+            'cycle_start',
+            'cycle_end',
+            'pay_date',
+            'status',
+            'branch',
+            'branch_name',
+            'created_by',
+            'created_by_name',
+            'attendance_approved_by_l1',
+            'l1_approver_name',
+            'attendance_approved_by_l2',
+            'l2_approver_name',
+            'attendance_l1_approved_at',
+            'attendance_l2_approved_at',
+            'hr_self_approved_at',
+            'query_window_closes_at',
+            'paid_at',
+            'cancelled_at',
+            'cancelled_by',
+            'cancelled_by_name',
+            'cancellation_reason',
+            'notes',
+            'payslip_count',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'status', 'branch_name',
+            'created_by', 'created_by_name',
+            'attendance_approved_by_l1', 'l1_approver_name',
+            'attendance_approved_by_l2', 'l2_approver_name',
+            'attendance_l1_approved_at', 'attendance_l2_approved_at',
+            'query_window_closes_at', 'paid_at',
+            'cancelled_at', 'cancelled_by', 'cancelled_by_name', 'cancellation_reason',
+            'payslip_count', 'created_at', 'updated_at',
+        ]
+
+    def get_payslip_count(self, obj):
+        return obj.payslips.count()
+
+
+class ManagerAttendanceApprovalSerializer(serializers.ModelSerializer):
+    manager_name = serializers.CharField(source='manager.full_name', read_only=True)
+    manager_email = serializers.CharField(source='manager.email', read_only=True)
+
+    class Meta:
+        model = ManagerAttendanceApproval
+        fields = [
+            'id',
+            'cycle',
+            'manager',
+            'manager_name',
+            'manager_email',
+            'approved_at',
+            'self_approved_at',
+            'note',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'cycle', 'manager', 'manager_name', 'manager_email',
+            'created_at', 'updated_at',
+        ]
+
+
+class EmployeePayslipSerializer(serializers.ModelSerializer):
+    employee_name = serializers.CharField(source='employee.full_name', read_only=True)
+    employee_id_code = serializers.CharField(source='employee.employee_id', read_only=True)
+    department = serializers.CharField(source='employee.department', read_only=True)
+    branch = serializers.CharField(source='employee.branch', read_only=True)
+    cycle_start = serializers.DateField(source='cycle.cycle_start', read_only=True)
+    cycle_end = serializers.DateField(source='cycle.cycle_end', read_only=True)
+    pay_date = serializers.DateField(source='cycle.pay_date', read_only=True)
+    structure_name = serializers.CharField(source='salary_structure.name', read_only=True, default=None)
+    open_query_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EmployeePayslip
+        fields = [
+            'id',
+            'cycle',
+            'cycle_start',
+            'cycle_end',
+            'pay_date',
+            'employee',
+            'employee_name',
+            'employee_id_code',
+            'department',
+            'branch',
+            'salary_structure',
+            'structure_name',
+            'annual_ctc',
+            'monthly_ctc',
+            'basic',
+            'hra',
+            'special_allowance',
+            'other_earnings',
+            'other_deductions',
+            'reimbursements',
+            'bonus',
+            'bonus_breakdown',
+            'gross_earnings',
+            'total_working_days',
+            'lop_days',
+            'lop_deduction',
+            'pf_employee',
+            'pf_employer',
+            'esi_employee',
+            'esi_employer',
+            'pt_deduction',
+            'lwf_employee',
+            'lwf_employer',
+            'income_tax',
+            'adjustments_earning',
+            'adjustments_deduction',
+            'total_deductions',
+            'net_pay',
+            'status',
+            'payslip_pdf',
+            'sent_at',
+            'query_deadline',
+            'paid_at',
+            'open_query_count',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'employee_name', 'employee_id_code', 'department', 'branch',
+            'cycle_start', 'cycle_end', 'pay_date',
+            'gross_earnings', 'lop_deduction', 'total_deductions', 'net_pay',
+            'status', 'payslip_pdf', 'sent_at', 'query_deadline', 'paid_at',
+            'open_query_count', 'created_at', 'updated_at',
+        ]
+
+    def get_open_query_count(self, obj):
+        return obj.queries.filter(status=PayslipQuery.STATUS_OPEN).count()
+
+
+class PayrollAdjustmentSerializer(serializers.ModelSerializer):
+    employee_name = serializers.CharField(source='employee.full_name', read_only=True)
+    employee_code = serializers.CharField(source='employee.employee_id', read_only=True)
+    created_by_name = serializers.CharField(source='created_by.full_name', read_only=True)
+
+    class Meta:
+        model = PayrollAdjustment
+        fields = (
+            'id', 'employee', 'employee_name', 'employee_code',
+            'month', 'type', 'label', 'amount',
+            'created_by', 'created_by_name', 'created_at', 'updated_at',
+        )
+        read_only_fields = ('id', 'created_by', 'created_by_name', 'created_at', 'updated_at')
+
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Amount must be greater than zero.')
+        return value
+
+    def validate_month(self, value):
+        # Normalise to first of the month
+        return value.replace(day=1)
+
+
+class PayslipQuerySerializer(serializers.ModelSerializer):
+    raised_by_name = serializers.CharField(source='raised_by.full_name', read_only=True)
+    resolved_by_name = serializers.CharField(source='resolved_by.full_name', read_only=True)
+
+    class Meta:
+        model = PayslipQuery
+        fields = [
+            'id',
+            'payslip',
+            'raised_by',
+            'raised_by_name',
+            'description',
+            'status',
+            'resolved_by',
+            'resolved_by_name',
+            'resolution_note',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'raised_by', 'raised_by_name', 'status',
+            'resolved_by', 'resolved_by_name', 'created_at', 'updated_at',
+        ]
+
+
+class EmployeeTaxDeclarationSerializer(serializers.ModelSerializer):
+    employee_name    = serializers.CharField(source='employee.full_name', read_only=True)
+    tax_regime_display = serializers.CharField(source='get_tax_regime_display', read_only=True)
+    status_display    = serializers.CharField(source='get_status_display', read_only=True)
+    financial_year    = serializers.SerializerMethodField()
+    approved_by_name  = serializers.SerializerMethodField()
+    deduction_summary = serializers.SerializerMethodField()
+
+    class Meta:
+        model  = EmployeeTaxDeclaration
+        fields = [
+            'id', 'employee_name', 'financial_year_start', 'financial_year',
+            'tax_regime', 'tax_regime_display', 'declared_investments', 'deduction_summary',
+            'status', 'status_display', 'submitted_at', 'approved_at', 'approved_by_name',
+            'created_at', 'updated_at',
+        ]
+
+    def get_deduction_summary(self, obj: EmployeeTaxDeclaration) -> dict[str, float]:
+        """What each head is actually worth after the statutory limits (old regime only).
+        The view passes the employee's latest payslip basic/HRA in the context so the HRA
+        exemption can be worked out from declared rent."""
+        from .services_income_tax import deduction_breakdown
+        breakdown = deduction_breakdown(
+            obj.declared_investments, self.context.get('monthly_basic'), self.context.get('monthly_hra'),
+        )
+        return {head: float(amount) for head, amount in breakdown.items()}
+
+    def get_financial_year(self, obj: EmployeeTaxDeclaration) -> str:
+        return f'{obj.financial_year_start}-{str(obj.financial_year_start + 1)[2:]}'
+
+    def get_approved_by_name(self, obj: EmployeeTaxDeclaration) -> str:
+        return obj.approved_by.full_name if obj.approved_by_id else ''
+
+
+class EmployeeTaxDeclarationSaveSerializer(serializers.ModelSerializer):
+    """Self-service create/update — only the fields the employee themselves
+    controls. Submitting (status='submitted') is a separate explicit action
+    (see EmployeeTaxDeclarationSubmitView) rather than a field on this
+    serializer, so a plain PATCH can never accidentally lock in a
+    declaration."""
+    class Meta:
+        model  = EmployeeTaxDeclaration
+        fields = ['tax_regime', 'declared_investments']
+
+    def validate_declared_investments(self, value):
+        try:
+            validate_declared_investments(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc))
+        details = value.get(DETAILS_KEY) or {}
+        hra = details.get('hra')
+        if hra and hra.get('landlord_pan'):
+            hra['landlord_pan'] = str(hra['landlord_pan']).strip().upper()
+        loan = details.get('home_loan')
+        if loan and loan.get('lender_pan'):
+            loan['lender_pan'] = str(loan['lender_pan']).strip().upper()
+        return value

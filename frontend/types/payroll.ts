@@ -1,0 +1,320 @@
+export type PayDayBasis = "calendar_days" | "working_days";
+export type RoundingMode = "none" | "nearest" | "up";
+
+export interface PayrollSettings {
+  id: string;
+  cycle_start_day: number;
+  cycle_end_day: number;
+  pay_day: number;
+  approval_levels: "L1" | "L1_L2";
+  employee_query_window_hours: number;
+  default_working_days_per_month: number;
+  pay_day_basis: PayDayBasis;
+  statutory_on_earned_pay: boolean;
+  deduct_income_tax: boolean;
+  pf_default_rate: string;
+  pf_default_wage_ceiling: string;
+  performance_hold_percent: string;
+  contribution_rounding: RoundingMode;
+  net_pay_rounding: RoundingMode;
+  payslip_access: "direct" | "on_request";
+  enable_reimbursements: boolean;
+  enable_bonuses: boolean;
+  basic_pay_visible_lines: string[];
+  eps_rate: string;
+  edli_rate: string;
+  edli_wage_ceiling: string;
+  epf_admin_rate: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SalaryComponent {
+  id: string;
+  code: string;
+  name: string;
+  component_type: "earning" | "deduction" | "allowance";
+  calculation_type:
+    | "percentage_of_ctc"
+    | "percentage_of_basic"
+    | "percentage_of_basic_plus_da"
+    | "fixed"
+    | "balance_to_ctc"
+    | "metro_hra_of_basic";
+  value: string;
+  is_taxable: boolean;
+  is_active: boolean;
+  order: number;
+  effective_from: string;
+  reset_override: boolean;
+  affected_employee_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CompanyAllowance {
+  id: string;
+  code: string;
+  name: string;
+  payslip_label: string;
+  is_taxable: boolean;
+  is_active: boolean;
+  display_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SalaryStructure {
+  id: string;
+  name: string;
+  description: string;
+  is_default: boolean;
+  is_active: boolean;
+  ctc_includes_employer_pf: boolean;
+  employer_esi_in_ctc: boolean;
+  designations: string[];
+  components: SalaryComponent[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SalaryStructureListItem {
+  id: string;
+  name: string;
+  description: string;
+  is_default: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StatutoryConfig {
+  id: string;
+  state: string;
+  state_name: string;
+  state_code: string;
+  pt_applicable: boolean;
+  pt_slabs: { min: number; max: number | null; amount: number }[];
+  esi_applicable: boolean;
+  esi_wage_ceiling: string;
+  esi_employee_rate: string;
+  esi_employer_rate: string;
+  esi_daily_wage_exemption_threshold: string;
+  lwf_applicable: boolean;
+  lwf_employee_amount: string;
+  lwf_employer_amount: string;
+  lwf_frequency: "monthly" | "halfyearly" | "annual";
+  lwf_due_months: number[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BranchPayrollConfig {
+  id: string;
+  branch: string;
+  branch_name: string;
+  branch_state: string;
+  salary_structure: string | null;
+  structure_name: string | null;
+  resolved_salary_structure: string | null;
+  pf_applicable: boolean;
+  pf_employee_rate: string;
+  pf_employer_rate: string;
+  pf_wage_ceiling: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CtcRevisionReason = "initial" | "promotion" | "increment" | "market_correction" | "correction" | "other";
+
+export interface EmployeeSalaryConfig {
+  id: string;
+  employee: string;
+  employee_name: string;
+  employee_id_code: string;
+  annual_ctc: string;
+  monthly_ctc: string;
+  salary_structure: string | null;
+  /** The structure actually used for this record — the assigned one, else the branch or company default. */
+  resolved_salary_structure: string | null;
+  structure_name: string | null;
+  effective_from: string;
+  reason: CtcRevisionReason | "";
+  reason_display: string;
+  reason_note: string;
+  // The specific PromotionRecord (if any) this CTC revision was for — see
+  // EmployeeSalaryConfig.linked_promotion's own docstring for why this
+  // exists (dates alone can't reliably say "this raise was for that
+  // promotion").
+  linked_promotion: string | null;
+  linked_promotion_designation: string | null;
+  linked_promotion_effective_date: string | null;
+  // Pay-scale details HR records with the CTC (the Basic pay dialog). The monthly breakup is derived
+  // from annual_ctc + these; only deliberate overrides are stored.
+  pay_scale_group: string;
+  pay_scale_level: string;
+  basic_percent: number;
+  earnings_override: Record<string, number>;
+  /** The employee's own tax-regime election (read-only here). */
+  employee_tax_regime: "old" | "new" | "";
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProcessPayrollResult {
+  payslip_count: number;
+  skipped: string[];
+}
+
+export interface EligibleEmployee {
+  id: string;
+  employee_id: string;
+  full_name: string;
+  department: string;
+  designation: string;
+}
+
+export interface PayrollCycle {
+  id: string;
+  cycle_start: string;
+  cycle_end: string;
+  pay_date: string;
+  status: string;
+  branch: string | null;
+  branch_name: string | null;
+  created_by: string;
+  created_by_name: string;
+  l1_approver_name: string | null;
+  l2_approver_name: string | null;
+  attendance_l1_approved_at: string | null;
+  attendance_l2_approved_at: string | null;
+  query_window_closes_at: string | null;
+  paid_at: string | null;
+  cancelled_at: string | null;
+  cancelled_by: string | null;
+  cancelled_by_name: string | null;
+  cancellation_reason: string;
+  notes: string;
+  payslip_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ManagerApproval {
+  id: string;
+  cycle: string;
+  manager: string;
+  manager_name: string;
+  manager_email: string;
+  approved_at: string | null;
+  self_approved_at: string | null;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ManagerApprovalStatus {
+  approvals: ManagerApproval[];
+  approved_count: number;
+  total_count: number;
+  all_approved: boolean;
+  current_user_pending: boolean;
+}
+
+export interface EmployeePayslip {
+  id: string;
+  cycle: string;
+  cycle_start: string;
+  cycle_end: string;
+  pay_date: string;
+  employee: string;
+  employee_name: string;
+  employee_id_code: string;
+  department: string;
+  branch: string;
+  salary_structure: string | null;
+  structure_name: string | null;
+  annual_ctc: string;
+  monthly_ctc: string;
+  basic: string;
+  hra: string;
+  special_allowance: string;
+  other_earnings: Record<string, number>;
+  reimbursements: string;
+  bonus: string;
+  bonus_breakdown: BonusEntry[];
+  gross_earnings: string;
+  total_working_days: number;
+  lop_days: string;
+  lop_deduction: string;
+  pf_employee: string;
+  pf_employer: string;
+  esi_employee: string;
+  esi_employer: string;
+  pt_deduction: string;
+  lwf_employee: string;
+  lwf_employer: string;
+  total_deductions: string;
+  net_pay: string;
+  status: "draft" | "sent" | "acknowledged" | "queried" | "resolved" | "paid";
+  payslip_pdf: string | null;
+  sent_at: string | null;
+  query_deadline: string | null;
+  paid_at: string | null;
+  open_query_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PayslipQuery {
+  id: string;
+  payslip: string;
+  raised_by: string;
+  raised_by_name: string;
+  description: string;
+  status: "open" | "resolved";
+  resolved_by: string | null;
+  resolved_by_name: string | null;
+  resolution_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BonusEntry {
+  type: string;
+  amount: string;
+  note: string;
+}
+
+export interface ExpenseItem {
+  id: string;
+  title: string;
+  category: string;
+  amount: string;
+  expense_date: string;
+  already_included: boolean;
+}
+
+export interface EmployeeExpenseSummary {
+  payslip_id: string;
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  current_reimbursements: string;
+  expenses: ExpenseItem[];
+}
+
+export interface ReferralBonusItem {
+  id: string;
+  bonus_amount: string;
+  candidate_name: string;
+}
+
+export interface EmployeeReferralSummary {
+  payslip_id: string;
+  employee_id: string;
+  employee_name: string;
+  employee_code: string;
+  referral_bonuses: ReferralBonusItem[];
+}

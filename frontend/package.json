@@ -1,0 +1,42 @@
+{
+  "name": "aira-hrms",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H localhost",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tabler/icons-webfont": "^3.46.0",
+    "@types/dompurify": "^3.0.5",
+    "autoprefixer": "^10.5.1",
+    "axios": "^1.18.1",
+    "caniuse-lite": "^1.0.30001806",
+    "canvas-confetti": "^1.9.4",
+    "docx-preview": "^0.3.7",
+    "dompurify": "^3.4.14",
+    "face-api.js": "0.22.2",
+    "next": "16.2.9",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "tailwindcss": "^2.2.19",
+    "xlsx": "^0.18.5",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/canvas-confetti": "^1.9.0",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.9",
+    "jsdom": "^29.1.1",
+    "typescript": "^5",
+    "vitest": "4.1.11"
+  }
+}
