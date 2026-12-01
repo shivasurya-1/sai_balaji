@@ -9,6 +9,7 @@ The content of an announcement e-mail: the text, the pictures, the PDF links and
 - Everything the author typed is escaped: the e-mail can show markup as text but never run it.
 """
 from __future__ import annotations
+from django.conf import settings
 
 import io
 import logging
@@ -130,8 +131,8 @@ def _document_block(announcement: Announcement, documents: list[AnnouncementAtta
             html.append(f'<div style="margin:4px 0;">{escape(label)}</div>')
             text.append(f'- {label}')
     if not origin:
-        html.append('<div style="font-size:12px;color:#888888;margin-top:6px;">Sign in to AIRA HRMS to download the attachments.</div>')
-        text.append('Sign in to AIRA HRMS to download the attachments.')
+        html.append(f'<div style="font-size:12px;color:#888888;margin-top:6px;">Sign in to {escape(settings.PRODUCT_NAME)} to download the attachments.</div>')
+        text.append(f'Sign in to {settings.PRODUCT_NAME} to download the attachments.')
     return ''.join(html), '\n'.join(text)
 
 
@@ -161,12 +162,12 @@ def build_announcement_email(announcement: Announcement) -> AnnouncementEmail:
     html = linebreaks(announcement.body, autoescape=True) + image_html + document_html + link_html
     text = announcement.body + document_text + link_text
     if skipped and origin:
-        note = 'Some pictures could not be included here. Open the announcement in AIRA HRMS to see them.'
+        note = f'Some pictures could not be included here. Open the announcement in {settings.PRODUCT_NAME} to see them.'
         html += f'<div style="font-size:12px;color:#888888;margin-top:12px;">{note}</div>'
     if origin and (images or documents or announcement.links):
         url = f'{origin}/dashboard/announcements?open={announcement.id}'
-        html += f'<div style="margin-top:20px;"><a href="{escape(url)}" style="color:#4f46e5;">Open this announcement in AIRA HRMS</a></div>'
-        text += f'\n\nOpen this announcement in AIRA HRMS: {url}'
+        html += f'<div style="margin-top:20px;"><a href="{escape(url)}" style="color:#4f46e5;">Open this announcement in {settings.PRODUCT_NAME}</a></div>'
+        text += f'\n\nOpen this announcement in {settings.PRODUCT_NAME}: {url}'
     return AnnouncementEmail(body_html=html, text=text, images=inline, skipped_images=skipped)
 
 

@@ -69,7 +69,7 @@ export default function ContactBrandingCard({
           value={form.portal_url ?? ""}
           disabled={!canEdit}
           onChange={e => onFieldChange("portal_url", e.target.value)}
-          placeholder="https://aira.nxsys.in"
+          placeholder="https://hrms.example.com"
           type="text"
         />
         {errors.portal_url

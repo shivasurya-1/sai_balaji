@@ -32,12 +32,12 @@ def check_portal_url(value: str) -> str:
         raise ValueError('The portal URL must not contain spaces.')
     parts = urlsplit(raw)
     if parts.scheme not in ('http', 'https'):
-        raise ValueError('The portal URL must start with https://, for example https://aira.nxsys.in.')
+        raise ValueError('The portal URL must start with https://, for example https://hrms.example.com.')
     host = (parts.hostname or '').lower()
     if not host:
-        raise ValueError('The portal URL must include the website name, for example https://aira.nxsys.in.')
+        raise ValueError('The portal URL must include the website name, for example https://hrms.example.com.')
     if host not in LOCAL_HOSTS and '.' not in host:
-        raise ValueError('The portal URL must be a full website name such as aira.nxsys.in, not a single word.')
+        raise ValueError('The portal URL must be a full website name such as hrms.example.com, not a single word.')
     if parts.query or parts.fragment:
         raise ValueError('The portal URL must not contain ? or # parts.')
     # Plain http is for local development only: localhost, and only while DEBUG is on. Anything else must be https.

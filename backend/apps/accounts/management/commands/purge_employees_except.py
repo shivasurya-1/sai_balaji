@@ -33,8 +33,8 @@ FamilyMember, CompanyAsset, Goal, PerformanceReview, Expense, HRHelpRequest,
 the moment the User row is deleted — no need to touch those tables by hand.
 
 Usage:
-    python manage.py purge_employees_except --keep-email admin@sriainfotech.com --dry-run
-    python manage.py purge_employees_except --keep-email admin@sriainfotech.com --confirm
+    python manage.py purge_employees_except --keep-email admin@example.com --dry-run
+    python manage.py purge_employees_except --keep-email admin@example.com --confirm
 
 --dry-run prints exactly what would be deleted/reassigned and touches
 nothing. --confirm is required for the real run — plain
@@ -57,7 +57,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument(
             '--keep-email', required=True,
-            help='Email of the one account to keep (e.g. admin@sriainfotech.com). Everyone else is deleted.',
+            help='Email of the one account to keep (e.g. admin@example.com). Everyone else is deleted.',
         )
         parser.add_argument('--dry-run', action='store_true', help='Print the plan; change nothing.')
         parser.add_argument('--confirm', action='store_true', help='Actually perform the deletion.')

@@ -98,3 +98,29 @@ class EncryptedJSONField(models.TextField):
             return json.loads(decrypted)
         except (TypeError, ValueError):
             return None
+
+
+class EncryptedJSONDictField(EncryptedJSONField):
+    """An encrypted JSON object (dict) that replaces a JSONField(default=dict): draft forms holding PAN, Aadhaar and bank
+    numbers before the real, field-encrypted rows exist. An empty dict is stored as '' and read back as {}; rows still
+    holding the old plaintext JSON read correctly until they are next saved."""
+
+    def get_prep_value(self, value):
+        return super().get_prep_value(value) if value else ''
+
+    def from_db_value(self, value, expression, connection):
+        if value in (None, ''):
+            return {}
+        if isinstance(value, dict):   # a jsonb value read before the column became text
+            return value
+        result = super().from_db_value(value, expression, connection)
+        return result if isinstance(result, dict) else {}
+
+    def to_python(self, value):
+        if isinstance(value, dict) or value in (None, ''):
+            return value or {}
+        try:
+            parsed = json.loads(value)
+        except (TypeError, ValueError):
+            return {}
+        return parsed if isinstance(parsed, dict) else {}

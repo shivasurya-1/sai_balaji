@@ -16,7 +16,7 @@ from django.db import models, transaction
 from django.db.models import CheckConstraint, F, Func, Q, UniqueConstraint
 from django.utils import timezone
 
-from core.encrypted_fields import EncryptedCharField, blind_index
+from core.encrypted_fields import EncryptedCharField, EncryptedJSONDictField, blind_index
 from core.storage import (
     AuthenticatedImageKitStorage,
     company_logo_upload_path,
@@ -822,7 +822,8 @@ class HireAction(models.Model):
     # build the real User/Placement/EmployeeSalaryConfig/etc. rows. Matches
     # this app's existing convention for flexible field sets (e.g.
     # LeavePolicy.applicable_* JSON) rather than inventing a new pattern.
-    draft_data     = models.JSONField(default=dict, blank=True)
+    # Encrypted: the wizard collects PAN, Aadhaar and bank numbers here before the real (encrypted) rows exist.
+    draft_data     = EncryptedJSONDictField(default=dict, blank=True)
     # Uploaded on the Personal Identity step, before any User row exists —
     # same field type/upload path/validation as User.profile_photo, just
     # living here until Stage 2 copies it onto the real employee record

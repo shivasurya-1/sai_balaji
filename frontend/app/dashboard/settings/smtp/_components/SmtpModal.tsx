@@ -9,6 +9,7 @@ import {
 import Modal from "@/components/Modal";
 import { formatDateTime } from "@/lib/formatDate";
 import { useT } from "@/hooks/useI18n";
+import { PRODUCT } from "@/lib/brand";
 
 interface Props {
   entry:   ApiSmtpEntry | null;  // null = add mode
@@ -233,7 +234,7 @@ export default function SmtpModal({ entry, saving, onClose, onSave }: Props) {
             {/* Sender Name */}
             <div className="field-group">
               <label className="field-label">{t("Sender Name")}</label>
-              <input className="field-input" placeholder="Aira HRMS"
+              <input className="field-input" placeholder={PRODUCT.name}
                 value={form.senderName}
                 onChange={e => patch({ senderName: e.target.value })}
                 suppressHydrationWarning />

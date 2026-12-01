@@ -7,7 +7,6 @@ vi.mock("@/hooks/useFetch", () => ({ useFetch: () => ({ data: state.data, loadin
 
 import BrandLogo from "./BrandLogo";
 import BrandMark from "./BrandMark";
-import PoweredBy from "./PoweredBy";
 
 beforeEach(() => { state.data = null; state.loading = false; });
 afterEach(cleanup);
@@ -19,7 +18,7 @@ describe("BrandMark (the top-left corner)", () => {
     const logo = screen.getByRole("img", { name: "Sria Infotech" });
     expect(logo.getAttribute("src")).toBe("https://files.example/sria.png");
     expect(container.querySelector(".sq")).toBeNull();
-    expect(container.querySelector(".airamark-word")?.textContent).toBe("AIRA");   // the product wordmark beside the company logo
+    expect(container.querySelector(".airamark-word")?.textContent).toBe("Sai Balaji HRMS");   // the product wordmark beside the company logo
     expect(container.textContent).toContain("Your AI Resource Assistant");
   });
 
@@ -27,7 +26,7 @@ describe("BrandMark (the top-left corner)", () => {
     state.data = { company_name: "Sria Infotech", logo_url: null };
     const { container } = render(<BrandMark />);
     expect(container.querySelector(".sq svg")).toBeTruthy();
-    expect(container.textContent).toContain("AIRA");
+    expect(container.textContent).toContain("Sai Balaji HRMS");
     expect(screen.queryByRole("img")).toBeNull();
   });
 
@@ -47,14 +46,7 @@ describe("BrandLogo (the sign-up pages)", () => {
     expect(screen.getByRole("img", { name: "Sria Infotech" }).getAttribute("src")).toBe("https://files.example/sria.png");
     state.data = { company_name: null, logo_url: null };
     rerender(<BrandLogo height={34} />);
-    expect(screen.getByRole("img", { name: "AIRA" }).getAttribute("src")).toBe("/logo-icon.png");
+    expect(screen.getByRole("img", { name: "Sai Balaji HRMS" }).getAttribute("src")).toBe("/logo-icon.png");
   });
 });
 
-describe("PoweredBy", () => {
-  it("names the product and shows its mark", () => {
-    const { container } = render(<PoweredBy />);
-    expect(container.textContent).toContain("Powered by AIRA");
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/logo-icon.png");
-  });
-});

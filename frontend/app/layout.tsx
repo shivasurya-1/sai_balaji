@@ -18,14 +18,15 @@ import CookieNotice from "@/components/CookieNotice";
 import { ToastProvider } from "@/components/ToastProvider";
 import { DialogProvider } from "@/components/DialogProvider";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { PRODUCT, VENDOR } from "@/lib/brand";
 import I18nProvider from "@/components/I18nProvider";
 import { SCRIPT_FONT_CLASSES, interFont } from "@/lib/scriptFonts";
 
 // The fonts live in the project (lib/fonts, see lib/scriptFonts.ts): nothing is downloaded from Google.
 
 export const metadata: Metadata = {
-  title: "Aira HRMS",
-  description: "Aira Human Resource Management System — By SRIA",
+  title: PRODUCT.name,
+  description: `${PRODUCT.name} — Human Resource Management System by ${VENDOR.name}`,
   icons: {
     icon: [{ url: "/logo.svg", type: "image/svg+xml" }],
     shortcut: [{ url: "/logo.svg", type: "image/svg+xml" }],

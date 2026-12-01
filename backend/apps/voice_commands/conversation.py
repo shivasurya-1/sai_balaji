@@ -1,4 +1,5 @@
 from __future__ import annotations
+from django.conf import settings
 
 import logging
 from typing import Optional
@@ -83,15 +84,15 @@ logger = logging.getLogger(__name__)
 # every call site, same pattern executor_*.py's own messages already use.
 # A plainly out-of-scope question ("what is the weather today?") also lands here (no clarification candidate, LLM
 # fallback declined), and so does a garbled-but-genuinely-HR transcript - nothing downstream can tell the two apart once
-# every tier has declined. The wording is honest that it wasn't understood as an Aira action without insisting the topic
+# every tier has declined. The wording is honest that it wasn't understood as an HRMS action without insisting the topic
 # itself was invalid, and without inviting endless rephrasing of a question this assistant can never answer.
 _NO_MATCH_MESSAGE = {
     'en': (
-        "That doesn't seem related to Aira. I'm the assistant here to help with queries "
-        "within Aira — like attendance, leave, and payroll. Do you have anything else to ask?"
+        "That doesn't seem related to {product}. I'm the assistant here to help with queries "
+        "within {product} — like attendance, leave, and payroll. Do you have anything else to ask?"
     ),
     'hi': (
-        'यह Aira से संबंधित नहीं लगता। मैं Aira के भीतर के सवालों में मदद के लिए यहाँ हूँ — '
+        'यह {product} से संबंधित नहीं लगता। मैं {product} के भीतर के सवालों में मदद के लिए यहाँ हूँ — '
         'जैसे उपस्थिति, छुट्टी और पेरोल। क्या आपको कुछ और पूछना है?'
     ),
 }
@@ -315,7 +316,7 @@ def handle_transcript(
             'Voice command no match: user=%s transcript=%r confidence=%s',
             user.pk, transcript, fresh_match.confidence,
         )
-        return _payload(NO_MATCH_INTENT, fresh_match.confidence, None, text(_NO_MATCH_MESSAGE), success=False)
+        return _payload(NO_MATCH_INTENT, fresh_match.confidence, None, text({lang: message.format(product=settings.PRODUCT_NAME) for lang, message in _NO_MATCH_MESSAGE.items()}), success=False)
 
     return _dispatch_matched_intent(
         request, fresh_match.intent, intent_text, fresh_match.confidence,

@@ -23,7 +23,7 @@ export default function DashboardFooter() {
               <path d="M12 3 21 8v8l-9 5-9-5V8z" />
             </svg>
           </span>
-          <b>{t("Powered by {brand}", { brand: PRODUCT.name })}</b>
+          <b>{PRODUCT.name}</b>
           <span className="footer-copy">
             {IS_DEMO_BUILD ? `${t("Interactive demo")} · ` : ""}
             {t("© {year} {company}. All rights reserved.", { year, company: VENDOR.name })}

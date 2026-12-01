@@ -1,4 +1,5 @@
 import InfoPage, { type InfoSection } from "@/components/dashboard/InfoPage";
+import { PRODUCT } from "@/lib/brand";
 
 // How AIRA protects sign-in and access. Every number here comes from the backend settings (config/settings.py, accounts/utils.py);
 // change this page when those settings change.
@@ -50,7 +51,7 @@ export default function SecurityPage() {
     <InfoPage
       icon="ti-info-circle"
       title="Security"
-      subtitle="How AIRA protects your sign-in and your information."
+      subtitle={`How ${PRODUCT.name} protects your sign-in and your information.`}
       sections={SECTIONS}
       footnote="This page describes how the system works. It is not a certification or a guarantee. To report a concern, contact HR."
     />

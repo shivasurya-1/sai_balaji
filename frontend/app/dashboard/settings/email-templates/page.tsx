@@ -9,6 +9,7 @@ import EditTemplateModal from "./_components/EditTemplateModal";
 import BirthdayWishesCard from "./_components/BirthdayWishesCard";
 import Modal from "@/components/Modal";
 import { useT } from "@/hooks/useI18n";
+import { PRODUCT } from "@/lib/brand";
 import {
   EMAIL_TEMPLATES_BASE, EMAIL_TEMPLATE_CATEGORIES, emailTemplateDetail, emailTemplatePreview,
   flattenTemplates, TYPE_META, catValue,
@@ -289,7 +290,7 @@ export default function EmailTemplatesPage() {
       <div className="page-header">
         <div>
           <div className="page-title">{t("Email Templates")}</div>
-          <div className="page-sub">{t("Customize transactional email messages sent by Aira HRMS")}</div>
+          <div className="page-sub">{t("Customize transactional email messages sent by {product}", { product: PRODUCT.name })}</div>
         </div>
         <div className="page-actions">
           <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")} suppressHydrationWarning>

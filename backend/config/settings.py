@@ -513,7 +513,9 @@ EMAIL_BACKEND      = (
     if DEBUG
     else 'django.core.mail.backends.smtp.EmailBackend'
 )
-DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='Aira HRMS <noreply@hrms.com>')
+# The software's name in emails, PDFs and messages (the company's own name comes from Settings > Company Info).
+PRODUCT_NAME = env('PRODUCT_NAME', default='Sai Balaji HRMS')
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default=f'{PRODUCT_NAME} <noreply@hrms.com>')
 # Seconds to wait on the mail server before giving up. Django's default is to wait forever, which can hang a worker.
 EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=20)
 # Activation invitations of a bulk employee import (apps/accounts/services_employee_import_invites.py).

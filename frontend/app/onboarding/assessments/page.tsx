@@ -8,6 +8,7 @@ import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { setAssessmentStatus, clearAuth } from "@/lib/auth";
 import CompletionModal from "./CompletionModal";
+import { PRODUCT } from "@/lib/brand";
 import {
   type AssignmentItem,
   type Assignment, type MyAssessmentsData, type RespondData, type CompleteData, type PanelState,
@@ -225,7 +226,7 @@ export default function AssessmentsPage() {
           </div>
           <div>
             <h1 style={{ fontSize: 15, fontWeight: 700, color: "#0f172a", margin: 0 }}>{t("Assessment Portal")}</h1>
-            <p style={{ fontSize: 11, color: "#64748b", margin: 0 }}>{t("Aira HRMS — Pre-Onboarding")}</p>
+            <p style={{ fontSize: 11, color: "#64748b", margin: 0 }}>{t("{product} — Pre-Onboarding", { product: PRODUCT.name })}</p>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

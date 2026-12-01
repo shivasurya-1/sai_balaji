@@ -158,7 +158,7 @@ def send_otp_email(email: str, otp: str, full_name: str) -> None:
     connection, from_email, _smtp = _get_smtp_connection()
     expiry  = getattr(settings, 'OTP_EXPIRY_MINUTES', 10)
     branding = _get_company_branding()
-    company_name = branding[0] or 'Aira HRMS'
+    company_name = branding[0] or settings.PRODUCT_NAME
 
     html_body = (
         f'<p>Hi <strong>{full_name}</strong>,</p>'
@@ -254,7 +254,7 @@ def send_activation_invite(user, *, created_by=None, extra_html: str = '', bulk_
 
     connection, from_email, _smtp = _get_smtp_connection()
     branding = _get_company_branding()
-    company_name = branding[0] or 'Aira HRMS'
+    company_name = branding[0] or settings.PRODUCT_NAME
     link = _activation_link(token.id)
     expiry_hours = INVITE_VALIDITY_HOURS
 
@@ -333,7 +333,7 @@ def send_test_email(recipient_email: str, smtp_config: dict) -> None:
     )
 
     branding = _get_company_branding()
-    company_name = branding[0] or 'Aira HRMS'
+    company_name = branding[0] or settings.PRODUCT_NAME
     html_body = (
         f'<p>This is a test email from <strong>{company_name}</strong>.</p>'
         '<p style="color:#16a34a;font-weight:bold;font-size:18px;">'

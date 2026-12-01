@@ -1,6 +1,7 @@
 import InfoPage, { type InfoSection } from "@/components/dashboard/InfoPage";
 import InfoHighlights, { type InfoHighlight } from "@/components/dashboard/InfoHighlights";
 import InfoTable, { type InfoTableData } from "@/components/dashboard/InfoTable";
+import { PRODUCT } from "@/lib/brand";
 
 // What AIRA keeps, for how long, and who can see it. Every line here describes something the system really does (the retention and
 // erasure wording is the one each employee record already shows under "Consent & Retention"); change this page when that behaviour changes.
@@ -79,7 +80,7 @@ export default function PrivacyPage() {
     <InfoPage
       icon="ti-info-circle"
       title="Privacy & retention"
-      subtitle="What AIRA keeps about you, for how long, and who can see it."
+      subtitle={`What ${PRODUCT.name} keeps about you, for how long, and who can see it.`}
       lead={<InfoHighlights items={HIGHLIGHTS} label="Key facts" />}
       sections={SECTIONS}
       extra={<><InfoTable {...RETENTION_SCHEDULE} /><InfoTable {...ACCESS_BY_ROLE} /></>}

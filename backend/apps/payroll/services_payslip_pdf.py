@@ -12,6 +12,7 @@ spelled out in words, a YTD + employer-contributions section, and a
 "CONFIDENTIAL" watermark — all drawn directly on the canvas for exact
 control over each band's position, rather than a flowing Platypus layout.
 """
+from django.conf import settings
 from decimal import Decimal
 from io import BytesIO
 
@@ -137,12 +138,11 @@ def _draw_header(ctx: _Ctx) -> float:
     c.rect(0, PAGE_H - 62 * mm, PAGE_W, 62 * mm, fill=1, stroke=0)
 
     c.setFillColor(colors.white)
-    # The payslip is the COMPANY's document (the employer's name leads); AIRA, the software that produced it, is named underneath.
+    # The payslip is the COMPANY's document (the employer's name leads); the software is named in the footer.
     # The company's logo (Settings > Company Info) sits on a small white badge at the left; the name moves to its right. No logo: as before.
     text_left = MARGIN + draw_company_logo(c, company, MARGIN, PAGE_H - 10 * mm)
     draw_company_title(c, company_name, text_left, PAGE_H - 18 * mm, PAGE_W - MARGIN - c.stringWidth('SALARY STATEMENT', 'Helvetica-Bold', 13) - 6 * mm)
     c.setFont('Helvetica', 8)
-    c.drawString(text_left, PAGE_H - 23 * mm, 'POWERED BY AIRA')
 
     c.setFont('Helvetica-Bold', 13)
     c.drawRightString(PAGE_W - MARGIN, PAGE_H - 18 * mm, 'SALARY STATEMENT')
@@ -331,7 +331,7 @@ def _footer(ctx: _Ctx, y: float):
     c.setFont('Helvetica', 7.5)
     c.drawString(MARGIN, y, 'This computer-generated payslip does not require a physical signature.')
     y -= 4 * mm
-    c.drawString(MARGIN, y, 'Generated securely from AIRA ESS. Access and downloads are audit logged.')
+    c.drawString(MARGIN, y, f'Generated securely from {settings.PRODUCT_NAME}. Access and downloads are audit logged.')
     y -= 8 * mm
 
     c.setStrokeColor(LINE)
@@ -345,7 +345,7 @@ def _footer(ctx: _Ctx, y: float):
     generated = ctx.payslip.updated_at.strftime('%d %B %Y') if ctx.payslip.updated_at else ''
     c.drawRightString(PAGE_W - MARGIN, y, support_email)
     y -= 4 * mm
-    c.drawString(MARGIN, y, f'Generated {generated} | Powered by AIRA | Page 1 of 1')
+    c.drawString(MARGIN, y, f'Generated {generated} | {settings.PRODUCT_NAME} | Page 1 of 1')
 
 
 def render_payslip_pdf(payslip: EmployeePayslip, ytd: dict | None = None) -> bytes:

@@ -14,6 +14,7 @@ this app's data falls short of the full statutory format (e.g. no TAN).
 
 Reuses the same reportlab canvas drawing conventions as services_payslip_pdf.py.
 """
+from django.conf import settings
 from decimal import Decimal
 from io import BytesIO
 
@@ -81,12 +82,11 @@ def _draw_header(ctx: _Ctx) -> float:
     c.rect(0, PAGE_H - 50 * mm, PAGE_W, 50 * mm, fill=1, stroke=0)
 
     c.setFillColor(colors.white)
-    # The statement is the COMPANY's document (the employer's name leads); AIRA, the software that produced it, is named underneath.
+    # The statement is the COMPANY's document (the employer's name leads); the software is named in the footer.
     # The company's logo (Settings > Company Info) sits on a small white badge at the left; the name moves to its right. No logo: as before.
     text_left = MARGIN + draw_company_logo(c, company, MARGIN, PAGE_H - 10 * mm)
     draw_company_title(c, company_name, text_left, PAGE_H - 18 * mm, PAGE_W - MARGIN - c.stringWidth('ANNUAL TAX STATEMENT (FORM 16)', 'Helvetica-Bold', 13) - 6 * mm)
     c.setFont('Helvetica', 8)
-    c.drawString(text_left, PAGE_H - 23 * mm, 'POWERED BY AIRA')
 
     c.setFont('Helvetica-Bold', 13)
     c.drawRightString(PAGE_W - MARGIN, PAGE_H - 18 * mm, 'ANNUAL TAX STATEMENT (FORM 16)')
@@ -235,7 +235,7 @@ def _footer(ctx: _Ctx, y: float):
     c.setFont('Helvetica', 7.5)
     c.drawString(MARGIN, y, 'This is a system-generated annual tax summary from recorded payroll figures,')
     y -= 4 * mm
-    c.drawString(MARGIN, y, 'not a TRACES-issued Form 16 certificate. Generated securely by employee self-service (AIRA).')
+    c.drawString(MARGIN, y, f'not a TRACES-issued Form 16 certificate. Generated securely by employee self-service ({settings.PRODUCT_NAME}).')
     y -= 8 * mm
 
     c.setStrokeColor(LINE)

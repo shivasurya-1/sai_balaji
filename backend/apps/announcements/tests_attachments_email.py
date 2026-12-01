@@ -12,6 +12,7 @@ from unittest import mock
 from django.core import mail
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMultiAlternatives, get_connection
+from django.conf import settings
 from django.test import TestCase
 from PIL import Image
 
@@ -152,7 +153,7 @@ class DocumentAndLinkTests(AnnouncementEmailBase):
         html = self.html_of(message)
         self.assertNotIn('/download/', html)
         self.assertIn('Leave policy.pdf', html)
-        self.assertIn('Sign in to AIRA HRMS to download', html)
+        self.assertIn(f'Sign in to {settings.PRODUCT_NAME} to download', html)
 
     def test_external_links_are_buttons_and_unsafe_ones_are_dropped(self):
         self.announcement.links = [

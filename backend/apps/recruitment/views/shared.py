@@ -1,3 +1,4 @@
+from django.conf import settings
 import csv
 import io
 import logging
@@ -306,7 +307,7 @@ def _build_interview_ics(candidate):
     ics_text = '\r\n'.join([
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//Aira HRMS//Interview Scheduling//EN',
+        f'PRODID:-//{settings.PRODUCT_NAME}//Interview Scheduling//EN',
         'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH',
         'BEGIN:VEVENT',

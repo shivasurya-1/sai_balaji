@@ -1,6 +1,6 @@
 "use client";
 
-import PoweredBy from "@/components/PoweredBy";
+import { PRODUCT } from "@/lib/brand";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -37,7 +37,7 @@ interface LoginApiResponse {
 // Fallback only — used until the real company branding loads (or if it
 // fails to load/isn't configured yet). This app is single-tenant, so in
 // practice the fetched company_name always wins once it resolves.
-const FALLBACK_BRAND_NAME = "Aira HRMS";
+const FALLBACK_BRAND_NAME: string = PRODUCT.name;
 const FALLBACK_BRAND_LOGO = "/logo-icon.png";
 
 export default function LoginPage() {
@@ -253,8 +253,6 @@ export default function LoginPage() {
             </p>
 
             <LoginLanguageSwitch />
-
-            <div style={{ display: "flex", justifyContent: "center", marginTop: 14 }}><PoweredBy /></div>
 
           </div>
         </div>

@@ -3,6 +3,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from core.encrypted_fields import EncryptedJSONDictField
+
 
 class EmployeeEditDraft(models.Model):
     """
@@ -26,7 +28,7 @@ class EmployeeEditDraft(models.Model):
     # EditRecordDraftState already uses for its local drafts) — stored
     # opaquely; this model doesn't need to understand the shape, only
     # round-trip it.
-    data = models.JSONField(default=dict)
+    data = EncryptedJSONDictField(default=dict)   # may carry bank and ID numbers being edited
     last_step = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

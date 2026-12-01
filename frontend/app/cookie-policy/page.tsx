@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PRODUCT } from "@/lib/brand";
 
 // The cookie policy linked from the cookie notice. Open to everyone (signed in or not, see proxy.ts). It lists exactly what the app
 // stores in the browser; keep it in step with lib/auth.ts and backend/apps/accounts/views/auth.py when a cookie is added or changed.
 // The legal text is in English only.
 
-export const metadata: Metadata = { title: "Cookie policy · Aira HRMS" };
+export const metadata: Metadata = { title: `Cookie policy · ${PRODUCT.name}` };
 
 interface StoredItem { name: string; purpose: string; lasts: string }
 
@@ -40,11 +41,11 @@ export default function CookiePolicyPage() {
   return (
     <main className="cookie-policy">
       <h1>Cookie policy</h1>
-      <p className="lede">What Aira HRMS stores in your browser, and why.</p>
+      <p className="lede">What {PRODUCT.name} stores in your browser, and why.</p>
 
       <h2>Only what is needed to sign you in</h2>
       <p>
-        Aira HRMS uses a small number of cookies, all set by this site itself, to keep you signed in securely. It does not use
+        {PRODUCT.name} uses a small number of cookies, all set by this site itself, to keep you signed in securely. It does not use
         advertising, analytics or third-party tracking cookies, and it does not share cookie data with anyone.
       </p>
       <ItemTable caption="Cookies" items={COOKIES} areNamesCode />
@@ -60,7 +61,7 @@ export default function CookiePolicyPage() {
         administrator of this workspace.
       </p>
 
-      <p><Link href="/dashboard">Back to Aira HRMS</Link></p>
+      <p><Link href="/dashboard">Back to {PRODUCT.name}</Link></p>
     </main>
   );
 }

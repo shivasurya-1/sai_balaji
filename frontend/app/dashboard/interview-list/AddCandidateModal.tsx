@@ -165,7 +165,7 @@ export function AddCandidateModal({ onClose, onSaved }: Props) {
             </div>
             <div className="field-group">
               <label className="field-label">{t("Email Address *")}</label>
-              <input className="field-input" type="email" placeholder="anjali@gmail.com" value={form.email} onChange={e => set("email", e.target.value)} />
+              <input className="field-input" type="email" placeholder="name@example.com" value={form.email} onChange={e => set("email", e.target.value)} />
             </div>
           </div>
 

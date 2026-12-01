@@ -2,6 +2,7 @@
 
 import { useBranding } from "@/hooks/useBranding";
 import AiraWordmark from "@/components/AiraWordmark";
+import { PRODUCT } from "@/lib/brand";
 
 function ProductMark() {
   return (
@@ -12,7 +13,7 @@ function ProductMark() {
         </svg>
       </span>
       <div className="brandcopy">
-        <strong>AIRA</strong>
+        <strong>{PRODUCT.name}</strong>
       </div>
     </>
   );
