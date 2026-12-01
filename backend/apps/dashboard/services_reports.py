@@ -231,6 +231,15 @@ REPORTS: tuple[ReportSpec, ...] = (
                'timesheet.report', timesheet_reports.weekly_summary, _TIMESHEET_FILTERS),
 )
 
+# Sai Balaji: reports of switched-off modules are not offered.
+from django.conf import settings as _settings  # noqa: E402
+
+REPORTS = tuple(
+    spec for spec in REPORTS
+    if (spec.key != 'face_registrations' or _settings.FACE_ID_ENABLED)
+    and (not spec.key.startswith('timesheet') or _settings.TIMESHEETS_ENABLED)
+)
+
 _BY_KEY = {spec.key: spec for spec in REPORTS}
 
 

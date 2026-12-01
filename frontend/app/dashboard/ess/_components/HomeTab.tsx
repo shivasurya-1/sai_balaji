@@ -34,6 +34,7 @@ import ReportingApprovalsCard from "@/components/approvals/ReportingApprovalsCar
 import EssFaceIdCard from "./EssFaceIdCard";
 import { currentFinancialYearStart } from "@/app/dashboard/my-payslip/_components/types";
 import { tr } from "@/lib/i18n/tr";
+import { FEATURES } from "@/lib/features";
 
 interface ApiPayslip {
   cycle:       string;
@@ -169,7 +170,7 @@ export default function HomeTab({ onNavigate, status, isReadOnly = false }: Prop
 
       {!isReadOnly && <HomeWorkedTodayCard status={status} />}
 
-      {!isReadOnly && <EssFaceIdCard />}
+      {!isReadOnly && FEATURES.faceId && <EssFaceIdCard />}
 
       {/* Two separate grid rows (not one pair of independently-stacked flex
           columns) so each row's two cards stretch to the SAME height as
@@ -184,7 +185,7 @@ export default function HomeTab({ onNavigate, status, isReadOnly = false }: Prop
 
       <ReportingApprovalsCard />
 
-      <HomeProjectsPanel onViewAll={() => onNavigate("employment")} />
+      {FEATURES.timesheets && <HomeProjectsPanel onViewAll={() => onNavigate("employment")} />}
 
       <div className="ess-split">
         <HomeRequestsList items={requestItems.slice(0, 5)} onViewAll={() => onNavigate("requests")} />

@@ -33,11 +33,10 @@ class CompOffError(Exception):
 
 
 def _get_comp_off_type():
+    """The comp-off leave type, created on first use (a fresh installation may not have run seed_leave_types)."""
     from apps.hrms.models_leave_ledger import LeaveType
-    try:
-        return LeaveType.objects.get(code='comp_off')
-    except LeaveType.DoesNotExist:
-        raise CompOffError('comp_off LeaveType is not seeded — run seed_leave_types.') from None
+    return LeaveType.objects.get_or_create(code='comp_off', defaults=dict(
+        name='Compensatory Off', is_comp_off=True, is_system=True))[0]
 
 
 def grant_comp_off(employee, *, work_date, hours_worked=None, is_full_day=None,
@@ -67,10 +66,36 @@ def grant_comp_off(employee, *, work_date, hours_worked=None, is_full_day=None,
     )
 
 
+def _unused_by_lot(employee, comp_off_type) -> dict:
+    """lot id -> days of that lot not yet used, using the oldest lots first. Used days are the comp-off leave availed
+    (ledger 'availed', less cancellations); a lot already expired keeps what it had used when it expired."""
+    from django.db.models import Sum
+
+    usage = LeaveTransaction.objects.filter(
+        employee=employee, leave_type=comp_off_type, txn_type__in=LeaveTransaction.USAGE_TYPES,
+    ).aggregate(total=Sum('quantity'))['total'] or Decimal('0')
+    pool = -usage                      # availed is stored negative
+    expired = {
+        row.reversal_of_id: -row.quantity
+        for row in LeaveTransaction.objects.filter(employee=employee, leave_type=comp_off_type,
+                                                   txn_type=LeaveTransaction.TXN_COMP_OFF_EXPIRED)
+    }
+    unused = {}
+    for lot in LeaveTransaction.objects.filter(employee=employee, leave_type=comp_off_type,
+                                               txn_type=LeaveTransaction.TXN_COMP_OFF_EARNED).order_by('effective_date', 'created_at'):
+        if lot.id in expired:
+            pool -= lot.quantity - expired[lot.id]
+            unused[lot.id] = Decimal('0')
+            continue
+        used_here = max(Decimal('0'), min(lot.quantity, pool))
+        pool -= used_here
+        unused[lot.id] = lot.quantity - used_here
+    return unused
+
+
 def expire_comp_off_lots(as_of=None) -> dict:
-    """Scheduler job (Task G.2) — for every comp_off_earned lot whose
-    expiry_date has passed and which has no comp_off_expired reversal yet,
-    creates one for the lot's full quantity."""
+    """Scheduler job — every comp-off lot past its expiry date with no expiry entry yet loses what is still UNUSED of it
+    (oldest lots are used first). A fully used lot gets a zero-day expiry entry so it is not checked again."""
     from django.utils import timezone
 
     as_of = as_of or timezone.localdate()
@@ -81,18 +106,30 @@ def expire_comp_off_lots(as_of=None) -> dict:
             txn_type=LeaveTransaction.TXN_COMP_OFF_EXPIRED,
         ).values_list('reversal_of_id', flat=True)
     )
-    due_lots = LeaveTransaction.objects.filter(
+    due_lots = list(LeaveTransaction.objects.filter(
         leave_type=comp_off_type, txn_type=LeaveTransaction.TXN_COMP_OFF_EARNED,
         expiry_date__lt=as_of,
-    ).exclude(id__in=expired_lot_ids)
+    ).exclude(id__in=expired_lot_ids).select_related('employee'))
 
-    due_lots = list(due_lots)
-    expired_count = 0
+    unused_cache = {}
+    expired_days = Decimal('0')
     for lot in due_lots:
+        if lot.employee_id not in unused_cache:
+            unused_cache[lot.employee_id] = _unused_by_lot(lot.employee, comp_off_type)
+        remaining = unused_cache[lot.employee_id].get(lot.id, lot.quantity)
         create_transaction(
             lot.employee, comp_off_type, txn_type=LeaveTransaction.TXN_COMP_OFF_EXPIRED,
-            quantity=-lot.quantity, effective_date=as_of, leave_year=lot.leave_year,
-            reason=f'Comp-off lot earned {lot.effective_date} expired {lot.expiry_date}.', reversal_of=lot,
+            quantity=-remaining, effective_date=as_of, leave_year=lot.leave_year,
+            reason=f'Comp-off earned {lot.effective_date} expired {lot.expiry_date} ({remaining} unused day(s)).', reversal_of=lot,
         )
-        expired_count += 1
-    return {'checked': len(due_lots), 'expired': expired_count}
+        expired_days += remaining
+    return {'checked': len(due_lots), 'expired': len(due_lots), 'expired_days': float(expired_days)}
+
+
+def record_comp_off_used(employee, days, leave_date, year: int, leave_request=None, created_by=None):
+    """Comp-off leave was approved: the ledger records the days used (and refreshes the balance from it)."""
+    return create_transaction(
+        employee, _get_comp_off_type(), txn_type=LeaveTransaction.TXN_AVAILED, quantity=-Decimal(str(days)),
+        effective_date=leave_date, leave_year=year, created_by=created_by,
+        reason=f'Comp-off leave taken{f" (request {leave_request.pk})" if leave_request else ""}.',
+    )

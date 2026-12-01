@@ -2364,6 +2364,9 @@ class MyProfileSerializer(serializers.ModelSerializer):
         return obj.onboarding_status == obj.ONBOARDING_COMPLETE and is_onboarding(obj)
 
     def get_assessment_status(self, obj):
+        from django.conf import settings as _settings
+        if not _settings.ASSESSMENTS_ENABLED:   # Sai Balaji: assessments switched off
+            return 'complete'
         from apps.assessments.models import CandidateAssignment
         from apps.recruitment.models import Candidate
 

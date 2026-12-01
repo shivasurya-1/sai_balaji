@@ -73,6 +73,11 @@ CODE_DEFINED_PERMISSIONS = [
         False,
     ),
     (
+        'comp_off.grant', 'comp_off', 'grant',
+        'Grant comp off to an employee (for working on a weekly off or holiday), within your branch, region or company.',
+        False,
+    ),
+    (
         'leave_rules.manage', 'leave_rules', 'manage',
         'Change the company leave and attendance rules: probation days, emergency leave cap, extra casual leave slabs, '
         'leave year, Sunday full-day window and biometric data retention (Head Office HR).',
@@ -121,7 +126,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
         'description': 'Manages HR, branches and regions; approves promotions and documents with SuperAdmin; grants comp off. Cannot hand out settings.edit.',
         'can_manage_team': False, 'can_manage_branch': False, 'data_scope': 'company',
         'permissions': [
-            'settings.edit', 'settings.view', 'leave_rules.manage', 'branches.view', 'branches.create', 'branches.edit', 'regions.manage',
+            'settings.edit', 'settings.view', 'leave_rules.manage', 'comp_off.grant', 'branches.view', 'branches.create', 'branches.edit', 'regions.manage',
             'employees.view', 'employees.create', 'employees.edit', 'employees.export', 'employees.approve', 'employees.confirm',
             'employees.view_sensitive', 'documents.view', 'documents.edit', 'org_chart.view', 'org_structure.create',
             'org_structure.edit', 'audit.view', 'dashboard.view_company_wide', 'reports.view', 'reports.export',
@@ -144,7 +149,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
         'description': 'Second-level leave approval, attendance regularization, expenses, payroll, promotions, holidays and the team calendar.',
         'can_manage_team': False, 'can_manage_branch': False, 'data_scope': 'company',
         'permissions': [
-            'holidays.manage', 'leave_rules.manage', 'leave.view', 'leave.approve', 'attendance.view', 'attendance.create', 'attendance.edit',
+            'holidays.manage', 'leave_rules.manage', 'comp_off.grant', 'leave.view', 'leave.approve', 'attendance.view', 'attendance.create', 'attendance.edit',
             'attendance.export', 'expenses.view', 'expenses.approve', 'payroll.view', 'payroll.create', 'payroll.edit',
             'payroll.export', 'employees.view', 'employees.create', 'employees.edit', 'employees.export',
             'employees.view_sensitive', 'documents.view', 'documents.edit', 'onboarding.approve', 'onboarding.edit',

@@ -1,7 +1,8 @@
 import { useFetch } from "@/hooks/useFetch";
 import { useDelayedRefetchOnce } from "@/hooks/useDelayedRefetchOnce";
 import { API } from "@/lib/api/endpoints";
-import type { ProjectSyncStatus, WorkStatusResponse } from "@/types/workStatus";
+import type { WorkStatusResponse } from "@/types/workStatus";
+import { FEATURES } from "@/lib/features";
 
 // employeeId omitted → the signed-in employee's own Work Status. The history is paginated (20 per page).
 //
@@ -9,12 +10,12 @@ import type { ProjectSyncStatus, WorkStatusResponse } from "@/types/workStatus";
 // background, flagging the response `sync_pending`. This then refetches ONCE shortly afterwards to pick up what arrived
 // (no polling; see useDelayedRefetchOnce). It is always false for someone else's Work Status.
 export const useWorkStatus = (employeeId?: string, page: number = 1) => {
+  // Sai Balaji: Work Status is switched off with timesheets (lib/features.ts); nothing is fetched.
   const result = useFetch<WorkStatusResponse>(
-    `${employeeId ? API.workStatus.employee(employeeId) : API.workStatus.me}?page=${page}`
+    FEATURES.timesheets ? `${employeeId ? API.workStatus.employee(employeeId) : API.workStatus.me}?page=${page}` : null
   );
   useDelayedRefetchOnce(result.data?.sync_pending === true, result.refetch);
   return result;
 };
 
-export const useProjectSyncStatus = (page: number = 1) =>
-  useFetch<ProjectSyncStatus>(`${API.projectSync.status}?page=${page}`);
+

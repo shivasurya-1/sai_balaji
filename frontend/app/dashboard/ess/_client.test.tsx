@@ -37,6 +37,7 @@ vi.mock("./_components/EssTimesheetTab", () => ({
 }));
 
 import EssShellClient from "./_client";
+import { FEATURES } from "@/lib/features";   // Sai Balaji: timesheet cases run only when timesheets are on
 
 // The shell never reads the session, so an empty stand-in is enough (the prop is kept only for the server component).
 const session = {} as SessionPayload;
@@ -58,7 +59,7 @@ describe("My Workspace shell: the timesheet view", () => {
     expect(screen.queryByRole("button", { name: /Timesheet/i })).toBeNull();
   });
 
-  it("a link with ?tab=timesheet&week= opens the timesheet for that week's Monday, with Attendance still highlighted", () => {
+  it.skipIf(!FEATURES.timesheets)("a link with ?tab=timesheet&week= opens the timesheet for that week's Monday, with Attendance still highlighted", () => {
     query = "tab=timesheet&week=2026-11-04";
     mount();
     expect(screen.getByTestId("timesheet").getAttribute("data-week")).toBe("2026-11-02");
@@ -77,7 +78,7 @@ describe("My Workspace shell: the timesheet view", () => {
     expect(screen.getByText("banner")).toBeTruthy();                                                // it is still on the page
   });
 
-  it("falls back to this week when the link's week is missing or not a date", () => {
+  it.skipIf(!FEATURES.timesheets)("falls back to this week when the link's week is missing or not a date", () => {
     query = "tab=timesheet";
     const { unmount } = mount();
     expect(screen.getByTestId("timesheet").getAttribute("data-week")).toBe("2026-11-09");
@@ -87,7 +88,7 @@ describe("My Workspace shell: the timesheet view", () => {
     expect(screen.getByTestId("timesheet").getAttribute("data-week")).toBe("2026-11-09");
   });
 
-  it("opens from the Attendance tab for the week the card asked for, and Back returns to Attendance", () => {
+  it.skipIf(!FEATURES.timesheets)("opens from the Attendance tab for the week the card asked for, and Back returns to Attendance", () => {
     query = "tab=attendance";
     mount();
     fireEvent.click(screen.getByText("stub-open-timesheet"));
@@ -98,7 +99,7 @@ describe("My Workspace shell: the timesheet view", () => {
     expect(tab("Attendance").className).toContain("on");
   });
 
-  it("can move to another week from inside the timesheet", () => {
+  it.skipIf(!FEATURES.timesheets)("can move to another week from inside the timesheet", () => {
     query = "tab=timesheet&week=2026-11-09";
     mount();
     fireEvent.click(screen.getByText("stub-go"));
@@ -113,13 +114,13 @@ describe("My Workspace shell: the timesheet view", () => {
     expect(screen.queryByTestId("timesheet")).toBeNull();
   });
 
-  it("passes view-only down while an admin looks at someone else's workspace", () => {
+  it.skipIf(!FEATURES.timesheets)("passes view-only down while an admin looks at someone else's workspace", () => {
     query = "tab=timesheet&week=2026-11-09";
     mount("uuid-of-someone-else");
     expect(screen.getByTestId("timesheet").getAttribute("data-readonly")).toBe("true");
   });
 
-  it("an ordinary user's timesheet is editable", () => {
+  it.skipIf(!FEATURES.timesheets)("an ordinary user's timesheet is editable", () => {
     query = "tab=timesheet&week=2026-11-09";
     mount();
     expect(screen.getByTestId("timesheet").getAttribute("data-readonly")).toBe("false");

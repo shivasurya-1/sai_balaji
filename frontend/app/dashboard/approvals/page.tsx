@@ -14,6 +14,7 @@ import { isUnrestrictedUser } from "@/lib/auth";
 import { approvalSectionsFor, sectionFromLink, type ApprovalSectionKey } from "@/lib/approvalSections";
 import { parseApprovalsLink } from "@/lib/approvalLink";
 import { useT } from "@/hooks/useI18n";
+import { FEATURES } from "@/lib/features";
 
 type Section = ApprovalSectionKey;
 
@@ -22,7 +23,8 @@ export default function ApprovalsPage() {
   const user = useCurrentUser();
   const [section, setSection] = useState<Section>("overview");
   const canApprove      = useAnyPermission("leave.approve", "expenses.approve", "attendance.create", "separation.approve");
-  const canApproveFace  = usePermission("facial_recognition.approve");
+  const canApproveFaceRaw = usePermission("facial_recognition.approve");
+  const canApproveFace  = FEATURES.faceId && canApproveFaceRaw;   // Sai Balaji: Face ID switched off (lib/features.ts)
   // employees.approve = HR step, payroll.edit = Payroll Admin step, employees.raise_action =
   // a manager following the requests they raised. The server decides who may act on what.
   const canSeePersonnel = useAnyPermission("employees.approve", "payroll.edit", "employees.raise_action");
@@ -42,7 +44,8 @@ export default function ApprovalsPage() {
   // Timesheets: the assigned approver is usually the reporting manager (a team seat), or HR (leave.approve is what the HR
   // fallback is found by; timesheet.approve is the explicit grant). The server lists only the sheets this person may decide.
   const holdsTimesheetApprove = useAnyPermission("timesheet.approve", "leave.approve");
-  const canApproveTimesheets = user?.can_manage_team === true || user?.is_superuser === true || holdsTimesheetApprove;
+  // Sai Balaji: no timesheet approvals while timesheets are switched off (lib/features.ts).
+  const canApproveTimesheets = FEATURES.timesheets && (user?.can_manage_team === true || user?.is_superuser === true || holdsTimesheetApprove);
 
   const sections = useMemo(
     () => approvalSectionsFor({ canApprove, canApproveAttendance, canApproveTimesheets, canSeePersonnel, canApproveFace, canRespondHrHelp }),

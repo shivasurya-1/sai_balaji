@@ -28,6 +28,7 @@ import { PROFILE_PHOTO_UPDATED_EVENT } from "@/hooks/useProfilePhotoUpload";
 import FaceModelPreloader from "@/components/FaceModelPreloader";
 import FaceRegistrationBanner from "@/components/FaceRegistrationBanner";
 import PageBackButton from "@/components/dashboard/PageBackButton";
+import { FEATURES } from "@/lib/features";
 
 export default function DashboardShell({
   session,
@@ -168,8 +169,9 @@ export default function DashboardShell({
             centred, which left empty space at the sides on a wide screen). */}
         <div className={`${pathname.startsWith("/dashboard/ess") ? "px-4 sm:px-6 pt-4 pb-16 sm:pb-10" : isFitPage ? "px-6 py-3 md:px-10 md:pt-4 md:pb-3" : "px-6 py-4 md:px-10 md:py-6"}${isFitPage ? " flex-1 min-h-0 flex flex-col w-full" : ""}`}>
           {/* Face ID: warm the models in the background, and nudge anyone who still needs to register. */}
-          <FaceModelPreloader />
-          <FaceRegistrationBanner />
+          {/* Sai Balaji: Face ID switched off unless FEATURES.faceId (lib/features.ts). */}
+          {FEATURES.faceId && <FaceModelPreloader />}
+          {FEATURES.faceId && <FaceRegistrationBanner />}
           <PageBackButton />
           {children}
         </div>

@@ -8,6 +8,7 @@ import clientApi from "@/lib/clientApi";
 import Modal from "@/components/Modal";
 import { useT } from "@/hooks/useI18n";
 import { tr } from "@/lib/i18n/tr";
+import { FEATURES } from "@/lib/features";
 
 interface Props {
   candidate: Candidate;
@@ -51,7 +52,8 @@ export function HRDecisionModal({ candidate, decision, onClose, onDone }: Props)
 
         const all = groups.flatMap(g => g.templates);
         const preferred = isApprove
-          ? (all.find(t => t.name === "assessment_invitation") ??
+          // Sai Balaji: no assessment invite while assessments are switched off (lib/features.ts).
+          ? ((FEATURES.assessments ? all.find(t => t.name === "assessment_invitation") : undefined) ??
              all.find(t => t.name === "onboarding_approved")   ??
              all[0] ?? null)
           : (all.find(t => t.name === "onboarding_rejected")   ??
@@ -144,7 +146,7 @@ export function HRDecisionModal({ candidate, decision, onClose, onDone }: Props)
 
   return (
     <Modal
-      title={<>{isApprove ? t("Approve & Send Assessment Invite") : t("Request Revision")} — {candidate.name}</>}
+      title={<>{isApprove ? (FEATURES.assessments ? t("Approve & Send Assessment Invite") : t("Approve")) : t("Request Revision")} — {candidate.name}</>}
       onClose={onClose}
       maxWidth={700}
       footer={

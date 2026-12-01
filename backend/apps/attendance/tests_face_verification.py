@@ -7,6 +7,11 @@ approval workflow only) — see services_face_matching.py for the service
 under test here.
 """
 from __future__ import annotations
+import unittest as _unittest
+from django.conf import settings as _sb_settings
+if not _sb_settings.FACE_ID_ENABLED:  # Sai Balaji: switched off in this installation; run with FACE_ID_ENABLED=True to test it
+    def load_tests(loader, tests, pattern):  # no tests while the module is switched off
+        return _unittest.TestSuite()
 
 import datetime
 

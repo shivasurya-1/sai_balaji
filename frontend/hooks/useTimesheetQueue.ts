@@ -6,6 +6,7 @@
 import { useFetch } from "@/hooks/useFetch";
 import { API } from "@/lib/api/endpoints";
 import type { TimesheetStatus, TimesheetTeamPage } from "@/types/timesheet";
+import { FEATURES } from "@/lib/features";
 
 export type QueueFilter = TimesheetStatus | "all";
 
@@ -24,6 +25,6 @@ export function useTimesheetQueue(filter: QueueFilter, page: number) {
 
 /** How many submitted timesheets are waiting for this person; null while loading or when not asked for. */
 export function useTimesheetPending(isEnabled: boolean): number | null {
-  const { data } = useFetch<TimesheetTeamPage>(isEnabled ? `${API.attendance.timesheets.team}?status=submitted&page_size=1` : null);
+  const { data } = useFetch<TimesheetTeamPage>(isEnabled && FEATURES.timesheets ? `${API.attendance.timesheets.team}?status=submitted&page_size=1` : null);
   return data ? data.pending_count : null;
 }

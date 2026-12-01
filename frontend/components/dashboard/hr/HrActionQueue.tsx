@@ -9,6 +9,7 @@ import type { PaginatedResponse, SeparationRequest } from "@/types/separation";
 import type { HRActionQueue, LeaveUpdatePayload } from "@/types/dashboard";
 import type { PaginatedFaceRegistrations } from "@/types/faceRegistration";
 import { useT } from "@/hooks/useI18n";
+import { FEATURES } from "@/lib/features";
 
 // The server-computed queue plus the counts this component reads from the workflow lists that have their own endpoints.
 type QueueData = HRActionQueue & { face_registrations: number; wfh_requests: number };
@@ -42,7 +43,8 @@ export default function HrActionQueue() {
   const separationCount = separationPage?.count ?? 0;
 
   // Each of these is the workflow's own list, which the server already limits to what this person may see.
-  const canApproveFace = useAnyPermission("facial_recognition.approve");
+  const canApproveFaceRaw = useAnyPermission("facial_recognition.approve");
+  const canApproveFace = FEATURES.faceId && canApproveFaceRaw;   // Sai Balaji: Face ID switched off (lib/features.ts)
   const { data: facePage } = useFetch<PaginatedFaceRegistrations>(
     canApproveFace ? `${API.attendance.faceRegistration.pending}?page_size=1` : null,
   );
@@ -87,7 +89,7 @@ export default function HrActionQueue() {
         </div>
       ) : (
         <div style={{ padding: "4px 0 8px" }}>
-          {ROWS.map(row => {
+          {ROWS.filter(row => FEATURES.faceId || row.key !== "face_registrations").map(row => {
             const count = data?.[row.key] ?? 0;
             const isEmpty = count === 0;
             return (

@@ -26,6 +26,7 @@ import AttendanceRequestsCard from "./AttendanceRequestsCard";
 import EssAttendanceCalendar from "./EssAttendanceCalendar";
 import { MONTH_LONG, buildAttendanceRequestRows } from "./attendanceRequestRows";
 import { tr } from "@/lib/i18n/tr";
+import { FEATURES } from "@/lib/features";
 
 const RECENT_PUNCHES = 3;
 const RECENT_REQUESTS = 5;
@@ -151,7 +152,7 @@ export default function EssAttendanceTab({ isReadOnly = false, onViewAllRequests
       </div>
 
       <div className="ess-grid">
-        <TimesheetCard isReadOnly={isReadOnly} onOpen={onOpenTimesheet} />
+        {FEATURES.timesheets && <TimesheetCard isReadOnly={isReadOnly} onOpen={onOpenTimesheet} />}
         <AttendanceRequestsCard rows={requestRows} onOpenCorrection={setDetail} onOpenWfh={setWfhDetail} onViewAll={onViewAllRequests} />
       </div>
 

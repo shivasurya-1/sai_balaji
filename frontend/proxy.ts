@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { FEATURES } from "@/lib/features";
 
 const AUTH_COOKIE = "royal_hrms_auth";
 const ACCESS_COOKIE = "royal_access_token";
@@ -68,7 +69,6 @@ const ROUTE_PERMISSIONS: Record<string, string | string[]> = {
   "/dashboard/settings/smtp": "settings.view",
   "/dashboard/settings/notifications": "settings.view",
   "/dashboard/settings/employee-code": "settings.view",
-  "/dashboard/settings/project-sync": "settings.view",
 };
 
 function decodeJwtPayload(token: string): Record<string, unknown> {
@@ -227,7 +227,15 @@ export function proxy(request: NextRequest) {
     // assessment portal being meant for new-hire employees, not managers.
     // Exempt can_manage_team here since the backend doesn't. Superusers and
     // Branch Admin are exempt too, for the same reason as needsOnboarding above.
-    const needsAssessments = onboardingStatus === "complete" && assessmentStatus === "pending" && !canManageTeam && !canManageBranch && !isSuperuser;
+    const needsAssessments = FEATURES.assessments && onboardingStatus === "complete" && assessmentStatus === "pending" && !canManageTeam && !canManageBranch && !isSuperuser;
+
+    // Sai Balaji: switched-off modules are not reachable, even by typing the address.
+    const switchedOff = (!FEATURES.assessments && (isAssessmentsPage || pathname.startsWith("/dashboard/assessments") || pathname.startsWith("/dashboard/settings/assessment-config")))
+      || (!FEATURES.faceId && pathname.startsWith("/dashboard/face-id-registrations"))
+      || (!FEATURES.timesheets && pathname.startsWith("/dashboard/timesheet"));
+    if (switchedOff) {
+      return NextResponse.redirect(new URL("/dashboard", request.url));
+    }
 
     // Block /onboarding/assessments until HR has approved the onboarding form.
     // Without this explicit check the route slips through because isOnboarding

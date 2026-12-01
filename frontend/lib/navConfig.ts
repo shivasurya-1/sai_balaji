@@ -30,8 +30,8 @@ export const ALL_NAV: NavEntry[] = [
   { section: "Recruitment" },
   { id: "interview-list", icon: "ti-users", label: "Interview List", path: "/dashboard/interview-list", permission: "recruitment.view" },
   { id: "candidate-review", icon: "ti-user-check", label: "Review & Onboarding", path: "/dashboard/candidate-review", permission: "recruitment.view" },
-  { id: "assessments", icon: "ti-clipboard-check", label: "Assessments", path: "/dashboard/assessments", permission: "assessments.view" },
-  { id: "face-id-registrations", icon: "ti-face-id", label: "Face ID Registrations", path: "/dashboard/face-id-registrations", permission: "facial_recognition.approve" },
+  // Sai Balaji: assessments switched off (lib/features.ts): { id: "assessments", icon: "ti-clipboard-check", label: "Assessments", path: "/dashboard/assessments", permission: "assessments.view" },
+  // Sai Balaji: Face ID switched off (lib/features.ts): { id: "face-id-registrations", icon: "ti-face-id", label: "Face ID Registrations", path: "/dashboard/face-id-registrations", permission: "facial_recognition.approve" },
 
   { section: "Workforce" },
   { id: "employees", icon: "ti-id-badge", label: "Employees", path: "/dashboard/employees", permission: "employees.view" },
@@ -76,7 +76,7 @@ export const ALL_NAV: NavEntry[] = [
   // permission (see app/dashboard/assessments/page.tsx's isAdminView check),
   // but without this separate entry an employee with no assessments.* grant
   // (i.e. everyone assigned an onboarding assessment) had no sidebar link.
-  { id: "my-assessments", icon: "ti-clipboard-check", label: "My Assessments", path: "/dashboard/assessments", permission: null },
+  // Sai Balaji: assessments switched off (lib/features.ts): { id: "my-assessments", icon: "ti-clipboard-check", label: "My Assessments", path: "/dashboard/assessments", permission: null },
   { id: "referrals", icon: "ti-user-plus", label: "My Referrals", path: "/dashboard/referrals", permission: null },
   // Interviewers see only the interviews assigned to them; the page is empty for everyone else.
   { id: "my-interviews", icon: "ti-message-2-star", label: "My Interviews", path: "/dashboard/my-interviews", permission: null },

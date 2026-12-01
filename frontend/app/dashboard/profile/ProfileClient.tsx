@@ -33,6 +33,7 @@ import {
   type ProfileData, type DocumentItem,
   buildDocEntries, initials, fmtDate, toDrawerEmployee,
 } from "./_profileClientData";
+import { FEATURES } from "@/lib/features";
 
 export default function ProfileClient({ session }: { session: SessionPayload }) {
   const t = useT();
@@ -230,7 +231,7 @@ export default function ProfileClient({ session }: { session: SessionPayload }) 
       />
 
       {/* ── Face ID — true self-service, no approval needed ── */}
-      {!faceTabHidden && (
+      {!faceTabHidden && FEATURES.faceId && (
         <ProfileFaceIdCard
           faceCardState={faceCardState}
           message={faceMessage}

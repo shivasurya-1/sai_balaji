@@ -1,3 +1,4 @@
+from django.conf import settings
 
 from django.urls import path
 
@@ -107,16 +108,6 @@ urlpatterns = [
     path('geofence-check/', AttendanceGeofenceCheckView.as_view(), name='attendance-geofence-check'),
     path('today/',      TodayAttendanceView.as_view(),    name='attendance-today'),
     path('my-shift/',   MyShiftView.as_view(),            name='attendance-my-shift'),
-    path('my-weekly-timesheet/', MyWeeklyTimesheetView.as_view(), name='attendance-my-weekly-timesheet'),
-    # Weekly project timesheets (the old my-weekly-timesheet/ above stays for existing clients)
-    path('timesheets/my/', MyTimesheetView.as_view(), name='timesheet-my'),
-    path('timesheets/my/<str:week>/', MyTimesheetWeekView.as_view(), name='timesheet-my-week'),
-    path('timesheets/my/<str:week>/submit/', MyTimesheetSubmitView.as_view(), name='timesheet-my-submit'),
-    path('timesheets/team/', TeamTimesheetListView.as_view(), name='timesheet-team'),
-    path('timesheets/<uuid:pk>/', TimesheetDetailView.as_view(), name='timesheet-detail'),
-    path('timesheets/<uuid:pk>/approve/', TimesheetApproveView.as_view(), name='timesheet-approve'),
-    path('timesheets/<uuid:pk>/return/', TimesheetReturnView.as_view(), name='timesheet-return'),
-    path('timesheets/<uuid:pk>/unlock/', TimesheetUnlockView.as_view(), name='timesheet-unlock'),
     path('stats/',      AttendanceStatsView.as_view(),    name='attendance-stats'),
     path('summary/',    AttendanceSummaryView.as_view(),  name='attendance-summary'),
     path('calendar/',   AttendanceCalendarView.as_view(), name='attendance-calendar'),
@@ -153,23 +144,36 @@ urlpatterns = [
     path('invalid-punches/<uuid:pk>/discard/', HRInvalidPunchDiscardView.as_view(), name='hr-invalid-punch-discard'),
     path('invalid-punches/<uuid:pk>/convert/', HRInvalidPunchConvertView.as_view(), name='hr-invalid-punch-convert'),
 
-    # ── Face Registration ─────────────────────────────────────────────────────
-    path('face-registration/',                  FaceRegistrationSubmitView.as_view(),      name='face-registration-submit'),
+    # ── Face ID: read-only status, kept so pages that ask get "not required" (Sai Balaji: Face ID switched off) ──
     path('face-registration/me/',               FaceRegistrationMyStatusView.as_view(),    name='face-registration-me'),
-    path('face-registration/pending/',           FaceRegistrationPendingListView.as_view(), name='face-registration-pending'),
-    path('face-registration/<uuid:pk>/review/', FaceRegistrationReviewView.as_view(),      name='face-registration-review'),
-
-    # ── Face Verification — org-wide toggle status (Attendance Settings) ────────
     path('face-verification/status/', FaceVerificationStatusView.as_view(), name='face-verification-status'),
-
-    # ── Face Registration — HR-initiated (register/update on someone's behalf) ─
-    path('face-registration/register/',                              FaceRegistrationHRRegisterView.as_view(),    name='face-registration-hr-register'),
-    path('face-registration/employees/',                             FaceRegistrationEmployeePickerView.as_view(), name='face-registration-employee-picker'),
-    path('face-registration/employees/<uuid:employee_uuid>/status/', FaceRegistrationEmployeeStatusView.as_view(), name='face-registration-employee-status'),
-
-    # ── Face capture telemetry (client-side session summaries, numbers only) ───
-    path('face-capture-telemetry/', FaceCaptureTelemetryView.as_view(), name='face-capture-telemetry'),
 
     # ── Phase 6B Task E.3 — device punch push ──────────────────────────────
     path('devices/push/', DevicePunchPushView.as_view(), name='attendance-device-push'),
 ]
+
+# Sai Balaji: Face ID registration, review and capture only when FACE_ID_ENABLED (attendance is biometric-device only).
+if settings.FACE_ID_ENABLED:
+    urlpatterns += [
+        path('face-registration/',                  FaceRegistrationSubmitView.as_view(),      name='face-registration-submit'),
+        path('face-registration/pending/',           FaceRegistrationPendingListView.as_view(), name='face-registration-pending'),
+        path('face-registration/<uuid:pk>/review/', FaceRegistrationReviewView.as_view(),      name='face-registration-review'),
+        path('face-registration/register/',                              FaceRegistrationHRRegisterView.as_view(),    name='face-registration-hr-register'),
+        path('face-registration/employees/',                             FaceRegistrationEmployeePickerView.as_view(), name='face-registration-employee-picker'),
+        path('face-registration/employees/<uuid:employee_uuid>/status/', FaceRegistrationEmployeeStatusView.as_view(), name='face-registration-employee-status'),
+        path('face-capture-telemetry/', FaceCaptureTelemetryView.as_view(), name='face-capture-telemetry'),
+    ]
+
+# Sai Balaji: weekly project timesheets only when TIMESHEETS_ENABLED (they read the removed Project Budgeting projects).
+if settings.TIMESHEETS_ENABLED:
+    urlpatterns += [
+        path('my-weekly-timesheet/', MyWeeklyTimesheetView.as_view(), name='attendance-my-weekly-timesheet'),
+        path('timesheets/my/', MyTimesheetView.as_view(), name='timesheet-my'),
+        path('timesheets/my/<str:week>/', MyTimesheetWeekView.as_view(), name='timesheet-my-week'),
+        path('timesheets/my/<str:week>/submit/', MyTimesheetSubmitView.as_view(), name='timesheet-my-submit'),
+        path('timesheets/team/', TeamTimesheetListView.as_view(), name='timesheet-team'),
+        path('timesheets/<uuid:pk>/', TimesheetDetailView.as_view(), name='timesheet-detail'),
+        path('timesheets/<uuid:pk>/approve/', TimesheetApproveView.as_view(), name='timesheet-approve'),
+        path('timesheets/<uuid:pk>/return/', TimesheetReturnView.as_view(), name='timesheet-return'),
+        path('timesheets/<uuid:pk>/unlock/', TimesheetUnlockView.as_view(), name='timesheet-unlock'),
+    ]

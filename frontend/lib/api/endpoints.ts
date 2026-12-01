@@ -537,9 +537,6 @@ export const API = {
     me:       "/work-status/me/",
     employee: (employeeId: string) => `/work-status/${employeeId}/`,
   },
-  projectSync: {
-    status: "/project-sync/status/",
-  },
 
   payroll: {
     // Settings

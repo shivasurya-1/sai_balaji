@@ -22,19 +22,20 @@ describe("groupNav", () => {
     const menus = Object.fromEntries(
       groupsFor(ADMIN_PERMISSIONS).bar.flatMap(entry => (entry.kind === "menu" ? [[entry.title, entry.items.map(item => item.label)]] : [])),
     );
-    expect(menus["Recruitment"]).toEqual(["Interview List", "Review & Onboarding", "Assessments", "Face ID Registrations"]);
+    // Sai Balaji: Assessments and Face ID Registrations are switched off (lib/features.ts).
+    expect(menus["Recruitment"]).toEqual(["Interview List", "Review & Onboarding"]);
     expect(menus["Workforce"]).toEqual(["Employees", "Organization Management", "Performance", "Company Codes"]);
     expect(menus["Time & Pay"]).toEqual(["Attendance", "Payroll", "Leave Management", "Work From Home", "Expenses"]);
     expect(menus["HR Ops"]).toEqual(["Approvals", "Separation & Exit", "Document Center"]);
     expect(menus["System"]).toEqual(["Reports", "Audit Log", "Email Logs", "Settings"]);
   });
 
-  it("makes all 29 pages reachable, 3 of them newly linked in the profile menu", () => {
+  it("makes all 26 pages reachable, 3 of them newly linked in the profile menu", () => {
     const { bar, profile } = groupsFor(ADMIN_PERMISSIONS);
     const barPages = bar.flatMap(entry => (entry.kind === "link" ? [entry.item] : entry.items));
-    expect(barPages.length + profile.length).toBe(29);
+    expect(barPages.length + profile.length).toBe(26);   // Sai Balaji: 29 less Assessments, Face ID, My Assessments
     expect(profile.map(item => item.label)).toEqual([
-      "My Workspace", "My Attendance", "My Requests", "My Payslips", "My Assessments", "My Referrals", "My Interviews",
+      "My Workspace", "My Attendance", "My Requests", "My Payslips", "My Referrals", "My Interviews",
     ]);
   });
 
@@ -43,7 +44,7 @@ describe("groupNav", () => {
     // HR Ops has one open page, so it is a plain link; every other section disappears. Reports needs a report permission.
     expect(bar.map(labelOf)).toEqual(["Dashboard", "Separation & Exit"]);
     expect(bar.every(entry => entry.kind === "link")).toBe(true);
-    expect(profile).toHaveLength(7);
+    expect(profile).toHaveLength(6);
   });
 
   it("hides a section with no visible pages and shows a one-page section as a plain link", () => {
@@ -88,7 +89,7 @@ describe("workspaceNav", () => {
 
   it("gives HR their modules, and only the ones their permissions allow", () => {
     const pages = pagesIn(workspaceBar(SAMREEN_HR_PERMISSIONS));
-    expect(pages).toEqual(expect.arrayContaining(["Interview List", "Review & Onboarding", "Face ID Registrations", "Employees", "Approvals"]));
+    expect(pages).toEqual(expect.arrayContaining(["Interview List", "Review & Onboarding", "Employees", "Approvals"]));
     for (const unauthorized of ["Payroll", "Settings", "Attendance", "Company Codes", "Audit Log", "Announcements"]) {
       expect(pages, unauthorized).not.toContain(unauthorized);
     }
@@ -106,7 +107,7 @@ describe("workspaceNav", () => {
   });
 
   it("shows nothing for permissions a person does not hold", () => {
-    expect(pagesIn(workspaceBar([...EMPLOYEE_PERMISSIONS, "facial_recognition.approve"]))).toEqual(["Face ID Registrations", "Approvals", "Reports"]);
+    expect(pagesIn(workspaceBar([...EMPLOYEE_PERMISSIONS, "facial_recognition.approve"]))).toEqual(["Approvals", "Reports"]);
   });
 });
 

@@ -531,6 +531,9 @@ def _employee_dict(user: User, page_cache: dict | None = None) -> dict:
 
 def _login_assessment_status(user) -> str:
     """Return the correct assessment_status string for the login response."""
+    from django.conf import settings as _settings
+    if not _settings.ASSESSMENTS_ENABLED:   # Sai Balaji: assessments switched off
+        return User.ASSESSMENT_COMPLETE
     from django.db.models import Q as _Q
     from apps.assessments.models import CandidateAssignment
     from apps.recruitment.models import Candidate

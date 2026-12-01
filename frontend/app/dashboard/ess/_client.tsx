@@ -31,6 +31,7 @@ import EssAnnouncementsTab from "./_components/EssAnnouncementsTab";
 import EssTimesheetTab from "./_components/EssTimesheetTab";
 import { currentMonday, isIsoDate, mondayOf } from "@/lib/timesheet";
 import { tr } from "@/lib/i18n/tr";
+import { FEATURES } from "@/lib/features";
 
 type TabId = "home" | "profile" | "attendance" | "leave" | "payslips" | "tax" | "expenses" | "documents" | "growth" | "appraisals" | "assets" | "employment" | "requests" | "announcements" | "hrHelp" | "timesheet";
 
@@ -54,7 +55,8 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 
 // "timesheet" is a view inside the Attendance tab (no tab button of its own), but it can still be opened by a link (?tab=timesheet&week=...).
-const TAB_IDS = new Set<string>([...TABS.map(t => t.id), "timesheet"]);
+// Sai Balaji: the timesheet view only exists while timesheets are switched on (lib/features.ts).
+const TAB_IDS = new Set<string>([...TABS.map(t => t.id), ...(FEATURES.timesheets ? ["timesheet"] : [])]);
 
 export default function EssShellClient({ session: _session, viewAsEmployee }: { session: SessionPayload; viewAsEmployee?: string }) {
   const [tab, setTab] = useState<TabId>("home");
@@ -113,7 +115,7 @@ export default function EssShellClient({ session: _session, viewAsEmployee }: { 
       {tab === "home"       && <HomeTab onNavigate={setTab} status={status} isReadOnly={!!viewAsEmployee} />}
       {tab === "profile"    && <ProfileSummaryTab />}
       {tab === "attendance" && <EssAttendanceTab isReadOnly={!!viewAsEmployee} onViewAllRequests={() => setTab("requests")} onOpenTimesheet={openTimesheet} />}
-      {tab === "timesheet"  && <EssTimesheetTab week={timesheetWeek} isReadOnly={!!viewAsEmployee} onGoToWeek={setTimesheetWeek} onBack={() => setTab("attendance")} />}
+      {tab === "timesheet"  && FEATURES.timesheets && <EssTimesheetTab week={timesheetWeek} isReadOnly={!!viewAsEmployee} onGoToWeek={setTimesheetWeek} onBack={() => setTab("attendance")} />}
       {tab === "leave"      && <LeavePageClient />}
       {tab === "payslips"   && <EssPayslipsTab onNavigateToTax={() => setTab("tax")} />}
       {tab === "tax"        && <TaxTab onNavigateToDocuments={() => setTab("documents")} />}

@@ -334,13 +334,11 @@ HIRE_DRAFT_EXPIRY_DAYS = env.int('HIRE_DRAFT_EXPIRY_DAYS', default=30)
 WFH_GPS_RADIUS_M = env.int('WFH_GPS_RADIUS_M', default=200)
 WFH_ADDRESS_RADIUS_M = env.int('WFH_ADDRESS_RADIUS_M', default=500)
 
-# Project Budget & Tracking tool — used only for the "My Projects" fallback pull when we hold no rows for an employee.
-# Blank means the fallback is switched off (the push webhook still works).
-PROJECT_BUDGET_API_BASE_URL = env('PROJECT_BUDGET_API_BASE_URL', default='')
-PROJECT_BUDGET_API_KEY      = env('PROJECT_BUDGET_API_KEY', default='')
-# When an employee is assigned a new project, end their still-open assignments on other projects the day before it
-# starts. Skipped for assignments that carry an allocation %. Turn off if the business wants concurrent open-ended work.
-PROJECT_ASSIGNMENT_AUTO_CLOSE_OPEN_ENDED = env.bool('PROJECT_ASSIGNMENT_AUTO_CLOSE_OPEN_ENDED', default=True)
+
+# Sai Balaji: modules switched off (code kept). Turn one back on by setting its variable to True in the environment.
+ASSESSMENTS_ENABLED = env.bool('ASSESSMENTS_ENABLED', default=False)   # candidate/employee assessments
+FACE_ID_ENABLED     = env.bool('FACE_ID_ENABLED', default=False)       # Face ID registration and face punch-in
+TIMESHEETS_ENABLED  = env.bool('TIMESHEETS_ENABLED', default=False)    # weekly project timesheets and Work Status
 
 CELERY_BEAT_SCHEDULE = {
     # Daily 02:15 IST - extra casual leave for the pay period that just ended, from present days (LeaveRuleSettings).
@@ -357,22 +355,6 @@ CELERY_BEAT_SCHEDULE = {
     'credit-monthly-extra-casual-leave': {
         'task':     'apps.hrms.tasks.credit_monthly_extra_casual_leave',
         'schedule': crontab(hour=2, minute=15),
-    },
-    # Fridays 15:00 IST - reminds employees whose timesheet for this week is still not submitted (once per person per week).
-    'timesheet-employee-reminder': {
-        'task':     'apps.attendance.tasks.send_timesheet_employee_reminders',
-        'schedule': crontab(day_of_week='fri', hour=15, minute=0),
-    },
-    # Mondays 09:30 IST - tells each approver how many submitted timesheets are waiting for them (once per approver per day).
-    'timesheet-approver-reminder': {
-        'task':     'apps.attendance.tasks.send_timesheet_approver_reminders',
-        'schedule': crontab(day_of_week='mon', hour=9, minute=30),
-    },
-    # Every 30 minutes — safety net for missed Project Budgeting pushes: pulls all employee assignments and re-applies
-    # them. Does nothing unless PROJECT_BUDGET_API_BASE_URL / PROJECT_BUDGET_API_KEY are set.
-    'reconcile-project-assignments': {
-        'task':     'apps.hrms.tasks.reconcile_project_assignments',
-        'schedule': 1800.0,  # seconds
     },
     # Runs daily at 02:10 IST — discards hire drafts nobody has touched for HIRE_DRAFT_EXPIRY_DAYS and releases their
     # reserved employee numbers. Drafts that merely look like an existing employee are NOT touched here (see the
@@ -735,4 +717,18 @@ LOGGING = {
         'level': 'WARNING',
     },
 }
- 
+
+# Sai Balaji: timesheet reminders only when timesheets are switched on.
+if TIMESHEETS_ENABLED:
+    CELERY_BEAT_SCHEDULE.update({
+        # Fridays 15:00 IST - reminds employees whose timesheet for this week is still not submitted.
+        'timesheet-employee-reminder': {
+            'task':     'apps.attendance.tasks.send_timesheet_employee_reminders',
+            'schedule': crontab(day_of_week='fri', hour=15, minute=0),
+        },
+        # Mondays 09:30 IST - tells each approver how many submitted timesheets are waiting for them.
+        'timesheet-approver-reminder': {
+            'task':     'apps.attendance.tasks.send_timesheet_approver_reminders',
+            'schedule': crontab(day_of_week='mon', hour=9, minute=30),
+        },
+    })

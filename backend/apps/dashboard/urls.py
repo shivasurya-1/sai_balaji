@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.urls import path
 
 from apps.dashboard import views
@@ -67,9 +68,14 @@ urlpatterns = [
     path('employee/leave-balances/',     views.EmployeeLeaveBalanceView.as_view()),
     path('employee/action-items/',       views.EmployeeActionItemsView.as_view()),
     path('employee/recent-requests/',    views.EmployeeRecentRequestsView.as_view()),
-    path('employee/projects/',           views.EmployeeProjectAssignmentsView.as_view()),
     path('employee/attendance-summary/', views.EmployeeAttendanceSummaryView.as_view()),
     path('employee/attendance-status/',  views.EmployeeAttendanceStatusView.as_view()),
     path('employee/birthdays/today/',    views.EmployeeBirthdayTodayView.as_view()),
 
 ]
+
+# Sai Balaji: "my projects" from Project Budgeting assignments only when TIMESHEETS_ENABLED.
+if settings.TIMESHEETS_ENABLED:
+    urlpatterns += [
+        path('employee/projects/',           views.EmployeeProjectAssignmentsView.as_view()),
+    ]

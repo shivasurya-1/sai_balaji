@@ -17,7 +17,6 @@ urlpatterns = [
     path('api/recruitment/',   include('apps.recruitment.urls')),
     path('api/',               include('apps.hrms.urls')),
     path('api/attendance/',    include('apps.attendance.urls')),
-    path('api/assessments/',   include('apps.assessments.urls')),
     path('api/notifications/', include('apps.notifications.urls')),
     path('api/dashboard/',     include('apps.dashboard.urls')),
     path('api/payroll/',       include('apps.payroll.urls')),
@@ -30,4 +29,6 @@ urlpatterns = [
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
- 
+# Sai Balaji: assessments are switched off unless ASSESSMENTS_ENABLED is set (the app stays installed: other code reads its tables).
+if settings.ASSESSMENTS_ENABLED:
+    urlpatterns.append(path('api/assessments/', include('apps.assessments.urls')))

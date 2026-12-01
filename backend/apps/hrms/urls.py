@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.urls import path
 
 from .views import (
@@ -50,8 +51,6 @@ from .views import (
     SeparationTypeListView,
     EmployeeWorkStatusView,
     MyWorkStatusView,
-    ProjectAssignmentsWebhookView,
-    ProjectSyncStatusView,
     WorkFromHomeApprovalView,
     WorkFromHomeLocationPolicyView,
     WorkFromHomeRequestDetailView,
@@ -61,6 +60,7 @@ from .views import (
 )
 
 from .views.leave_rules import LeaveRuleSettingsView
+from .views.comp_off import CompOffGrantView
 from .views.project_shifts import ProjectShiftAssignView, ProjectShiftAvailabilityView, ProjectShiftDetailView, ProjectShiftListView
 from .views.projects import (
     EmployeeSiteHistoryView,
@@ -82,13 +82,7 @@ urlpatterns = [
     path('projects/<uuid:pk>/workers/end/',                    ProjectWorkerEndView.as_view(),    name='project-worker-end'),
     path('projects/employees/<uuid:employee_pk>/site-history/', EmployeeSiteHistoryView.as_view(), name='employee-site-history'),
 
-    # Project Budget & Tracking tool pushes an employee's project list here (X-API-Key auth, not a HRMS login)
-    path('external/project-assignments/', ProjectAssignmentsWebhookView.as_view(), name='external-project-assignments-push'),
-
     # Work Status (project assignments managed in Project Budgeting; read-only here)
-    path('work-status/me/',                MyWorkStatusView.as_view(),       name='my-work-status'),
-    path('work-status/<str:employee_id>/', EmployeeWorkStatusView.as_view(), name='employee-work-status'),
-    path('project-sync/status/',           ProjectSyncStatusView.as_view(),  name='project-sync-status'),
 
     # Birthdays
     path('birthdays/',          BirthdayView.as_view(),         name='birthday-list'),
@@ -103,6 +97,7 @@ urlpatterns = [
 
     # Leave — policy
     path('leave/rules/',                 LeaveRuleSettingsView.as_view(), name='leave-rules'),
+    path('leave/comp-off/',              CompOffGrantView.as_view(),      name='leave-comp-off'),
     path('leave/policy/',                LeavePolicyView.as_view(),       name='leave-policy-list'),
     path('leave/policy/<str:leave_type>/', LeavePolicyView.as_view(),     name='leave-policy-detail'),
 
@@ -191,3 +186,10 @@ urlpatterns = [
     path('document-submissions/', EmployeeDocumentSubmissionListCreateView.as_view(), name='employee-document-submission-list-create'),
     path('document-submissions/<uuid:pk>/', EmployeeDocumentSubmissionDetailView.as_view(), name='employee-document-submission-detail'),
 ]
+
+# Sai Balaji: Work Status (Project Budgeting assignments) only when TIMESHEETS_ENABLED.
+if settings.TIMESHEETS_ENABLED:
+    urlpatterns += [
+        path('work-status/me/',                MyWorkStatusView.as_view(),       name='my-work-status'),
+        path('work-status/<str:employee_id>/', EmployeeWorkStatusView.as_view(), name='employee-work-status'),
+    ]

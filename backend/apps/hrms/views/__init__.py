@@ -1,7 +1,6 @@
 from .birthdays import BirthdaySettingsView, BirthdayView
 from .expenses import ExpenseCategoryListView, ExpenseDetailView, ExpenseListCreateView, ExpenseStatsView, ExpenseStatusListView
-from .project_assignments import ProjectAssignmentsWebhookView
-from .work_status import EmployeeWorkStatusView, MyWorkStatusView, ProjectSyncStatusView
+from .work_status import EmployeeWorkStatusView, MyWorkStatusView
 from .holidays import (
     HolidayBulkImportSampleView,
     HolidayBulkImportView,

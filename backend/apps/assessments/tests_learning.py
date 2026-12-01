@@ -1,4 +1,9 @@
 """Phase 8A Task D — AssessmentItem->Question migration (exact), scoring, mandatory training due dates, v2 gate."""
+import unittest as _unittest
+from django.conf import settings as _sb_settings
+if not _sb_settings.ASSESSMENTS_ENABLED:  # Sai Balaji: switched off in this installation; run with ASSESSMENTS_ENABLED=True to test it
+    def load_tests(loader, tests, pattern):  # no tests while the module is switched off
+        return _unittest.TestSuite()
 import datetime
 
 from django.test import TestCase

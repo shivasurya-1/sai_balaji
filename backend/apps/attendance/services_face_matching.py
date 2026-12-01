@@ -144,6 +144,9 @@ def is_face_verification_mandatory() -> bool:
     Defaults to False (feature off) if settings haven't been configured yet,
     matching every other AttendanceSettings child's "not configured = off" fallback.
     """
+    from django.conf import settings
+    if not settings.FACE_ID_ENABLED:   # Sai Balaji: Face ID switched off; attendance comes from biometric devices
+        return False
     from core.cache_service import AttendanceSettingsCacheService
     settings_obj = AttendanceSettingsCacheService.get()
     if settings_obj is None or not hasattr(settings_obj, 'face_verification'):

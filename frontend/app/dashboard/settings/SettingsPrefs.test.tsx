@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 const push = vi.hoisted(() => vi.fn());
+// Sai Balaji: the Settings page lists only what the signed-in person may open; sign in as a superuser.
+vi.mock("@/hooks/useCurrentUser", () => ({ useCurrentUser: () => ({ is_superuser: true, permissions: [] }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("@/hooks/useFetch", () => ({ useFetch: () => ({ data: { access_seats: 5, audit_events_30d: 102 }, loading: false, error: null, refetch: vi.fn() }) }));

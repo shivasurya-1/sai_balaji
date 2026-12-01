@@ -10,9 +10,8 @@ from core.pagination import paginate, paginated_data
 from core.permissions import HasCompletedOnboarding, HasSettingsPermission, has_perm
 from core.responses import error, success
 from apps.accounts.models import User
-from apps.hrms.models import ProjectAssignment, ProjectSyncLog
+from apps.hrms.models import ProjectAssignment
 from apps.hrms.services_project_assignments import STATUS_COMPLETED, STATUS_REMOVED
-from apps.hrms.services_project_sync import queue_employee_assignments_sync
 from apps.hrms.services_work_status import (
     MANAGED_IN,
     assignment_dict,
@@ -61,9 +60,8 @@ class MyWorkStatusView(APIView):
     def get(self, request):
         if not request.user.employee_id:
             return error('Your account has no employee ID.', http_status=404)
-        # Nothing stored for this employee yet (e.g. a push was missed): queue ONE background pull from Project Budgeting.
-        # The response is built from what is stored right now and never waits for it. Never raises.
-        sync_pending = queue_employee_assignments_sync(request.user.employee_id)
+        # Sai Balaji: the Project Budgeting sync was removed; nothing is pulled.
+        sync_pending = False
         return _work_status_response(request, request.user, sync_pending=sync_pending)
 
 
@@ -77,37 +75,3 @@ class EmployeeWorkStatusView(APIView):
         if employee is None or not _can_view_work_status(request.user, employee):
             return error('No employee found with that employee_id.', http_status=404)
         return _work_status_response(request, employee)
-
-
-class ProjectSyncStatusView(APIView):
-    """GET /api/project-sync/status/ — for admins: is the Project Budgeting sync healthy, what failed, and which
-    employee IDs Project Budgeting sent that we can't match."""
-    permission_classes = [IsAuthenticated, HasSettingsPermission]
-
-    def get(self, request):
-        day_ago = timezone.now() - timedelta(hours=24)
-        logs = ProjectSyncLog.objects.all()
-        page_obj, paginator = paginate(logs, request, default_page_size=20)
-
-        known_codes = set(User.objects.exclude(employee_id='').values_list('employee_id', flat=True))
-        unmatched = [
-            code for code in
-            ProjectAssignment.objects.values_list('employee_code', flat=True).distinct()
-            if code not in known_codes
-        ]
-        return success('Project sync status retrieved.', {
-            'is_pull_configured': bool(settings.PROJECT_BUDGET_API_BASE_URL and settings.PROJECT_BUDGET_API_KEY),
-            'last_synced_at':     last_synced_at(),
-            'failed_last_24h':    logs.filter(status=ProjectSyncLog.STATUS_FAILED, created_at__gte=day_ago).count(),
-            'unmatched_employee_ids': sorted(unmatched),
-            'open_assignments':   ProjectAssignment.objects.exclude(
-                assignment_status__in=(STATUS_REMOVED, STATUS_COMPLETED)).count(),
-            'logs': paginated_data(paginator, page_obj, [
-                {
-                    'source': log.source, 'triggered_by': log.triggered_by, 'employee_id': log.employee_code,
-                    'status': log.status, 'saved': log.saved, 'changed': log.changed, 'removed': log.removed,
-                    'message': log.message, 'at': log.created_at.isoformat(),
-                }
-                for log in page_obj
-            ]),
-        })

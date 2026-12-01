@@ -429,7 +429,8 @@ class HireActionCompleteView(APIView):
             # regardless of role/need. Still reflects a real PENDING status
             # if one was already assigned some other way, below.
             from apps.assessments.models import CandidateAssignment
-            if CandidateAssignment.objects.filter(
+            from django.conf import settings as _settings
+            if _settings.ASSESSMENTS_ENABLED and CandidateAssignment.objects.filter(
                 employee=user,
                 status__in=[CandidateAssignment.STATUS_PENDING, CandidateAssignment.STATUS_IN_PROGRESS],
             ).exists():

@@ -5,6 +5,7 @@ import { useAttendanceSettings } from "@/hooks/useAttendanceSettings";
 import type { AttendanceSettingsForm } from "@/types/attendanceSettings";
 import { FACE_ID_FALLBACK_LABELS, FACE_ID_MODE_LABELS, type FaceIdFallbackPolicy, type FaceIdMode } from "@/types/faceId";
 import WeeklyOffPatternsCard from "./WeeklyOffPatternsCard";
+import { FEATURES } from "@/lib/features";
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -363,7 +364,8 @@ export default function AttendanceSettings() {
         </div>
       </div>
 
-      {/* Face ID Verification */}
+      {/* Face ID Verification — Sai Balaji: hidden while Face ID is switched off (lib/features.ts) */}
+      {FEATURES.faceId && (
       <div className="card">
         <div className="card-header">
           <div className="card-title"><i className="ti ti-face-id" /> {t("Face ID Verification")}</div>
@@ -432,6 +434,7 @@ export default function AttendanceSettings() {
           )}
         </div>
       </div>
+      )}
 
       {/* Save bar */}
       <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, paddingTop: 8 }}>

@@ -8,6 +8,11 @@ it ends, including the rows the migrations seed. Run it only on a throwaway test
     RUN_DB_FLUSHING_TESTS=1 TEST_DB_SUFFIX=tsc python manage.py test apps.attendance.tests_timesheet_concurrency --noinput
 """
 from __future__ import annotations
+import unittest as _unittest
+from django.conf import settings as _sb_settings
+if not _sb_settings.TIMESHEETS_ENABLED:  # Sai Balaji: switched off in this installation; run with TIMESHEETS_ENABLED=True to test it
+    def load_tests(loader, tests, pattern):  # no tests while the module is switched off
+        return _unittest.TestSuite()
 
 import os
 import threading

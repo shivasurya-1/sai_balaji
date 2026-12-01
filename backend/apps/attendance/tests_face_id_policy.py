@@ -1,6 +1,11 @@
 """Face ID ownership (employee / HR in person / employee + HR approval), one consistent instruction per mode, and the
 optional audited fallback that lets a new hire clock in from the office before a face ID exists."""
 from __future__ import annotations
+import unittest as _unittest
+from django.conf import settings as _sb_settings
+if not _sb_settings.FACE_ID_ENABLED:  # Sai Balaji: switched off in this installation; run with FACE_ID_ENABLED=True to test it
+    def load_tests(loader, tests, pattern):  # no tests while the module is switched off
+        return _unittest.TestSuite()
 
 import datetime
 from decimal import Decimal

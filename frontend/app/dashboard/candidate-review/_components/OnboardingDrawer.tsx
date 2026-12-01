@@ -14,6 +14,7 @@ import { SectionCard, Row } from "@/app/dashboard/employees/_components/Employee
 import { confirmDialog } from "@/components/DialogProvider";
 import { approvalFieldError, usablePan } from "@/lib/onboardingApproval";
 import { useT } from "@/hooks/useI18n";
+import { FEATURES } from "@/lib/features";
 
 interface OnboardingDocument {
   id: number; document_type_display: string; file_name: string; file_url?: string; file_size?: number;
@@ -221,7 +222,8 @@ export default function OnboardingDrawer({ user, remarks, acting, actionErr, onR
       return;
     }
     setAssignErr("");
-    if (user.candidate_id) {
+    // Sai Balaji: the optional "Assign Assessment" step only shows when assessments are switched on (lib/features.ts).
+    if (user.candidate_id && FEATURES.assessments) {
       setShowAssessment(true);
       return;
     }

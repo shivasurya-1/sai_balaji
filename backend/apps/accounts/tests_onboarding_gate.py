@@ -23,6 +23,9 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
+from unittest import skipUnless
+
+from django.conf import settings
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -41,14 +44,14 @@ COMBINED_MESSAGE = HasCompletedOnboarding.message
 
 COMBINED_READS = [  # the views that already used the combined gate before G1
     '/api/dashboard/employee/kpis/', '/api/dashboard/employee/leave-balances/', '/api/dashboard/birthdays/mine/',
-    '/api/work-status/me/',
-]
+] + (['/api/work-status/me/'] if settings.TIMESHEETS_ENABLED else [])   # Sai Balaji: Work Status switched off
 STATUS_READS = [
     # leave and expenses
     '/api/leave/balance/', '/api/leave/stats/', '/api/leave/requests/', '/api/leave/policy/', '/api/leave/holidays/',
     '/api/expenses/', '/api/expenses/categories/', '/api/expenses/stats/',
     # attendance (self-service)
-    '/api/attendance/today/', '/api/attendance/my-shift/', '/api/attendance/my-weekly-timesheet/',
+    '/api/attendance/today/', '/api/attendance/my-shift/',
+    *(['/api/attendance/my-weekly-timesheet/'] if settings.TIMESHEETS_ENABLED else []),   # Sai Balaji: timesheets switched off
     '/api/attendance/stats/', '/api/attendance/summary/', '/api/attendance/calendar/',
     '/api/attendance/recent-punches/', '/api/attendance/corrections/my/',
     # payroll and performance self-service
@@ -112,11 +115,6 @@ class GateFixtures(TestCase):
 
     def setUp(self):
         cache.clear()
-        # work-status falls back to an external service when credentials are configured; without them it returns
-        # before any network call, which is what a test must do.
-        credentials = patch('apps.hrms.services_project_sync._credentials', return_value=None)
-        credentials.start()
-        self.addCleanup(credentials.stop)
         self.candidates = {
             status: make_user(f'gate_{status}@test.com', employee_id=f'GT{index}', requires_self_service_onboarding=True, onboarding_status=status)
             for index, status in enumerate(INCOMPLETE)
@@ -200,6 +198,7 @@ class OnboardingGateTests(GateFixtures):
         for url in VALIDATION_WRITES:
             self.assertEqual(_api(self.assessing).post(url, {}, format='json').status_code, 400, url)
 
+    @skipUnless(settings.ASSESSMENTS_ENABLED, 'Sai Balaji: assessments switched off, nobody is ever pending')
     def test_a_pending_assessment_still_blocks_the_combined_gate_views(self):
         for url in COMBINED_READS:
             self.assertTrue(self._blocked(_api(self.assessing).get(url), COMBINED_MESSAGE), url)
@@ -260,9 +259,11 @@ class PermissionClassTests(GateFixtures):
     def test_unapproved_candidate_fails_only_the_status_check(self):
         self.assertEqual(self._verdicts(self.candidates[User.ONBOARDING_PENDING]), (False, True, False))
 
+    @skipUnless(settings.ASSESSMENTS_ENABLED, 'Sai Balaji: assessments switched off, nobody is ever pending')
     def test_pending_assessment_fails_only_the_assessment_check(self):
         self.assertEqual(self._verdicts(self.assessing), (True, False, False))
 
+    @skipUnless(settings.ASSESSMENTS_ENABLED, 'Sai Balaji: assessments switched off, nobody is ever pending')
     def test_a_candidate_with_a_pending_assessment_fails_both(self):
         user = make_user(
             'gate_both@test.com', employee_id='GT7', requires_self_service_onboarding=True,

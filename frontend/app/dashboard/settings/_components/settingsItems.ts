@@ -25,14 +25,13 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { id: "holiday-calendar",  cat: "modules", icon: "ti-calendar-event",  label: "Holiday Calendar",       desc: "Manage national, regional and company holidays",                        route: `${BASE}/holiday-calendar`, perms: ["settings.view", "holidays.manage"] },
   { id: "payroll-config",    cat: "modules", icon: "ti-report-money",    label: "Payroll Rules",          desc: "Salary components, tax slabs and statutory",                            route: `${BASE}/payroll-config` },
   { id: "attendance-config", cat: "modules", icon: "ti-clock",           label: "Attendance Rules",       desc: "Shift timings, late marks and overtime",                                route: `${BASE}/attendance-config` },
-  { id: "assessment-config", cat: "modules", icon: "ti-clipboard-check", label: "Assessment Config",      desc: "Pass percentage, attempt limits and time settings",                     route: `${BASE}/assessment-config` },
+  // Sai Balaji: assessments switched off (lib/features.ts): { id: "assessment-config", cat: "modules", icon: "ti-clipboard-check", label: "Assessment Config",      desc: "Pass percentage, attempt limits and time settings",                     route: `${BASE}/assessment-config` },
   { id: "onboarding-fields", cat: "modules", icon: "ti-forms",           label: "Onboarding Fields",      desc: "Show, hide, require, or add fields on the employee onboarding wizard",  route: `${BASE}/onboarding-fields` },
   { id: "referral-rules",    cat: "modules", icon: "ti-user-plus",       label: "Referral Rules",         desc: "Manage the rules and bonus details shown on the Referral page",         route: `${BASE}/referral-rules` },
   { id: "email-templates",   cat: "comm",    icon: "ti-mail",            label: "Email Templates",        desc: "Customize transactional emails and birthday wish settings",             route: `${BASE}/email-templates` },
   { id: "smtp",              cat: "comm",    icon: "ti-server",          label: "SMTP Settings",          desc: "Outgoing email server configuration",                                   route: `${BASE}/smtp` },
   { id: "notifications",     cat: "comm",    icon: "ti-bell",            label: "Notifications",          desc: "In-app and email notification preferences",                             route: `${BASE}/notifications` },
   { id: "employee-code",     cat: "company", icon: "ti-id-badge",        label: "Employee ID Format",     desc: "Prefix, padding, and starting number for employee codes",               route: `${BASE}/employee-code` },
-  { id: "project-sync",      cat: "system",  icon: "ti-refresh",         label: "Project Budgeting Sync", desc: "Last synced time, failed syncs and unmatched employee IDs",             route: `${BASE}/project-sync` },
   { id: "audit",             cat: "system",  icon: "ti-history",         label: "Audit Log",              desc: "View all system actions and changes",                                   route: `${BASE}/audit` },
 ];
 

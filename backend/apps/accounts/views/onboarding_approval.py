@@ -195,6 +195,9 @@ class OnboardingApprovalView(APIView):
             single = request.data.get('assessment_id')
             req_assessment_ids = [single] if single else []
         req_assessment_ids     = [str(a) for a in req_assessment_ids if a]
+        from django.conf import settings as _settings
+        if not _settings.ASSESSMENTS_ENABLED:   # Sai Balaji: assessments switched off; any ids sent are ignored
+            req_assessment_ids = []
         req_manager_id         = request.data.get('reporting_manager_id')
         annual_ctc_raw         = (request.data.get('annual_ctc')          or '').strip()
         req_uan_number         = (request.data.get('uan_number')          or '').strip()
@@ -415,7 +418,7 @@ class OnboardingApprovalView(APIView):
             pending_filter = (
                 _Q(candidate=linked_candidate) if linked_candidate else _Q(employee=target)
             )
-            has_pending = CandidateAssignment.objects.filter(
+            has_pending = _settings.ASSESSMENTS_ENABLED and CandidateAssignment.objects.filter(
                 pending_filter,
                 status__in=[CandidateAssignment.STATUS_PENDING, CandidateAssignment.STATUS_IN_PROGRESS],
             ).exists()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.conf import settings
 from core.access import can_manage_branch, can_manage_team
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.settings import api_settings
@@ -27,7 +28,8 @@ def _volatile_claims(user) -> dict:
     return {
         'onboarding_status':     user.onboarding_status,
         'requires_self_service_onboarding': user.requires_self_service_onboarding,
-        'assessment_status':     user.assessment_status,
+        # Sai Balaji: with assessments switched off nobody is ever "pending" (the proxy would trap them on a dead page).
+        'assessment_status':     user.assessment_status if settings.ASSESSMENTS_ENABLED else 'complete',
         'can_manage_team':       can_manage_team(user),
         'can_manage_branch':     can_manage_branch(user),
         'is_superuser':          user.is_superuser,

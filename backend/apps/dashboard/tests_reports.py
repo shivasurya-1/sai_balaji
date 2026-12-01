@@ -6,6 +6,9 @@ active employees picked by id, leave out contact-detail columns, are rate limite
 """
 from __future__ import annotations
 
+from unittest import skipUnless
+
+from django.conf import settings
 import io
 from unittest.mock import patch
 
@@ -50,7 +53,8 @@ class _Base(TestCase):
 class CatalogTests(_Base):
     def test_a_person_sees_only_the_reports_their_permissions_allow(self):
         keys = {entry['key'] for entry in _as(self.hr).get(reverse('report-catalog')).data['data']['reports']}
-        self.assertEqual(keys, {'employees', 'candidates', 'face_registrations'})
+        # Sai Balaji: the Face ID report is offered only while Face ID is switched on.
+        self.assertEqual(keys, {'employees', 'candidates'} | ({'face_registrations'} if settings.FACE_ID_ENABLED else set()))
         self.assertEqual(_as(self.nobody).get(reverse('report-catalog')).data['data']['reports'], [])
 
     def test_the_catalog_says_which_columns_an_emailed_copy_leaves_out(self):
@@ -99,6 +103,7 @@ class AuthorizationAndScopeTests(_Base):
         self.assertNotIn('cand.one@test.com', text)
         self.assertNotIn('9111111111', text)
 
+    @skipUnless(settings.FACE_ID_ENABLED, 'Sai Balaji: Face ID switched off')
     def test_the_face_report_never_carries_biometric_data(self):
         FaceRegistrationRequest.objects.create(employee=self.local, face_embedding=[0.123456, 0.2, 0.3], liveness_passed=True)
         text = self.run_report(self.hr, 'face_registrations').content.decode('utf-8')

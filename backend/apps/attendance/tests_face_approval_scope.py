@@ -6,6 +6,11 @@ anyone with the permission on the employee's branch; a superuser sees everything
 Rejecting needs a written reason, enforced by the API, not only by the screen.
 """
 from __future__ import annotations
+import unittest as _unittest
+from django.conf import settings as _sb_settings
+if not _sb_settings.FACE_ID_ENABLED:  # Sai Balaji: switched off in this installation; run with FACE_ID_ENABLED=True to test it
+    def load_tests(loader, tests, pattern):  # no tests while the module is switched off
+        return _unittest.TestSuite()
 
 from django.core.cache import cache
 from django.test import TestCase

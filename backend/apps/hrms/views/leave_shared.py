@@ -29,7 +29,7 @@ from ..models import (
     APPROVAL_APPROVED, APPROVAL_REJECTED,
     CARRY_FORWARD_UNLIMITED, CARRY_FORWARD_MANUAL,
     DURATION_FULL,
-    LEAVE_LWP, LEAVE_TYPE_CHOICES,
+    LEAVE_COMP_OFF, LEAVE_LWP, LEAVE_TYPE_CHOICES,
     REQ_APPROVED, REQ_CANCELLED, REQ_L2_PENDING, REQ_PENDING, REQ_REJECTED,
     CarryForwardLog, LeaveBalance, LeavePolicy, LeaveRequest,
 )
@@ -630,8 +630,13 @@ def _deduct_balance_safe(leave_request: LeaveRequest) -> str | None:
             )
 
     if earned_days > 0:
-        balance.used_days = F('used_days') + earned_days
-        balance.save(update_fields=['used_days', 'updated_at'])
+        if leave_request.leave_type == LEAVE_COMP_OFF:
+            # Comp off lives in the leave ledger: record the use there so the balance it recomputes keeps it.
+            from apps.hrms.services_comp_off import record_comp_off_used
+            record_comp_off_used(leave_request.employee, earned_days, leave_request.start_date, year, leave_request)
+        else:
+            balance.used_days = F('used_days') + earned_days
+            balance.save(update_fields=['used_days', 'updated_at'])
     return None
 
 

@@ -15,6 +15,7 @@ import type { AttendanceStatus } from "@/types/employeeDashboard";
 import type { HolidayListData } from "@/types/holidays";
 import WeeklyTimesheetCard from "./WeeklyTimesheetCard";
 import { tr } from "@/lib/i18n/tr";
+import { FEATURES } from "@/lib/features";
 
 interface Shift {
   name: string;
@@ -81,7 +82,7 @@ export default function HomeTodayPanel({ status }: Props) {
             {(() => { const b = shiftBadge(status, shift); return <span className={`badge ${BADGE_CLASS[b.tone]}`}>{b.label}</span>; })()}
           </div>
         )}
-        <WeeklyTimesheetCard compact />
+        {FEATURES.timesheets && <WeeklyTimesheetCard compact />}
         {nextHoliday && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 0" }}>
             <div>

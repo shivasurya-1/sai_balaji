@@ -83,7 +83,9 @@ class LeaveTransaction(models.Model):
         (TXN_TRANSFER_IN, 'Transfer in'), (TXN_TRANSFER_OUT, 'Transfer out'),
     ]
     # Entries that affect the year's total entitlement (today's LeaveBalance.total_days meaning).
-    ENTITLEMENT_TYPES = {TXN_OPENING, TXN_ACCRUAL, TXN_PRORATION, TXN_ADJUSTMENT, TXN_CARRY_FORWARD_IN, TXN_CARRY_FORWARD_OUT, TXN_LAPSE}
+    # Comp-off lots are entitlements too: without them a granted comp off never reached the balance.
+    ENTITLEMENT_TYPES = {TXN_OPENING, TXN_ACCRUAL, TXN_PRORATION, TXN_ADJUSTMENT, TXN_CARRY_FORWARD_IN, TXN_CARRY_FORWARD_OUT, TXN_LAPSE,
+                         TXN_COMP_OFF_EARNED, TXN_COMP_OFF_EXPIRED}
     # Entries that affect today's LeaveBalance.used_days meaning (positive = more used).
     USAGE_TYPES = {TXN_AVAILED, TXN_AVAILED_REVERSAL, TXN_CANCELLATION}
 

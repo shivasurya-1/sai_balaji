@@ -21,6 +21,7 @@ import ApprovalAssignmentsSection from "./ApprovalAssignmentsSection";
 import type { PersonnelActionRequest } from "@/types/personnelAction";
 import EmployeeDrawerAuditTrail, { type AuditTrailRow } from "./EmployeeDrawerAuditTrail";
 import WorkStatusPanel from "@/components/work-status/WorkStatusPanel";
+import { FEATURES } from "@/lib/features";
 
 /** Settings.edit-only inline control for correcting an employee's ID (see
  * backend EmployeeDetailView._update_fields — locked behind settings.edit,
@@ -411,7 +412,7 @@ export default function EmployeeFullRecordBody({ employee, mode = "admin" }: Pro
 
       <EmployeeDrawerAuditTrail rows={auditTrail ?? null} forbidden={auditStatus === 403} loading={auditLoading} />
 
-      {isAdmin && hasEmployeeId && <WorkStatusPanel employeeId={employee.id} />}
+      {isAdmin && hasEmployeeId && FEATURES.timesheets && <WorkStatusPanel employeeId={employee.id} />}
 
       {isSelf && <EmployeeDrawerLeaveCard />}
       {isAdmin && hasEmployeeId && canViewLeave && <EmployeeDrawerLeaveCard employeeCode={employee.id} />}

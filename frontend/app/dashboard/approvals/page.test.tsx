@@ -23,6 +23,7 @@ vi.mock("./_components/TimesheetApprovalsTab", () => ({ default: () => <div>time
 vi.mock("./_components/MyApprovalsOverview", () => ({ default: () => <div>overview-content</div> }));
 
 import ApprovalsPage from "./page";
+import { FEATURES } from "@/lib/features";   // Sai Balaji: timesheet cases run only when timesheets are on
 
 beforeEach(() => { query = ""; permissions = new Set(); user = { can_manage_team: false, is_superuser: false }; });
 afterEach(() => cleanup());
@@ -35,7 +36,7 @@ describe("Approvals page: opening a tab from a link", () => {
     expect(screen.queryByText("timesheets-content")).toBeNull();
   });
 
-  it("?section=timesheets opens the Timesheets tab for someone who can approve timesheets (a bell notice's link)", () => {
+  it.skipIf(!FEATURES.timesheets)("?section=timesheets opens the Timesheets tab for someone who can approve timesheets (a bell notice's link)", () => {
     query = "section=timesheets";
     permissions = new Set(["timesheet.approve"]);
     render(<ApprovalsPage />);
@@ -44,7 +45,7 @@ describe("Approvals page: opening a tab from a link", () => {
     expect(screen.getByRole("button", { name: /Timesheets/ }).className).toContain("active");
   });
 
-  it("works for an assigned manager with no approval permission, and for a superuser", () => {
+  it.skipIf(!FEATURES.timesheets)("works for an assigned manager with no approval permission, and for a superuser", () => {
     query = "section=timesheets";
     user = { can_manage_team: true, is_superuser: false };
     const { unmount } = render(<ApprovalsPage />);

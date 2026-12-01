@@ -184,6 +184,9 @@ class HasClearedAssessments(BasePermission):
             return False
         if _is_exempt_from_onboarding(user):
             return True
+        from django.conf import settings
+        if not settings.ASSESSMENTS_ENABLED:   # Sai Balaji: assessments switched off, nobody waits on one
+            return True
         return user.assessment_status != user.ASSESSMENT_PENDING
 
 

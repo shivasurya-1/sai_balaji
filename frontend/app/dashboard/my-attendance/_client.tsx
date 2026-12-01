@@ -5,6 +5,7 @@ import AttendanceTab from "./_components/AttendanceTab";
 import AttendanceCorrectionsTab from "./_components/AttendanceCorrectionsTab";
 import WeeklyTimesheetCard from "../ess/_components/WeeklyTimesheetCard";
 import { tr } from "@/lib/i18n/tr";
+import { FEATURES } from "@/lib/features";
 
 interface Props {
   autoOpenNew?: boolean;
@@ -42,7 +43,7 @@ export default function MyAttendanceClient({ autoOpenNew = false }: Props) {
 
       <div className="mb-16" />
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "stretch" }}>
-        <WeeklyTimesheetCard />
+        {FEATURES.timesheets && <WeeklyTimesheetCard />}
         <AttendanceCorrectionsTab
           key={openCorrectionKey}
           autoOpenNew={pendingAutoOpen}
