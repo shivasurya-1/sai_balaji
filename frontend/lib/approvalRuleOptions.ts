@@ -10,6 +10,7 @@ const PERSON_PREFIX = "person:";
 const RELATIONSHIP_OPTIONS: ApproverOption[] = [
   { value: "reporting_manager", label: "Reporting manager" },
   { value: "hr",                label: "HR partner" },
+  { value: "project_manager",   label: "Project manager of the site" },
 ];
 
 function personLabel(person: ApprovalRulePerson): string {
@@ -25,7 +26,7 @@ export function toSelectValue(kind: ApproverKind, userId: string | null): string
 /** The inverse of toSelectValue: what to send to the server for a dropdown value. */
 export function fromSelectValue(value: string): ApproverChoice {
   if (value.startsWith(PERSON_PREFIX)) return { kind: "person", userId: value.slice(PERSON_PREFIX.length) };
-  return { kind: value === "reporting_manager" || value === "hr" ? value : "", userId: null };
+  return { kind: value === "reporting_manager" || value === "hr" || value === "project_manager" ? value : "", userId: null };
 }
 
 /**

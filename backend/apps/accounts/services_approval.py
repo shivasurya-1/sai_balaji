@@ -21,6 +21,15 @@ def resolve_approver(kind: str, employee: 'User') -> 'User | None':
     if kind == 'reporting_manager':
         from apps.accounts.services_reporting_line import resolve_manager
         return resolve_manager(employee)
+    if kind == 'project_manager':
+        # The Project Manager of the site the employee works at today; with no site (or no usable PM) the reporting
+        # manager approves instead, so a request is never left waiting on nobody.
+        from apps.hrms.services_project_sites import current_project
+        site = current_project(employee)
+        manager = getattr(site, 'project_manager', None) if site else None
+        if manager is not None and manager.is_active and manager.pk != employee.pk:
+            return manager
+        return resolve_approver('reporting_manager', employee)
     if kind == 'hr':
         hr = getattr(employee, 'hr', None)
         # An inactive HR partner is the same as no HR partner: the HR stage then falls back (see resolve_approval_chain)

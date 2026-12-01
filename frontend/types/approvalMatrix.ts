@@ -1,4 +1,4 @@
-export type ApproverKind = "reporting_manager" | "hr" | "person" | "";
+export type ApproverKind = "reporting_manager" | "hr" | "project_manager" | "person" | "";
 
 export type ApprovalWorkflowType = "leave" | "expense" | "attendance_correction";
 

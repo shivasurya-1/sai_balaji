@@ -2,7 +2,7 @@ from core.access import (
     SCOPE_DEFAULT, branch_names_in_scope, branch_scope_q, can_manage_branch, can_manage_team, data_scope,
     overrides_approvals, sees_all_branches,
 )
-from apps.hrms.services_leave_rules import on_probation, probation_end
+from apps.hrms.services_leave_rules import leave_year_for, on_probation, probation_end, rules as leave_rules_settings
 import base64
 import csv
 import io
@@ -53,9 +53,10 @@ logger = logging.getLogger(__name__)
 
 
 def _current_year() -> int:
-    from apps.accounts.utils import get_company_financial_year_config, get_fy_start_year
-    config = get_company_financial_year_config()
-    return get_fy_start_year(date.today(), config.get('financial_year_start_month', 'April'))
+    """Today's leave year (Settings > Leave Rules: calendar or e.g. April-March). It used to follow the company's
+    financial year while balances were stored by calendar year, so in Jan-Mar screens showed the wrong year."""
+    from apps.hrms.services_leave_rules import leave_year_for
+    return leave_year_for(date.today())
 
 
 def _resolve_approval_chain(employee):
@@ -264,9 +265,16 @@ def _allocate_leaves_for_employee(employee, joining_date=None) -> int:
     # Balance years to create: the joining year (pro-rated from the joining month) and, for someone who joined in an EARLIER
     # year (a back-dated hire), also the current year at its full entitlement. Without the second one a back-dated employee has
     # no balance for this year at all: the yearly reset ran on 1 January and the monthly accrual only touches monthly policies.
-    years_and_months = [(joining_date.year, 13 - joining_date.month)]  # Jan→12, Jul→6, Dec→1
-    if joining_date.year < today.year:
-        years_and_months.append((today.year, 12))
+    # Leave year (Settings > Leave Rules): months left from the joining month to the end of that leave year, joining month
+    # included (calendar year: Jan→12, Jul→6, Dec→1).
+    start_month = leave_rules_settings().leave_year_start_month or 1
+
+    def _months_left(day):
+        return 12 - ((day.month - start_month) % 12)
+
+    years_and_months = [(leave_year_for(joining_date), _months_left(joining_date))]
+    if leave_year_for(joining_date) < leave_year_for(today):
+        years_and_months.append((leave_year_for(today), 12))
 
     # Probation (LeaveRuleSettings.probation_days): a policy that does not allow probation leave is credited only once
     # probation is over, pro-rated from the month after it ends (credit_leave_after_probation runs daily for that).
@@ -276,9 +284,9 @@ def _allocate_leaves_for_employee(employee, joining_date=None) -> int:
     after_probation = None
     if probation_last_day and probation_last_day >= joining_date:
         first_paid = probation_last_day + timedelta(days=1)
-        after_probation = [(first_paid.year, 13 - first_paid.month)]
-        if first_paid.year < today.year:
-            after_probation.append((today.year, 12))
+        after_probation = [(leave_year_for(first_paid), _months_left(first_paid))]
+        if leave_year_for(first_paid) < leave_year_for(today):
+            after_probation.append((leave_year_for(today), 12))
 
     from apps.accounts.services_approval import resolve_employee_department_name
     emp_dept_name = resolve_employee_department_name(employee)
@@ -541,12 +549,13 @@ def _leave_preview(request):
     pending_days   = 0.0
     convert_to_lop = getattr(policy, 'convert_to_lop', False)
     if leave_type and not is_unpaid_lwp(leave_type):
-        ensure_event_balance(request.user, leave_type, start.year, start)   # maternity / paternity: the case's balance appears on application
+        start_year = leave_year_for(start)
+        ensure_event_balance(request.user, leave_type, start_year, start)   # maternity / paternity: the case's balance appears on application
         bal = LeaveBalance.objects.filter(
-            employee=request.user, leave_type=leave_type, year=start.year
+            employee=request.user, leave_type=leave_type, year=start_year
         ).first()
         if bal:
-            pending_days = pending_leave_days(request.user, leave_type, start.year)
+            pending_days = pending_leave_days(request.user, leave_type, start_year)
             available = float(bal.total_days - bal.used_days) - pending_days
 
     lop_days        = round(max(0.0, actual_days - available), 1) if convert_to_lop and not is_unpaid_lwp(leave_type) else 0.0
@@ -598,7 +607,7 @@ def _deduct_balance_safe(leave_request: LeaveRequest) -> str | None:
     semantics LeaveRequestListCreateView.post already applies at submission."""
     if leave_request.is_lwp:  # pure LWP request — no leave balance record to deduct
         return None
-    year = leave_request.start_date.year
+    year = leave_year_for(leave_request.start_date)
     lop = float(getattr(leave_request, 'lop_days', 0) or 0)
     earned_days = float(leave_request.total_days) - lop
     if earned_days <= 0:

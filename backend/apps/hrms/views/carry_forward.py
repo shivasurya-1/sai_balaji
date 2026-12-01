@@ -45,6 +45,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 from apps.hrms.views.leave_shared import *  # noqa: F401,F403
+from apps.hrms.services_leave_rules import leave_year_for
 
 # ─── Carry Forward ────────────────────────────────────────────────────────────
 
@@ -74,8 +75,8 @@ class CarryForwardYearsView(APIView):
 
         return success('Available carry-forward year pairs.', {
             'years':        pairs,
-            'default_from': today.year - 1,
-            'default_to':   today.year,
+            'default_from': leave_year_for(today) - 1,
+            'default_to':   leave_year_for(today),
         })
 
 

@@ -141,12 +141,14 @@ class LeaveRecordView(APIView):
                 return error(clash)
             lop_days = 0.0
             if data['leave_type'] != LEAVE_LWP:
-                ensure_event_balance(target, data['leave_type'], data['start_date'].year, data['start_date'])
+                from apps.hrms.services_leave_rules import leave_year_for
+                record_year = leave_year_for(data['start_date'])
+                ensure_event_balance(target, data['leave_type'], record_year, data['start_date'])
                 balance = LeaveBalance.objects.select_for_update().filter(
-                    employee=target, leave_type=data['leave_type'], year=data['start_date'].year,
+                    employee=target, leave_type=data['leave_type'], year=record_year,
                 ).first()
                 if balance is None:
-                    return error(f'No {data["leave_type"]} balance for {data["start_date"].year}.')
+                    return error(f'No {data["leave_type"]} balance for the {record_year} leave year.')
                 lop_days, shortfall = _lop_for_shortfall(policy, balance, total_days)
                 if shortfall:
                     return error(shortfall)

@@ -224,6 +224,10 @@ class HireToLeaveLifecycleTests(_HireLifecycleBase):
         LeavePolicy.objects.filter(leave_type='casual').update(allow_probation_leave=False)
         employee = self._hire()
         client = self._activate(employee)
+        # Sai Balaji: probation is LeaveRuleSettings.probation_days from joining (joined today); make it long enough that
+        # the 2030 leave day falls inside it.
+        from apps.hrms.models_leave_rules import LeaveRuleSettings
+        LeaveRuleSettings.objects.filter(pk=LeaveRuleSettings.current().pk).update(probation_days=3000)
         LeaveBalance.objects.create(employee=employee, leave_type='casual', year=FIRST_DAY.year, total_days=4, used_days=0)
         response = self._apply_leave(client, FIRST_DAY)
         self.assertEqual(response.status_code, 400)

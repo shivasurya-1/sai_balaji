@@ -55,3 +55,23 @@ class ProjectShiftTests(TestCase):
         elsewhere = ProjectShift.objects.create(project=self.other, name='Night', start_time='22:00', end_time='06:00')
         with self.assertRaises(ShiftAssignmentError):
             assign_to_shift([self.workers[1]], elsewhere, date(2026, 12, 10), self.manager)
+
+
+class ProjectManagerApproverTests(TestCase):
+    """Approval rules can send L1 to the Project Manager of the employee's site (requirements: leave goes PM -> HR)."""
+
+    def test_site_manager_approves_and_reporting_manager_is_the_fallback(self):
+        from apps.accounts.services_approval import resolve_approver
+
+        state = State.objects.create(name='Approver State', code='ZQ')
+        branch = Branch.objects.create(branch_code='APRV', branch_name='Approver Branch', address='x', state=state,
+                                       city=City.objects.create(name='Approver City', state=state))
+        site_manager, boss = _person(), _person()
+        worker = _person()
+        worker.reporting_manager = boss
+        worker.save(update_fields=['reporting_manager'])
+        self.assertEqual(resolve_approver('project_manager', worker), boss)       # no site yet: reporting manager
+        site = Project.objects.create(code='SITE-PM', name='PM Site', branch=branch, start_date=date(2026, 1, 1),
+                                      project_manager=site_manager)
+        assign_to_project([worker], site, date(2026, 11, 1), boss)
+        self.assertEqual(resolve_approver('project_manager', worker), site_manager)

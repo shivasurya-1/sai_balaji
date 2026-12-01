@@ -383,6 +383,8 @@ export const API = {
   leave: {
     /** Company leave and attendance rules (probation, emergency cap, extra CL, leave year, Sunday window, retention). */
     rules: "/leave/rules/",
+    /** Comp off granted by Admin / Head Office HR to one employee (GET list, POST grant). */
+    compOff: "/leave/comp-off/",
     policy: "/leave/policy/",
     policyDetail: (leaveType: string) => `/leave/policy/${leaveType}/`,
     balance: "/leave/balance/",

@@ -6,24 +6,25 @@ const kabir: ApprovalRulePerson = { id: "u1", employee_id: "EMP00001", full_name
 const meera: ApprovalRulePerson = { id: "u2", employee_id: "EMP00005", full_name: "Meera Kulkarni", department: "" }
 
 describe("buildApproverOptions", () => {
-  it("offers the two relationships first, then every eligible person", () => {
+  // Sai Balaji: three relationships now (reporting manager, HR partner, project manager of the site).
+  it("offers the three relationships first, then every eligible person", () => {
     const options = buildApproverOptions([kabir, meera])
-    expect(options.map(option => option.value)).toEqual(["reporting_manager", "hr", "person:u1", "person:u2"])
-    expect(options[2].label).toBe("Kabir Rao (EMP00001) — Application Development")
-    expect(options[3].label).toBe("Meera Kulkarni (EMP00005)")
+    expect(options.map(option => option.value)).toEqual(["reporting_manager", "hr", "project_manager", "person:u1", "person:u2"])
+    expect(options[3].label).toBe("Kabir Rao (EMP00001) — Application Development")
+    expect(options[4].label).toBe("Meera Kulkarni (EMP00005)")
   })
 
-  it("still offers the two relationships when nobody is eligible", () => {
-    expect(buildApproverOptions([]).map(option => option.value)).toEqual(["reporting_manager", "hr"])
+  it("still offers the three relationships when nobody is eligible", () => {
+    expect(buildApproverOptions([]).map(option => option.value)).toEqual(["reporting_manager", "hr", "project_manager"])
   })
 
   it("keeps a saved person in the list even if they are no longer eligible", () => {
     const options = buildApproverOptions([kabir], { userId: "gone", label: "Old Approver" })
-    expect(options[2]).toEqual({ value: "person:gone", label: "Old Approver (no longer eligible)" })
+    expect(options[3]).toEqual({ value: "person:gone", label: "Old Approver (no longer eligible)" })
   })
 
   it("does not duplicate a saved person who is still eligible", () => {
-    expect(buildApproverOptions([kabir], { userId: "u1", label: "Kabir Rao" })).toHaveLength(3)
+    expect(buildApproverOptions([kabir], { userId: "u1", label: "Kabir Rao" })).toHaveLength(4)
   })
 })
 

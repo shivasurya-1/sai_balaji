@@ -33,7 +33,12 @@ def reset_annual_leave_balances(self):
 
     try:
         today    = timezone.localdate()
-        new_year = today.year
+        # Sai Balaji: the leave year starts in the month set in Settings > Leave Rules. This job is scheduled on the 1st of
+        # every month and only acts on the first day of a leave year.
+        from apps.hrms.services_leave_rules import leave_year_for, rules as _leave_rules
+        if today.day != 1 or today.month != (_leave_rules().leave_year_start_month or 1):
+            return {'skipped': 'not the first day of the leave year'}
+        new_year = leave_year_for(today)
         prev_year = new_year - 1
 
         active_employees = list(
@@ -179,7 +184,8 @@ def accrue_monthly_leave_balances(self):
 
     try:
         today = timezone.localdate()
-        year  = today.year
+        from apps.hrms.services_leave_rules import leave_year_for
+        year  = leave_year_for(today)   # Settings > Leave Rules
 
         active_employees = list(
             User.objects.filter(is_active=True, employee_id__isnull=False).exclude(employee_id='')

@@ -3043,10 +3043,13 @@ class ApprovalWorkflowRule(models.Model):
     APPROVER_REPORTING_MANAGER = 'reporting_manager'
     APPROVER_HR                = 'hr'
     APPROVER_PERSON            = 'person'   # one named person (see l1_approver_user / l2_approver_user)
+    # Sai Balaji: the Project Manager of the site the employee works at today (falls back to the reporting manager).
+    APPROVER_PROJECT_MANAGER   = 'project_manager'
     APPROVER_CHOICES = [
         (APPROVER_REPORTING_MANAGER, 'Reporting manager'),
         (APPROVER_HR,                'HR partner'),
         (APPROVER_PERSON,            'A specific person'),
+        (APPROVER_PROJECT_MANAGER,   'Project manager of the site'),
     ]
     l1_approver_kind = models.CharField(max_length=20, choices=APPROVER_CHOICES, blank=True, default='')
     l2_approver_kind = models.CharField(max_length=20, choices=APPROVER_CHOICES, blank=True, default='')

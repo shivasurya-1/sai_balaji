@@ -154,7 +154,8 @@ class LeaveRequestListCreateView(APIView):
                 return error(refusal)
 
         _ACTIVE_STATUSES = (REQ_PENDING, REQ_L2_PENDING, REQ_APPROVED)
-        year = start.year
+        from apps.hrms.services_leave_rules import leave_year_for
+        year = leave_year_for(start)
 
         # Whole thing (overlap checks + balance check + creation) wrapped in
         # one transaction, locking the employee's own User row as a

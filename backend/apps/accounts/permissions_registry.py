@@ -126,7 +126,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
         'description': 'Manages HR, branches and regions; approves promotions and documents with SuperAdmin; grants comp off. Cannot hand out settings.edit.',
         'can_manage_team': False, 'can_manage_branch': False, 'data_scope': 'company',
         'permissions': [
-            'settings.edit', 'settings.view', 'leave_rules.manage', 'comp_off.grant', 'branches.view', 'branches.create', 'branches.edit', 'regions.manage',
+            'settings.edit', 'settings.view', 'leave_rules.manage', 'comp_off.grant', 'leave.record', 'branches.view', 'branches.create', 'branches.edit', 'regions.manage',
             'employees.view', 'employees.create', 'employees.edit', 'employees.export', 'employees.approve', 'employees.confirm',
             'employees.view_sensitive', 'documents.view', 'documents.edit', 'org_chart.view', 'org_structure.create',
             'org_structure.edit', 'audit.view', 'dashboard.view_company_wide', 'reports.view', 'reports.export',
@@ -149,7 +149,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
         'description': 'Second-level leave approval, attendance regularization, expenses, payroll, promotions, holidays and the team calendar.',
         'can_manage_team': False, 'can_manage_branch': False, 'data_scope': 'company',
         'permissions': [
-            'holidays.manage', 'leave_rules.manage', 'comp_off.grant', 'leave.view', 'leave.approve', 'attendance.view', 'attendance.create', 'attendance.edit',
+            'holidays.manage', 'leave_rules.manage', 'comp_off.grant', 'leave.view', 'leave.approve', 'leave.record', 'attendance.view', 'attendance.create', 'attendance.edit',
             'attendance.export', 'expenses.view', 'expenses.approve', 'payroll.view', 'payroll.create', 'payroll.edit',
             'payroll.export', 'employees.view', 'employees.create', 'employees.edit', 'employees.export',
             'employees.view_sensitive', 'documents.view', 'documents.edit', 'onboarding.approve', 'onboarding.edit',

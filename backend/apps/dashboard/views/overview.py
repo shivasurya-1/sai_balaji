@@ -857,10 +857,11 @@ class EmployeeLeaveBalanceView(APIView):
         from apps.hrms.models import LeaveBalance, LeaveRequest, REQ_APPROVED
 
         employee = request.user
+        from apps.hrms.services_leave_rules import leave_year_for   # Settings > Leave Rules decides the leave year
         try:
-            year = int(request.query_params.get('year', timezone.localdate().year))
+            year = int(request.query_params.get('year', leave_year_for(timezone.localdate())))
         except (ValueError, TypeError):
-            year = timezone.localdate().year
+            year = leave_year_for(timezone.localdate())
 
         cache_key = f'dashboard:employee:leave_balance:{employee.id}:{year}'
         cached    = cache.get(cache_key)

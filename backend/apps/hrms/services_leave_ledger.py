@@ -119,7 +119,9 @@ def create_transaction(employee, leave_type, *, txn_type, quantity, effective_da
     """Creates one ledger entry and recomputes that employee/type/year's
     LeaveBalance cache in the same call — never leaves the cache stale
     relative to the ledger it was just told about."""
-    leave_year = leave_year or effective_date.year
+    if not leave_year:
+        from apps.hrms.services_leave_rules import leave_year_for
+        leave_year = leave_year_for(effective_date)
     txn = LeaveTransaction.objects.create(
         employee=employee, leave_type=leave_type, leave_year=leave_year, txn_type=txn_type,
         quantity=quantity, effective_date=effective_date, expiry_date=expiry_date,

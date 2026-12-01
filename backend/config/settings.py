@@ -396,7 +396,8 @@ CELERY_BEAT_SCHEDULE = {
     # and applies carry-forward from the previous year.
     'reset-annual-leave-balances': {
         'task':     'apps.hrms.tasks.reset_annual_leave_balances',
-        'schedule': crontab(hour=0, minute=1, day_of_month=1, month_of_year=1),
+        # 1st of every month: the task itself acts only when a leave year starts (Settings > Leave Rules).
+        'schedule': crontab(hour=0, minute=1, day_of_month=1),
     },
     # Runs on the 1st of every month at 00:01 IST — tops up 1/12th of
     # annual_days for LeavePolicy rows with accrual_frequency='monthly'.

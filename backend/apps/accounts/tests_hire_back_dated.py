@@ -25,6 +25,9 @@ class BackDatedHireFlowTests(HireWizardTestCase):
     def setUp(self):
         super().setUp()
         LeavePolicy.objects.create(leave_type='casual', annual_days=Decimal(ANNUAL_DAYS), is_active=True)
+        # These check the joining-time pro-rating itself; Sai Balaji's probation hold-back is tested in hrms.tests_leave_rules.
+        from apps.hrms.models_leave_rules import LeaveRuleSettings
+        LeaveRuleSettings.objects.update_or_create(defaults={'probation_days': 0}, id=LeaveRuleSettings.current().id)
         self.counter = 0
 
     def _hire(self, joining: datetime.date) -> User:

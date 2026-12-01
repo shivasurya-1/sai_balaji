@@ -13,6 +13,8 @@ import { LeaveStyles } from "./_components/leaveStyles";
 import { tr } from "@/lib/i18n/tr";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { canSeeTeamCalendar } from "@/lib/dashboardHome";
+import { useAnyPermission } from "@/hooks/usePermission";
+import CompOffModal from "./_components/CompOffModal";
 
 type DetailTab = "dashboard" | "apply" | "calendar" | "analytics";
 
@@ -38,6 +40,9 @@ export default function LeavePageClient({ onBack, initialTab = "dashboard" }: Pr
   const [showAnalytics, setShowAnalytics] = useState(initialTab === "analytics");
   const user = useCurrentUser();
   const showTeamViews = user !== null && canSeeTeamCalendar(user);
+  // Admin / Head Office HR grant comp off to an employee (comp_off.grant, or full settings access).
+  const canGrantCompOff = useAnyPermission("comp_off.grant", "settings.edit");
+  const [showCompOff, setShowCompOff] = useState(false);
 
   return (
     <div>
@@ -51,6 +56,11 @@ export default function LeavePageClient({ onBack, initialTab = "dashboard" }: Pr
           {showTeamViews && (
             <button className="btn btn-ghost" onClick={() => setShowCalendar(true)}>
               <i className="ti ti-calendar-event" /> {tr("Team calendar")}
+            </button>
+          )}
+          {canGrantCompOff && (
+            <button className="btn btn-ghost" onClick={() => setShowCompOff(true)}>
+              <i className="ti ti-gift" /> {tr("Comp off")}
             </button>
           )}
           <button className="btn btn-ghost" onClick={() => setShowAnalytics(true)}>
@@ -103,6 +113,8 @@ export default function LeavePageClient({ onBack, initialTab = "dashboard" }: Pr
           <TeamCalendar />
         </Modal>
       )}
+
+      {showCompOff && canGrantCompOff && <CompOffModal onClose={() => setShowCompOff(false)} />}
 
       {showAnalytics && (
         <Modal title={tr("Leave analytics")} onClose={() => setShowAnalytics(false)} size="lg">

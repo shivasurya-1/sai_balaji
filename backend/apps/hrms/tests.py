@@ -5,6 +5,7 @@ This app had zero test coverage before the 2026-07-22 engineering audit.
 from __future__ import annotations
 
 import datetime
+from django.utils import timezone
 from decimal import Decimal
 
 from django.core.cache import cache
@@ -508,7 +509,9 @@ class ProbationLeaveEligibilityTests(TestCase):
             'probation_leave_employee@test.com', role=make_role('employee_probation'), password='TestPass123!',
         )
         self.probation_employee.employment_status = User.EMPLOYMENT_STATUS_PROBATION
-        self.probation_employee.save(update_fields=['employment_status'])
+        # Sai Balaji: probation is the first LeaveRuleSettings.probation_days (200) days from joining.
+        self.probation_employee.date_of_joining = timezone.localdate() - datetime.timedelta(days=10)
+        self.probation_employee.save(update_fields=['employment_status', 'date_of_joining'])
         EmployeeProfile.objects.create(user=self.probation_employee, gender='male')
 
         self.confirmed_employee = make_user(
