@@ -1,0 +1,57 @@
+"""Project shifts: workers of a site go on shifts; managers see who is on each shift on a day and who is free."""
+from datetime import date
+
+from django.test import TestCase
+
+from apps.accounts.factories import make_user
+from apps.attendance.models import AttendanceRecord
+from apps.branch.models import Branch, City, State
+from apps.hrms.models import LeaveRequest
+from apps.hrms.models_project import Project
+from apps.hrms.models_project_shift import ProjectShift, ProjectShiftAssignment
+from apps.hrms.services_project_shifts import ShiftAssignmentError, assign_to_shift, shift_availability
+from apps.hrms.services_project_sites import assign_to_project
+
+_count = [0]
+
+
+def _person():
+    _count[0] += 1
+    return make_user(f'shift{_count[0]}@example.com', employee_id=f'PS{_count[0]:04d}', full_name=f'Worker {_count[0]}')
+
+
+class ProjectShiftTests(TestCase):
+    def setUp(self):
+        state = State.objects.create(name='Shift State', code='SS')
+        branch = Branch.objects.create(branch_code='SHFT', branch_name='Shift Branch', address='x', state=state,
+                                       city=City.objects.create(name='Shift City', state=state))
+        self.manager = _person()
+        self.project = Project.objects.create(code='SITE-S1', name='Shift Site', branch=branch, start_date=date(2026, 1, 1))
+        self.other = Project.objects.create(code='SITE-S2', name='Other Site', branch=branch, start_date=date(2026, 1, 1))
+        self.morning = ProjectShift.objects.create(project=self.project, name='Morning', start_time='06:00', end_time='14:00', workers_needed=2)
+        self.workers = [_person() for _ in range(3)]
+        assign_to_project(self.workers, self.project, date(2026, 11, 1), self.manager)
+        self.day = date(2026, 12, 2)
+
+    def test_availability_shows_shift_members_their_status_and_who_is_free(self):
+        assign_to_shift(self.workers[:2], self.morning, date(2026, 12, 1), self.manager)
+        LeaveRequest.objects.create(employee=self.workers[0], leave_type='casual', start_date=self.day, end_date=self.day,
+                                    total_days=1, reason='x', status='approved')
+        AttendanceRecord.objects.create(employee=self.workers[1], date=self.day, status='present')
+        result = shift_availability(self.project, self.day)
+        morning = result['shifts'][0]
+        statuses = {member['id']: member['status'] for member in morning['workers']}
+        self.assertEqual(statuses[str(self.workers[0].pk)], 'on_leave')
+        self.assertEqual(statuses[str(self.workers[1].pk)], 'present')
+        self.assertEqual((morning['available'], morning['short_by']), (1, 1))
+        self.assertEqual([member['id'] for member in result['not_on_a_shift']], [str(self.workers[2].pk)])
+
+    def test_moving_shift_closes_the_previous_one_and_other_sites_are_refused(self):
+        evening = ProjectShift.objects.create(project=self.project, name='Evening', start_time='14:00', end_time='22:00')
+        assign_to_shift([self.workers[0]], self.morning, date(2026, 12, 1), self.manager)
+        assign_to_shift([self.workers[0]], evening, date(2026, 12, 10), self.manager)
+        first = ProjectShiftAssignment.objects.get(employee=self.workers[0], shift=self.morning)
+        self.assertEqual(first.effective_to, date(2026, 12, 9))
+        elsewhere = ProjectShift.objects.create(project=self.other, name='Night', start_time='22:00', end_time='06:00')
+        with self.assertRaises(ShiftAssignmentError):
+            assign_to_shift([self.workers[1]], elsewhere, date(2026, 12, 10), self.manager)

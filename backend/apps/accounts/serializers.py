@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from core.access import can_manage_team
+from core.access import DATA_SCOPES, can_manage_team
 import os
 import re
 
@@ -1499,11 +1499,12 @@ class PermissionTemplateSerializer(serializers.ModelSerializer):
     codenames = serializers.ListField(child=serializers.CharField(), write_only=True, required=False, default=list)
     permission_codenames = serializers.SerializerMethodField()
     position_count = serializers.SerializerMethodField()
+    data_scope = serializers.ChoiceField(choices=DATA_SCOPES, required=False)
 
     class Meta:
         model  = PermissionTemplate
         fields = [
-            'id', 'name', 'description', 'can_manage_team', 'can_manage_branch',
+            'id', 'name', 'description', 'can_manage_team', 'can_manage_branch', 'data_scope',
             'codenames', 'permission_codenames', 'position_count', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'permission_codenames', 'position_count', 'created_at', 'updated_at']

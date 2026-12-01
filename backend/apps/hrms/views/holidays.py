@@ -32,6 +32,15 @@ def _is_unrestricted(user) -> bool:
     return _has_perm(user, 'settings.edit')
 
 
+def _for_branch(holidays, branch_name: str) -> list:
+    """Holidays that apply to one branch: company-wide, the branch's own, and its state's."""
+    from apps.branch.models import Branch
+
+    state_id = Branch.objects.filter(branch_name=branch_name).values_list('state_id', flat=True).first()
+    return [h for h in holidays if (h.branch_id is None and (h.state_id is None or h.state_id == state_id))
+            or (h.branch_id and h.branch.branch_name == branch_name)]
+
+
 def _can_manage_holidays(user) -> bool:
     """Only Head Office HR (holidays.manage) and admins change holidays. leave.approve used to be enough, which let every
     manager and Branch Admin edit the company's holiday calendar."""
@@ -62,7 +71,7 @@ class HolidayListCreateView(APIView):
                     return error('Invalid month parameter.')
                 holidays = [h for h in holidays if h.date.month == month_int]
         else:
-            qs = Holiday.objects.select_related('branch').all()
+            qs = Holiday.objects.select_related('branch', 'state').all()
             if month:
                 try:
                     qs = qs.filter(date__month=int(month))
@@ -77,13 +86,10 @@ class HolidayListCreateView(APIView):
             holidays = [h for h in holidays if h.is_optional]
 
         if branch:
-            holidays = [h for h in holidays if h.branch_id is None or h.branch.branch_name == branch]
+            holidays = _for_branch(holidays, branch)
         elif not _is_unrestricted(request.user):
             user_branch = (getattr(request.user, 'branch', '') or '').strip()
-            if user_branch:
-                holidays = [h for h in holidays if h.branch_id is None or h.branch.branch_name == user_branch]
-            else:
-                holidays = [h for h in holidays if h.branch_id is None]
+            holidays = _for_branch(holidays, user_branch) if user_branch else [h for h in holidays if h.branch_id is None and h.state_id is None]
         # else: unrestricted user (system_admin / superuser) with no branch
         # filter requested — see every branch's holidays plus company-wide ones.
 

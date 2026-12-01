@@ -60,6 +60,8 @@ from .views import (
     WFHSavedLocationListCreateView,
 )
 
+from .views.leave_rules import LeaveRuleSettingsView
+from .views.project_shifts import ProjectShiftAssignView, ProjectShiftAvailabilityView, ProjectShiftDetailView, ProjectShiftListView
 from .views.projects import (
     EmployeeSiteHistoryView,
     ProjectDetailView,
@@ -73,6 +75,10 @@ urlpatterns = [
     path('projects/',                                          ProjectListCreateView.as_view(),   name='project-list-create'),
     path('projects/<uuid:pk>/',                                ProjectDetailView.as_view(),       name='project-detail'),
     path('projects/<uuid:pk>/workers/',                        ProjectWorkersView.as_view(),      name='project-workers'),
+    path('projects/<uuid:pk>/shifts/',                         ProjectShiftListView.as_view(),    name='project-shifts'),
+    path('projects/<uuid:pk>/shift-availability/',             ProjectShiftAvailabilityView.as_view(), name='project-shift-availability'),
+    path('projects/shifts/<uuid:shift_pk>/',                   ProjectShiftDetailView.as_view(),  name='project-shift-detail'),
+    path('projects/shifts/<uuid:shift_pk>/assign/',            ProjectShiftAssignView.as_view(),  name='project-shift-assign'),
     path('projects/<uuid:pk>/workers/end/',                    ProjectWorkerEndView.as_view(),    name='project-worker-end'),
     path('projects/employees/<uuid:employee_pk>/site-history/', EmployeeSiteHistoryView.as_view(), name='employee-site-history'),
 
@@ -96,6 +102,7 @@ urlpatterns = [
     path('expenses/<int:expense_number>/',            ExpenseDetailView.as_view(),     name='expense-detail'),
 
     # Leave — policy
+    path('leave/rules/',                 LeaveRuleSettingsView.as_view(), name='leave-rules'),
     path('leave/policy/',                LeavePolicyView.as_view(),       name='leave-policy-list'),
     path('leave/policy/<str:leave_type>/', LeavePolicyView.as_view(),     name='leave-policy-detail'),
 

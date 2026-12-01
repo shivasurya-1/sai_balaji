@@ -17,6 +17,7 @@ from rest_framework.permissions import IsAuthenticated
 from core.permissions import HasCompletedOnboardingStatus
 from rest_framework.views import APIView
 
+from core.access import sees_all_branches
 from core.pagination import paginate, paginated_data
 from core.permissions import has_perm as _has_perm
 from core.responses import error, first_error, get_client_ip, success
@@ -160,7 +161,7 @@ class LeaveCalendarView(APIView):
 
         # system_admin can still narrow by branch via the UI branch dropdown
         branch = request.query_params.get('branch')
-        if branch and _has_perm(request.user, 'settings.edit'):
+        if branch and sees_all_branches(request.user):
             qs = qs.filter(employee__branch__iexact=branch)
 
         events = [

@@ -15,6 +15,13 @@ from django.utils import timezone
 
 SEAT_FLAGS = ('can_manage_team', 'can_manage_branch', 'exclude_from_payroll', 'exclude_from_headcount')
 
+# How much of the company a seat sees (Position.data_scope / PermissionTemplate.data_scope).
+SCOPE_DEFAULT = 'default'   # a team manager sees their team, everyone else their own branch (the original behaviour)
+SCOPE_BRANCH = 'branch'     # the whole own branch, even for a seat that also manages a team
+SCOPE_REGION = 'region'     # every branch in the region of the holder's own branch
+SCOPE_COMPANY = 'company'   # every branch
+DATA_SCOPES = (SCOPE_DEFAULT, SCOPE_BRANCH, SCOPE_REGION, SCOPE_COMPANY)
+
 
 # ── The seat a person holds today ──────────────────────────────────────────────
 
@@ -69,6 +76,95 @@ def can_manage_branch(user) -> bool:
 def is_full_access(user) -> bool:
     """Only a superuser has full access. settings.edit gives Settings, not everything."""
     return bool(user and getattr(user, 'is_superuser', False))
+
+
+# ── Data scope: own branch, region or company ────────────────────────────────
+
+def data_scope(user) -> str:
+    """The holder's data scope today. A superuser always sees the whole company."""
+    if is_full_access(user):
+        return SCOPE_COMPANY
+    seat = current_seat(user)
+    scope = getattr(seat, 'data_scope', SCOPE_DEFAULT) if seat else SCOPE_DEFAULT
+    return scope if scope in DATA_SCOPES else SCOPE_DEFAULT
+
+
+def scope_rank(scope: str) -> int:
+    """How much of the company a scope covers, for comparing two seats (own branch or team < region < company)."""
+    return {SCOPE_REGION: 2, SCOPE_COMPANY: 3}.get(scope, 1)
+
+
+def sees_all_branches(user) -> bool:
+    """True when the user's data is not limited to their own branch or region: a superuser, a company-scope seat, or
+    settings.edit (which has always meant company-wide)."""
+    from core.permissions import has_perm
+
+    if not user or not getattr(user, 'pk', None):
+        return False
+    return is_full_access(user) or data_scope(user) == SCOPE_COMPANY or has_perm(user, 'settings.edit')
+
+
+def overrides_approvals(user, approve_permission: str) -> bool:
+    """May act on ANY request of this kind, at any stage, regardless of the designated approver: a full admin
+    (superuser / settings.edit), or a whole-company seat that also holds the flow's approve permission. A company-wide
+    seat without it (e.g. view-only Management) only sees, it does not approve."""
+    from core.permissions import has_perm
+
+    if not user or not getattr(user, 'pk', None):
+        return False
+    if is_full_access(user) or has_perm(user, 'settings.edit'):
+        return True
+    return data_scope(user) == SCOPE_COMPANY and has_perm(user, approve_permission)
+
+
+def _region_id(user):
+    from apps.branch.models import Branch
+
+    if getattr(user, 'branch_fk_id', None):
+        return Branch.objects.filter(pk=user.branch_fk_id).values_list('region_id', flat=True).first()
+    if getattr(user, 'branch', ''):
+        return Branch.objects.filter(branch_name=user.branch).values_list('region_id', flat=True).first()
+    return None
+
+
+def branch_ids_in_scope(user):
+    """Branch primary keys the user's data covers, or None for every branch. A region seat whose branch has no region
+    falls back to the own branch."""
+    from apps.branch.models import Branch
+
+    if sees_all_branches(user):
+        return None
+    if data_scope(user) == SCOPE_REGION:
+        region_id = _region_id(user)
+        if region_id:
+            return list(Branch.objects.filter(region_id=region_id).values_list('pk', flat=True))
+    if getattr(user, 'branch_fk_id', None):
+        return [user.branch_fk_id]
+    if getattr(user, 'branch', ''):
+        return list(Branch.objects.filter(branch_name=user.branch).values_list('pk', flat=True))
+    return []
+
+
+def branch_names_in_scope(user):
+    """Branch names the user's data covers (for the many records that store the branch by name), or None for all."""
+    from apps.branch.models import Branch
+
+    ids = branch_ids_in_scope(user)
+    if ids is None:
+        return None
+    names = list(Branch.objects.filter(pk__in=ids).values_list('branch_name', flat=True))
+    own = (getattr(user, 'branch', '') or '').strip()
+    if own and own not in names and data_scope(user) != SCOPE_REGION:
+        names.append(own)
+    return names
+
+
+def branch_scope_q(user, field: str = 'branch') -> Q:
+    """Q limiting a queryset to the user's branches through a branch-NAME field (e.g. 'branch', 'employee__branch')."""
+    names = branch_names_in_scope(user)
+    if names is None:
+        return Q()
+    return Q(**{f'{field}__in': names}) if names else Q(pk__in=[])
 
 
 # ── Permissions ────────────────────────────────────────────────────────────────
@@ -175,7 +271,13 @@ def employee_in_scope(actor, employee) -> bool:
         return False
     if is_full_access(actor):
         return True
-    if can_manage_team(actor):
+    scope = data_scope(actor)
+    if scope == SCOPE_COMPANY:
+        return True
+    if scope == SCOPE_REGION:
+        branch_ids = branch_ids_in_scope(actor) or []
+        return any(fk_id in branch_ids for fk_id, _name in _employee_branches(employee) if fk_id)
+    if scope == SCOPE_DEFAULT and can_manage_team(actor):
         return employee.reporting_manager_id == actor.pk
     actor_name = _branch_name(actor.branch)
     if not (actor.branch_fk_id or actor_name.strip()):
@@ -190,7 +292,14 @@ def employees_in_scope(actor) -> Q:
         return Q(pk__in=[])
     if is_full_access(actor):
         return Q()
-    if can_manage_team(actor):
+    scope = data_scope(actor)
+    if scope == SCOPE_COMPANY:
+        return Q()
+    if scope == SCOPE_REGION:
+        branch_ids = branch_ids_in_scope(actor) or []
+        no_own_branch = Q(branch_fk__isnull=True, branch='')
+        return Q(branch_fk_id__in=branch_ids) | (no_own_branch & Q(candidate_portal__branch_id__in=branch_ids))
+    if scope == SCOPE_DEFAULT and can_manage_team(actor):
         return Q(reporting_manager_id=actor.pk)
     actor_fk_id, actor_name = actor.branch_fk_id, _branch_name(actor.branch)
     if not (actor_fk_id or actor_name.strip()):

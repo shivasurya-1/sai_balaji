@@ -1,4 +1,4 @@
-from core.access import can_manage_team
+from core.access import can_manage_team, sees_all_branches
 import base64
 import csv
 import io
@@ -100,7 +100,7 @@ class LeaveRequestListCreateView(APIView):
             queryset = queryset.filter(start_date__year=year)
 
         branch = request.query_params.get('branch')
-        if branch and _has_perm(request.user, 'settings.edit'):
+        if branch and sees_all_branches(request.user):
             queryset = queryset.filter(employee__branch__iexact=branch)
 
         department = request.query_params.get('department')
@@ -144,6 +144,14 @@ class LeaveRequestListCreateView(APIView):
             )
             if err_msg:
                 return error(err_msg)
+
+        # Emergency leave (LeaveRuleSettings): taken from casual leave, limited to N a month; beyond that it is loss of pay.
+        is_emergency = str(request.data.get('is_emergency', '')).strip().lower() in ('true', '1', 'yes', 'on')
+        if is_emergency:
+            from apps.hrms.services_leave_rules import emergency_leave_refusal
+            refusal = emergency_leave_refusal(request.user, start, leave_type)
+            if refusal:
+                return error(refusal)
 
         _ACTIVE_STATUSES = (REQ_PENDING, REQ_L2_PENDING, REQ_APPROVED)
         year = start.year
@@ -254,6 +262,7 @@ class LeaveRequestListCreateView(APIView):
                 handover_notes=data.get('handover_notes', ''),
                 document=data.get('document'),
                 is_lwp=is_unpaid_lwp(leave_type),
+                is_emergency=is_emergency,
                 l1_approver=l1_approver,
                 l1_remarks=skipped_note,
                 l2_approver=l2_approver,

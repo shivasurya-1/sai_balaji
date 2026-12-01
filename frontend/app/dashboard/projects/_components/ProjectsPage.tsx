@@ -7,6 +7,7 @@ import { useProjects } from "@/hooks/useProjects";
 import type { Project } from "@/types/projects";
 import ProjectFormModal from "./ProjectFormModal";
 import ProjectWorkersModal from "./ProjectWorkersModal";
+import ProjectShiftsModal from "./ProjectShiftsModal";
 import { INPUT } from "./projectUi";
 
 const STATUS_LABEL: Record<Project["status"], string> = { active: "Active", on_hold: "On hold", completed: "Completed" };
@@ -19,6 +20,7 @@ export default function ProjectsPage() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Project | "new" | null>(null);
   const [viewing, setViewing] = useState<Project | null>(null);
+  const [shiftsFor, setShiftsFor] = useState<Project | null>(null);
   const { data, loading, error, refetch } = useProjects({ search, status, page });
   const rows = data?.results ?? [];
 
@@ -74,6 +76,7 @@ export default function ProjectsPage() {
                 <td className="px-4 py-3">{t(STATUS_LABEL[project.status])}{project.geofencing_enabled && <i className="ti ti-map-pin ml-1" title={t("Geofence on")} />}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
                   <button className="btn btn-ghost" onClick={() => setViewing(project)}>{t("Workers")}</button>
+                  <button className="btn btn-ghost" onClick={() => setShiftsFor(project)}>{t("Shifts")}</button>
                   {canManage && <button className="btn btn-ghost" onClick={() => setEditing(project)}>{t("Edit")}</button>}
                 </td>
               </tr>
@@ -89,6 +92,7 @@ export default function ProjectsPage() {
       )}
 
       {editing && <ProjectFormModal editing={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={refetch} />}
+      {shiftsFor && <ProjectShiftsModal project={shiftsFor} canManage={canManage} onClose={() => setShiftsFor(null)} />}
       {viewing && <ProjectWorkersModal project={viewing} canManage={canManage} onClose={() => setViewing(null)} onChanged={refetch} />}
     </div>
   );

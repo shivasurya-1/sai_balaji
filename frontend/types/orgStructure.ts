@@ -129,12 +129,16 @@ export interface JobTemplatePayload {
   is_active?: boolean;
 }
 
+/** How much of the company a seat sees: team/own branch (standard), own branch, region or whole company. */
+export type DataScope = "default" | "branch" | "region" | "company";
+
 /** What access a seat carries (GET/PUT /org-structure/positions/<id>/permissions/). */
 export interface PositionPermissions {
   position: string;
   codenames: string[];
   can_manage_team: boolean;
   can_manage_branch: boolean;
+  data_scope: DataScope;
 }
 
 /** What one employee can do: the company baseline, the seat they hold, and extras granted to them personally. */

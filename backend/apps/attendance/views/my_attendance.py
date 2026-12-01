@@ -16,7 +16,7 @@ Endpoints:
 """
 from __future__ import annotations
 
-from core.access import can_manage_team
+from core.access import SCOPE_DEFAULT, branch_names_in_scope, can_manage_team, data_scope, sees_all_branches
 import logging
 from datetime import timedelta
 
@@ -80,11 +80,11 @@ def _resolve_target_user(request):
     # Scope who a non-system_admin can look up — managers get their direct
     # reports only, everyone else (e.g. hr_admin) is scoped to their own
     # branch, mirroring the reporting-chain/branch scoping used in leave.py.
-    if not _has_perm(request.user, 'settings.edit'):
-        if can_manage_team(request.user):
+    if not sees_all_branches(request.user):
+        if can_manage_team(request.user) and data_scope(request.user) == SCOPE_DEFAULT:
             if user.reporting_manager_id != request.user.id:
                 return None, error('Employee not found.', http_status=status.HTTP_404_NOT_FOUND)
-        elif request.user.branch and user.branch != request.user.branch:
+        elif request.user.branch and user.branch not in (branch_names_in_scope(request.user) or []):
             return None, error('Employee not found.', http_status=status.HTTP_404_NOT_FOUND)
 
     return user, None

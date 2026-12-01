@@ -536,10 +536,37 @@ class AttendanceProcessorService:
 
         has_open_session  = any(out is None for _, out in pairs)
         has_complete_pair = any(out is not None for _, out in pairs)
-        return cls._result_from_totals(
+        result = cls._result_from_totals(
             _ist_time(first_in), _ist_time(last_out) if last_out else None,
             closed_minutes, has_open_session, has_complete_pair, cfg,
         )
+        return cls._apply_sunday_window(result, pairs, for_date, cfg)
+
+    @staticmethod
+    def _apply_sunday_window(result: dict, pairs: list, for_date: date, cfg) -> dict:
+        """Requirements 4.2: on a Sunday, working the configured window (9:00-13:00 unless HR changed it) counts as a full
+        working day. Minutes inside the window from closed IN/OUT pairs are added up; the usual late grace is allowed."""
+        if for_date.weekday() != 6:
+            return result
+        from apps.hrms.models_leave_rules import LeaveRuleSettings
+
+        rules = LeaveRuleSettings.current()
+        if not rules.sunday_full_day_enabled:
+            return result
+        window_start = datetime.combine(for_date, rules.sunday_full_day_start)
+        window_end = datetime.combine(for_date, rules.sunday_full_day_end)
+        inside = 0
+        for punch_in, punch_out in pairs:
+            if punch_out is None:
+                continue
+            start = max(timezone.localtime(punch_in).replace(tzinfo=None), window_start)
+            end = min(timezone.localtime(punch_out).replace(tzinfo=None), window_end)
+            inside += max(0, int((end - start).total_seconds() // 60))
+        grace = cfg.working_hours.grace_period_minutes if cfg and hasattr(cfg, 'working_hours') else 0
+        if inside >= int((window_end - window_start).total_seconds() // 60) - grace:
+            result = {**result, 'status': AttendanceRecord.STATUS_PRESENT, 'is_late': False, 'is_early_exit': False,
+                      'short_minutes': 0, 'note': 'Sunday working: counted as a full day'}
+        return result
 
     @classmethod
     def evaluate_times(cls, punch_in: Optional[time], punch_out: Optional[time], cfg) -> dict:

@@ -187,6 +187,12 @@ class Holiday(models.Model):
         related_name='holidays',
         help_text='Leave blank for a company-wide holiday.',
     )
+    # A state-wide holiday (branches are in different states): applies to every branch in that state. Blank branch and
+    # blank state = every branch in the company.
+    state        = models.ForeignKey(
+        'branch.State', on_delete=models.SET_NULL, null=True, blank=True, related_name='holidays',
+        help_text='Set for a holiday that applies to every branch in one state.',
+    )
     is_active    = models.BooleanField(default=True)
     created_at   = models.DateTimeField(auto_now_add=True)
     updated_at   = models.DateTimeField(auto_now=True)
@@ -797,6 +803,8 @@ class LeaveRequest(models.Model):
     reason     = models.TextField()
     status     = models.CharField(max_length=20, choices=REQUEST_STATUS_CHOICES, default=REQ_PENDING, db_index=True)
     is_lwp     = models.BooleanField(default=False)
+    # Emergency leave (LeaveRuleSettings): a casual leave that counts against the monthly emergency cap.
+    is_emergency = models.BooleanField(default=False)
 
     # L1 approval
     l1_approver    = models.ForeignKey(
@@ -1151,3 +1159,7 @@ from apps.hrms.models_helpdesk_v2b import (  # noqa: E402,F401
 )
 from apps.hrms.models_project_assignment import ProjectAssignment, ProjectAssignmentEvent, ProjectSyncLog  # noqa: E402,F401
 from apps.hrms.models_project import Project, ProjectSiteAssignment  # noqa: E402,F401
+# Sai Balaji: company leave and attendance rules (probation, emergency leave, extra CL, leave year, Sunday, retention).
+from apps.hrms.models_leave_rules import ExtraLeaveCredit, LeaveRuleSettings  # noqa: E402,F401
+# Sai Balaji: shifts at project sites.
+from apps.hrms.models_project_shift import ProjectShift, ProjectShiftAssignment  # noqa: E402,F401

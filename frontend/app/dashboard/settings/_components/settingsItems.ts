@@ -3,7 +3,8 @@
 export type CatId = "all" | "company" | "modules" | "comm" | "system";
 export type ItemCat = Exclude<CatId, "all">;
 
-export interface SettingsItem { id: string; cat: ItemCat; icon: string; label: string; desc: string; route: string }
+/** perms: any one of them opens the item (default settings.view). */
+export interface SettingsItem { id: string; cat: ItemCat; icon: string; label: string; desc: string; route: string; perms?: string[] }
 
 export const CATEGORY_INFO: Record<ItemCat, { label: string; icon: string; colour: string; blurb: string }> = {
   company: { label: "Company", icon: "ti-building", colour: "var(--brand)", blurb: "Who you are and who can do what" },
@@ -19,8 +20,9 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { id: "company",           cat: "company", icon: "ti-building",        label: "Company Info",           desc: "Name, GST, address, registration details",                              route: `${BASE}/company` },
   { id: "access",            cat: "company", icon: "ti-key",             label: "Permissions",            desc: "What everyone can do, what each position can do, and extra permissions for one person", route: `${BASE}/access` },
   { id: "leave-policy",      cat: "modules", icon: "ti-beach",           label: "Leave Policy",           desc: "Configure leave types, accruals and limits",                            route: `${BASE}/leave-policy` },
+  { id: "leave-rules",       cat: "modules", icon: "ti-calendar-cog",    label: "Leave Rules",            desc: "Probation days, emergency leave, extra casual leave, leave year, Sunday hours, biometric retention", route: `${BASE}/leave-rules`, perms: ["settings.view", "leave_rules.manage"] },
   { id: "approval-rules",    cat: "modules", icon: "ti-sitemap",         label: "Approval Rules",         desc: "Who approves leave, expenses, resignation and loans",                   route: `${BASE}/approval-rules` },
-  { id: "holiday-calendar",  cat: "modules", icon: "ti-calendar-event",  label: "Holiday Calendar",       desc: "Manage national, regional and company holidays",                        route: `${BASE}/holiday-calendar` },
+  { id: "holiday-calendar",  cat: "modules", icon: "ti-calendar-event",  label: "Holiday Calendar",       desc: "Manage national, regional and company holidays",                        route: `${BASE}/holiday-calendar`, perms: ["settings.view", "holidays.manage"] },
   { id: "payroll-config",    cat: "modules", icon: "ti-report-money",    label: "Payroll Rules",          desc: "Salary components, tax slabs and statutory",                            route: `${BASE}/payroll-config` },
   { id: "attendance-config", cat: "modules", icon: "ti-clock",           label: "Attendance Rules",       desc: "Shift timings, late marks and overtime",                                route: `${BASE}/attendance-config` },
   { id: "assessment-config", cat: "modules", icon: "ti-clipboard-check", label: "Assessment Config",      desc: "Pass percentage, attempt limits and time settings",                     route: `${BASE}/assessment-config` },
@@ -33,6 +35,11 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { id: "project-sync",      cat: "system",  icon: "ti-refresh",         label: "Project Budgeting Sync", desc: "Last synced time, failed syncs and unmatched employee IDs",             route: `${BASE}/project-sync` },
   { id: "audit",             cat: "system",  icon: "ti-history",         label: "Audit Log",              desc: "View all system actions and changes",                                   route: `${BASE}/audit` },
 ];
+
+/** The settings this person may open: any one of an item's permissions (settings.view by default), or a superuser. */
+export function allowedSettings(items: SettingsItem[], permissions: string[], isSuperuser: boolean): SettingsItem[] {
+  return items.filter(item => isSuperuser || (item.perms ?? ["settings.view"]).some(code => permissions.includes(code)));
+}
 
 /** The settings matching every typed word (in the name or the description) within the chosen category. */
 export function filterSettings(items: SettingsItem[], search: string, cat: CatId): SettingsItem[] {

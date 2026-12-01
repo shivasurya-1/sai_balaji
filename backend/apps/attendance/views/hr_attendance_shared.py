@@ -6,7 +6,7 @@ Views: validate input → call service → return response.
 """
 from __future__ import annotations
 
-from core.access import can_manage_team
+from core.access import SCOPE_DEFAULT, branch_names_in_scope, can_manage_team, data_scope, sees_all_branches
 import datetime
 import logging
 
@@ -56,7 +56,7 @@ logger = logging.getLogger(__name__)
 
 
 def _is_unrestricted(user) -> bool:
-    return _has_perm(user, 'settings.edit')
+    return sees_all_branches(user)
 
 
 def _branch_scope(user, requested: str) -> str:
@@ -73,6 +73,9 @@ def _branch_scope(user, requested: str) -> str:
     """
     if _is_unrestricted(user):
         return requested
+    # A region seat may pick any branch of its region; otherwise (and by default) its own branch.
+    if requested and requested in (branch_names_in_scope(user) or []):
+        return requested
     return getattr(user, 'branch', '') or ''
 
 
@@ -87,7 +90,7 @@ def _manager_scope_employee_ids(user) -> list[str] | None:
     them every other manager's team too, not just their own.
     """
     try:
-        if can_manage_team(user):
+        if can_manage_team(user) and data_scope(user) == SCOPE_DEFAULT:
             return list(
                 user.direct_reports.filter(is_active=True).values_list('id', flat=True)
             )

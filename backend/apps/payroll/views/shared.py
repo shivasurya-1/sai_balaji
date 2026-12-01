@@ -66,8 +66,10 @@ def _can_l2_approve(user):
 
 
 def _is_admin(user) -> bool:
-    """Settings-level admin: unrestricted access across all branches."""
-    return getattr(user, 'is_superuser', False) or _has_perm(user, 'settings.edit')
+    """Sees payroll for every branch: superuser, settings.edit, or a seat whose data scope is the whole company."""
+    from core.access import sees_all_branches
+
+    return sees_all_branches(user)
 
 
 def _resolve_user_branch(user):

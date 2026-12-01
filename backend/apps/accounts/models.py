@@ -583,6 +583,9 @@ class Position(models.Model):
     can_manage_branch = models.BooleanField(default=False, help_text='The holder has access to every employee and record in their own branch.')
     exclude_from_payroll   = models.BooleanField(default=False, help_text='The holder is left out of payroll processing (e.g. a system/API seat).')
     exclude_from_headcount = models.BooleanField(default=False, help_text='The holder is left out of headcount-style dashboard counts.')
+    # How much of the company the holder sees (core.access.DATA_SCOPES): 'default' (team or own branch, as the flags say),
+    # 'branch' (the whole own branch), 'region' (every branch in the own branch's region) or 'company' (every branch).
+    data_scope = models.CharField(max_length=10, default='default', help_text="'default', 'branch', 'region' or 'company'.")
     # The role preset (permission template) this seat follows. While set, editing the preset updates this seat too
     # (services_permission_templates). Changing the seat's permissions by hand unlinks it.
     permission_template = models.ForeignKey(

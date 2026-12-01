@@ -1,4 +1,4 @@
-from core.access import can_manage_branch, can_manage_team
+from core.access import branch_names_in_scope, branch_scope_q, can_manage_branch, can_manage_team, sees_all_branches
 import logging
 
 from django.db import transaction
@@ -54,12 +54,12 @@ def _can_access_expense(user, expense) -> bool:
     if not _has_perm(user, 'expenses.approve'):
         return False
     # system_admin (and superusers) — all-org access
-    if _has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return True
-    # Branch Admin — unconditional access within their own branch
+    # Branch Admin — unconditional access within their own branch (or region)
     if can_manage_branch(user):
         branch = getattr(user, 'branch', '') or ''
-        return not branch or (getattr(expense.employee, 'branch', '') or '') == branch
+        return not branch or (getattr(expense.employee, 'branch', '') or '') in (branch_names_in_scope(user) or [])
     # team leads / managers — scoped to their direct reports
     if can_manage_team(user):
         return expense.employee.reporting_manager_id == user.id
@@ -68,7 +68,7 @@ def _can_access_expense(user, expense) -> bool:
         return expense.employee.hr_id == user.id
     # No HR assigned to this employee — branch-scoped fallback
     branch = getattr(user, 'branch', '') or ''
-    return not branch or (getattr(expense.employee, 'branch', '') or '') == branch
+    return not branch or (getattr(expense.employee, 'branch', '') or '') in (branch_names_in_scope(user) or [])
 
 
 class ExpenseListCreateView(APIView):
@@ -88,12 +88,12 @@ class ExpenseListCreateView(APIView):
             # Mirrors _can_access_expense's per-record scoping, which was never
             # applied here — without it, any approver saw every expense
             # company-wide instead of just the employees they're allowed to act on.
-            if _has_perm(request.user, 'settings.edit'):
+            if sees_all_branches(request.user):
                 pass
             elif can_manage_branch(request.user):
                 user_branch = getattr(request.user, 'branch', '') or ''
                 if user_branch:
-                    queryset = queryset.filter(employee__branch=user_branch)
+                    queryset = queryset.filter(branch_scope_q(request.user, 'employee__branch'))
             elif can_manage_team(request.user):
                 queryset = queryset.filter(employee__reporting_manager_id=request.user.id)
             else:
@@ -102,7 +102,7 @@ class ExpenseListCreateView(APIView):
                 user_branch = getattr(request.user, 'branch', '') or ''
                 orphaned = Q(employee__hr__isnull=True)
                 if user_branch:
-                    orphaned &= Q(employee__branch=user_branch)
+                    orphaned &= branch_scope_q(request.user, 'employee__branch')
                 queryset = queryset.filter(Q(employee__hr_id=request.user.id) | orphaned)
 
         branch = request.query_params.get('branch')

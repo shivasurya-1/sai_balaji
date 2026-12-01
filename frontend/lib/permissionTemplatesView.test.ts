@@ -8,7 +8,7 @@ const catalogue = {
   payroll: [item("payroll.view"), item("payroll.export", true), item("payroll.edit")],
 }
 const template = (over: Partial<PermissionTemplate>): PermissionTemplate => ({
-  id: "t", name: "T", description: "", can_manage_team: false, can_manage_branch: false, permission_codenames: [], position_count: 0,
+  id: "t", name: "T", description: "", can_manage_team: false, can_manage_branch: false, data_scope: "default", permission_codenames: [], position_count: 0,
   created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-01T00:00:00Z", ...over,
 })
 const manager = template({ id: "1", name: "Manager", description: "Runs a team", can_manage_team: true, permission_codenames: ["leave.view", "leave.approve", "payroll.export"], position_count: 3, updated_at: "2026-11-10T00:00:00Z" })

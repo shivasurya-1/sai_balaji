@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from apps.accounts.services_access_guards import assignment_refusal
 
-from core.access import can_manage_team, employees_in_scope, users_with_permission
+from core.access import (
+    SCOPE_DEFAULT, branch_names_in_scope, can_manage_team, data_scope, employees_in_scope, sees_all_branches,
+    users_with_permission,
+)
 import csv
 import io
 import logging
@@ -561,9 +564,10 @@ class OnboardingApprovalView(APIView):
         )
         if not _has_perm(request.user, 'settings.edit'):
             qs = qs.exclude(users_with_permission('settings.edit'))
+        if not sees_all_branches(request.user):
             # Same scoping as EmployeeListCreateView.get(): managers only see
-            # their direct reports; everyone else is scoped to their own branch.
-            if can_manage_team(request.user):
+            # their direct reports; everyone else is scoped to their own branch (or region).
+            if can_manage_team(request.user) and data_scope(request.user) == SCOPE_DEFAULT:
                 qs = qs.filter(reporting_manager=request.user)
             elif request.user.branch:
                 # A submitted candidate who hasn't been approved yet has no
@@ -571,9 +575,10 @@ class OnboardingApprovalView(APIView):
                 # Candidate at approval time) — fall back to the source
                 # candidate's branch so HR still sees their own branch's
                 # pending submissions.
+                names = branch_names_in_scope(request.user) or []
                 qs = qs.filter(
-                    Q(branch=request.user.branch) |
-                    Q(branch='', candidate_portal__branch__branch_name=request.user.branch)
+                    Q(branch__in=names) |
+                    Q(branch='', candidate_portal__branch__branch_name__in=names)
                 ).distinct()
 
         # Totals describe the whole queue this person may see, so the cards stay right on every page and under any filter.

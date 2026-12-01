@@ -15,7 +15,7 @@ Un-Punches list automatically.
 """
 from __future__ import annotations
 
-from core.access import can_manage_branch, can_manage_team
+from core.access import branch_names_in_scope, branch_scope_q, can_manage_branch, can_manage_team, overrides_approvals, sees_all_branches
 import datetime
 import logging
 from zoneinfo import ZoneInfo
@@ -59,7 +59,7 @@ def _branch_admin_covers(user, employee) -> bool:
     branch = _user_branch(user)
     if not branch:
         return True
-    return (getattr(employee, 'branch', '') or '').strip() == branch
+    return (getattr(employee, 'branch', '') or '').strip() in (branch_names_in_scope(user) or [])
 
 
 def _can_hr_access_request(hr_user, correction: AttendanceCorrection) -> bool:
@@ -80,7 +80,7 @@ def _can_hr_access_request(hr_user, correction: AttendanceCorrection) -> bool:
     branch = _user_branch(hr_user)
     if not branch:
         return True
-    return (getattr(correction.employee, 'branch', '') or '').strip() == branch
+    return (getattr(correction.employee, 'branch', '') or '').strip() in (branch_names_in_scope(hr_user) or [])
 
 
 def _can_approve_at_stage(user, correction: AttendanceCorrection, stage: str) -> bool:
@@ -89,7 +89,7 @@ def _can_approve_at_stage(user, correction: AttendanceCorrection, stage: str) ->
     designated approver for the current stage may act, so permission alone
     cannot let someone jump the queue or act at the wrong stage.
     """
-    if _has_perm(user, 'settings.edit'):
+    if overrides_approvals(user, 'attendance.create'):
         return True
     if _is_branch_admin(user):
         return _branch_admin_covers(user, correction.employee)
@@ -129,12 +129,12 @@ def _approval_scope_filter(user) -> Q:
     managers so attendance.create alone doesn't turn them into a shadow
     branch-wide HR queue.
     """
-    if _has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return Q()
 
     if _is_branch_admin(user):
         branch = _user_branch(user)
-        return Q(employee__branch=branch) if branch else Q()
+        return branch_scope_q(user, 'employee__branch') if branch else Q()
 
     is_manager = can_manage_team(user)
     scope = Q(l1_approver=user) if is_manager else None
@@ -145,7 +145,7 @@ def _approval_scope_filter(user) -> Q:
             branch = _user_branch(user)
             orphaned = Q(l2_approver__isnull=True)
             if branch:
-                orphaned &= Q(employee__branch=branch)
+                orphaned &= branch_scope_q(user, 'employee__branch')
             l2_scope |= orphaned
         scope = (scope | l2_scope) if scope is not None else l2_scope
 

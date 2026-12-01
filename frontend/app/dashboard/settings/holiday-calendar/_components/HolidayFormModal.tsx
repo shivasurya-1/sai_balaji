@@ -8,6 +8,9 @@ import { useToast } from "@/components/ToastProvider";
 import type { Holiday, HolidayFormPayload, HolidayType } from "@/types/holidays";
 import SearchableSelect from "@/components/SearchableSelect";
 import DateInput from "@/components/shared/DateInput";
+import { useFetch } from "@/hooks/useFetch";
+
+interface StateOption { id: number; name: string }
 
 interface BranchOption { id: number; branch_name: string }
 
@@ -30,13 +33,13 @@ interface Props {
 
 const BLANK: HolidayFormPayload = {
   name: "", date: "", holiday_type: "national", is_optional: false,
-  description: "", branch: null, is_active: true,
+  description: "", branch: null, state: null, is_active: true,
 };
 
 function toForm(h: Holiday): HolidayFormPayload {
   return {
     name: h.name, date: h.date, holiday_type: h.holiday_type, is_optional: h.is_optional,
-    description: h.description, branch: h.branch, is_active: h.is_active,
+    description: h.description, branch: h.branch, state: h.state, is_active: h.is_active,
   };
 }
 
@@ -50,6 +53,7 @@ export default function HolidayFormModal({ mode, editing, branches, onClose, onS
   const [errors, setErrors]   = useState<Record<string, string>>({});
   const [saveErr, setSaveErr] = useState("");
   const [saving, setSaving]   = useState(false);
+  const { data: states } = useFetch<StateOption[]>(API.branches.states, { cache: true });
 
   function setField<K extends keyof HolidayFormPayload>(key: K, value: HolidayFormPayload[K]) {
     setErrors(prev => { const n = { ...prev }; delete n[key]; return n; });
@@ -128,10 +132,19 @@ export default function HolidayFormModal({ mode, editing, branches, onClose, onS
             <SearchableSelect
               inputClassName={INPUT}
               value={form.branch === null ? "" : String(form.branch)}
-              onChange={v => setField("branch", v === "" ? null : Number(v))}
+              onChange={v => { setField("branch", v === "" ? null : Number(v)); if (v !== "") setField("state", null); }}
               placeholder={t("All Company Codes")}
               options={branches.map(b => ({ value: String(b.id), label: b.branch_name }))}
             />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Or a whole state")}</label>
+            <select className={INPUT} value={form.state === null ? "" : String(form.state)}
+              onChange={e => { setField("state", e.target.value === "" ? null : Number(e.target.value)); if (e.target.value !== "") setField("branch", null); }}>
+              <option value="">{t("Not state-specific")}</option>
+              {(states ?? []).map(state => <option key={state.id} value={state.id}>{state.name}</option>)}
+            </select>
+            <span className="text-[11px] text-[var(--on-variant)]">{t("A state holiday applies to every branch in that state.")}</span>
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Description")}</label>

@@ -9,7 +9,8 @@ import { tr } from "@/lib/i18n/tr";
 import ToggleSwitch from "@/components/ToggleSwitch";
 import PermissionMatrix from "@/components/PermissionMatrix";
 import { filterCatalogueForMatrix, toggleManyInSet } from "@/lib/permissionMatrixHelpers";
-import type { PermissionCatalogueItem, Position, PositionPermissions } from "@/types/orgStructure";
+import type { DataScope, PermissionCatalogueItem, Position, PositionPermissions } from "@/types/orgStructure";
+import DataScopeSelect from "@/components/settings/DataScopeSelect";
 
 interface Props {
   position: Position | null;
@@ -35,6 +36,7 @@ export default function PositionPermissionsModal({ position, onClose, onSaved }:
   const [granted, setGranted] = useState<Set<string>>(new Set());
   const [canManageTeam, setCanManageTeam] = useState(false);
   const [canManageBranch, setCanManageBranch] = useState(false);
+  const [dataScope, setDataScope] = useState<DataScope>("default");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [loadedPositionId, setLoadedPositionId] = useState<string | null>(null);
@@ -63,6 +65,7 @@ export default function PositionPermissionsModal({ position, onClose, onSaved }:
         setGranted(new Set(seatResponse.data.data.codenames));
         setCanManageTeam(seatResponse.data.data.can_manage_team);
         setCanManageBranch(seatResponse.data.data.can_manage_branch);
+        setDataScope(seatResponse.data.data.data_scope ?? "default");
         setLoadedPositionId(positionId);
       })
       .catch((err: unknown) => {
@@ -112,6 +115,7 @@ export default function PositionPermissionsModal({ position, onClose, onSaved }:
         codenames: [...granted],
         can_manage_team: canManageTeam,
         can_manage_branch: canManageBranch,
+        data_scope: dataScope,
       });
       onSaved();
     } catch (err: unknown) {
@@ -197,6 +201,7 @@ export default function PositionPermissionsModal({ position, onClose, onSaved }:
               <ToggleSwitch checked={canManageBranch} onChange={setCanManageBranch} />
             </label>
           </div>
+          <DataScopeSelect value={dataScope} onChange={setDataScope} />
           {appliedDefaultsHint && (
             <div className="flex items-start gap-2 rounded-xl border border-[var(--primary-c)] bg-[var(--sec-c)] p-3 text-xs leading-5 text-[var(--on-bg)]">
               <i className="ti ti-info-circle mt-0.5 shrink-0 text-base text-[var(--primary)]" />

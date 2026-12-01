@@ -54,6 +54,8 @@ export default function ApplyLeaveForm({ onCancel }: { onCancel: () => void }) {
   const [submitting,    setSubmitting]    = useState(false);
   const [submitted,     setSubmitted]     = useState<LeaveRequest | null>(null);
   const [docFile,       setDocFile]       = useState<File | null>(null);
+  // Emergency leave is casual leave that counts against the monthly emergency cap (Settings > Leave Rules).
+  const [isEmergency,   setIsEmergency]   = useState(false);
   // Who will approve, shown before submitting; gaps need an explicit "submit anyway", and a chain that cannot finish blocks it.
   const { chain, loading: chainLoading } = useMyApprovals();
   const [chainAcknowledged, setChainAcknowledged] = useState(false);
@@ -162,6 +164,7 @@ export default function ApplyLeaveForm({ onCancel }: { onCancel: () => void }) {
       fd.append("handover_to",         form.handover_to);
       fd.append("handover_notes",      form.handover_notes);
       if (docFile) fd.append("document", docFile);
+      if (isEmergency && form.leave_type === "casual") fd.append("is_emergency", "true");
 
       const res = await clientApi.post(API.leave.requests, fd);
       setSubmitted(res.data.data as LeaveRequest);
@@ -264,6 +267,13 @@ export default function ApplyLeaveForm({ onCancel }: { onCancel: () => void }) {
           />
           <Err msg={errors.reason} />
         </div>
+
+        {form.leave_type === "casual" && (
+          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+            <input type="checkbox" checked={isEmergency} onChange={event => setIsEmergency(event.target.checked)} />
+            {tr("This is an emergency leave (taken from casual leave; limited each month)")}
+          </label>
+        )}
 
         <div>
           <SmallLbl text={tr("Balance preview")} />

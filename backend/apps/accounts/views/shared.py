@@ -1,7 +1,10 @@
 
 from __future__ import annotations
 
-from core.access import can_manage_branch, can_manage_team, users_with_permission
+from core.access import (
+    SCOPE_DEFAULT, branch_names_in_scope, can_manage_branch, can_manage_team, data_scope, sees_all_branches,
+    users_with_permission,
+)
 import csv
 import io
 import logging
@@ -601,17 +604,17 @@ def _employee_out_of_branch_scope(requesting_user, employee) -> bool:
     (profile, work-status, leave balance, action-history, audit-trail, …)
     even though the employee directory itself correctly shows everyone.
     """
-    if _has_perm(requesting_user, 'settings.edit'):
+    if sees_all_branches(requesting_user):
         return False
-    if can_manage_team(requesting_user):
+    if can_manage_team(requesting_user) and data_scope(requesting_user) == SCOPE_DEFAULT:
         return employee.reporting_manager_id != requesting_user.id
-    if not _has_perm(requesting_user, 'settings.edit') and requesting_user.branch:
+    if requesting_user.branch:
         employee_branch = employee.branch
         if not employee_branch:
             candidate = employee.candidate_portal.first()
             if candidate and candidate.branch:
                 employee_branch = candidate.branch.branch_name
-        return employee_branch != requesting_user.branch
+        return employee_branch not in (branch_names_in_scope(requesting_user) or [])
     return False
 
 
@@ -1227,11 +1230,11 @@ def _can_manage_employee_documents(user, employee) -> bool:
         return True
     if not _has_perm(user, 'documents.create'):
         return False
-    if _has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return True
     if can_manage_branch(user):
         branch = (getattr(user, 'branch', '') or '').strip()
-        return not branch or (getattr(employee, 'branch', '') or '').strip() == branch
+        return not branch or (getattr(employee, 'branch', '') or '').strip() in (branch_names_in_scope(user) or [])
     if can_manage_team(user):
         return employee.reporting_manager_id == user.id
     if employee.hr_id:

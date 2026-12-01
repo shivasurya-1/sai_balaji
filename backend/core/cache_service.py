@@ -79,6 +79,21 @@ class LeavePolicyCacheService:
 
 # ── Holiday ───────────────────────────────────────────────────────────────────
 
+def holidays_for_branch_q(branch_name: str):
+    """Holidays that apply to a branch: company-wide ones (no branch, no state), the branch's own, and its state's."""
+    from django.db.models import Q
+    from apps.branch.models import Branch
+
+    company_wide = Q(branch__isnull=True, state__isnull=True)
+    if not branch_name:
+        return company_wide
+    state_id = Branch.objects.filter(branch_name=branch_name).values_list('state_id', flat=True).first()
+    condition = company_wide | Q(branch__branch_name=branch_name)
+    if state_id:
+        condition |= Q(branch__isnull=True, state_id=state_id)
+    return condition
+
+
 class HolidayCacheService:
     @staticmethod
     def _key(branch_name: str, year: int) -> str:
@@ -89,10 +104,7 @@ class HolidayCacheService:
         from apps.hrms.models import Holiday
         from django.db.models import Q
         qs = Holiday.objects.filter(date__year=year, is_active=True)
-        if branch_name:
-            qs = qs.filter(Q(branch__isnull=True) | Q(branch__branch_name=branch_name))
-        else:
-            qs = qs.filter(branch__isnull=True)
+        qs = qs.filter(holidays_for_branch_q(branch_name))
         return list(qs.order_by('date').values('date', 'name'))
 
     @classmethod
@@ -116,10 +128,7 @@ class HolidayCacheService:
         from apps.hrms.models import Holiday
         from django.db.models import Q
         qs = Holiday.objects.filter(date__gte=start, date__lte=end, is_active=True)
-        if branch_name:
-            qs = qs.filter(Q(branch__isnull=True) | Q(branch__branch_name=branch_name))
-        else:
-            qs = qs.filter(branch__isnull=True)
+        qs = qs.filter(holidays_for_branch_q(branch_name))
         return list(qs.order_by('date').values('date', 'name'))
 
     @classmethod
@@ -152,7 +161,7 @@ class HolidayCacheService:
         except Exception:
             logger.warning('Cache read failed for %s', key)
         from apps.hrms.models import Holiday
-        data = list(Holiday.objects.filter(date__year=year).select_related('branch').order_by('date'))
+        data = list(Holiday.objects.filter(date__year=year).select_related('branch', 'state').order_by('date'))
         try:
             cache.set(key, data, CacheTTL.HOLIDAY_LIST)
         except Exception:

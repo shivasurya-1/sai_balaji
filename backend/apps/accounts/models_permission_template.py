@@ -17,6 +17,7 @@ class PermissionTemplate(models.Model):
     permissions = models.ManyToManyField('accounts.Permission', blank=True, related_name='templates')
     can_manage_team   = models.BooleanField(default=False)
     can_manage_branch = models.BooleanField(default=False)
+    data_scope = models.CharField(max_length=10, default='default', help_text='Copied to linked seats (see Position.data_scope).')
     created_at  = models.DateTimeField(auto_now_add=True)
     updated_at  = models.DateTimeField(auto_now=True)
     created_by  = models.ForeignKey(

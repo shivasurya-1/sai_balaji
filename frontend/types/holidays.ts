@@ -12,6 +12,9 @@ export interface Holiday {
   description:          string;
   branch:               number | null;
   branch_name:          string;
+  /** A state-wide holiday (every branch in that state); null otherwise. */
+  state:                number | null;
+  state_name:           string;
   is_active:            boolean;
   created_at:           string;
 }
@@ -28,5 +31,6 @@ export interface HolidayFormPayload {
   is_optional:  boolean;
   description:  string;
   branch:       number | null;
+  state:        number | null;
   is_active:    boolean;
 }

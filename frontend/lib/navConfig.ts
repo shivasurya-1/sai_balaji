@@ -85,7 +85,7 @@ export const ALL_NAV: NavEntry[] = [
   { id: "reports", icon: "ti-chart-bar", label: "Reports", path: "/dashboard/reports", permission: ["reports.view", "employees.export", "attendance.view", "leave.approve", "wfh.approve", "separation.approve", "facial_recognition.approve", "recruitment.view", "timesheet.report"] },
   { id: "audit", icon: "ti-shield-check", label: "Audit Log", path: "/dashboard/settings/audit", permission: "audit.view" },
   { id: "email-logs", icon: "ti-mail", label: "Email Logs", path: "/dashboard/email-logs", permission: "email_logs.view" },
-  { id: "settings", icon: "ti-settings", label: "Settings", path: "/dashboard/settings", permission: "settings.view" },
+  { id: "settings", icon: "ti-settings", label: "Settings", path: "/dashboard/settings", permission: ["settings.view", "holidays.manage", "leave_rules.manage"] },
 ];
 
 export function buildNav(permissions: string[]): NavEntry[] {

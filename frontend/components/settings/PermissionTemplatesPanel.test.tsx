@@ -7,7 +7,7 @@ import type { PermissionTemplate } from "./permissionTemplateTypes"
 const item = (codename: string, is_sensitive = false) => ({ codename, action: codename.split(".")[1], description: "", is_sensitive })
 const catalogue = { leave: [item("leave.view"), item("leave.approve")], payroll: [item("payroll.export", true)] }
 const base: PermissionTemplate = {
-  id: "1", name: "Manager", description: "Runs a team", can_manage_team: true, can_manage_branch: false, permission_codenames: ["leave.view", "payroll.export"],
+  id: "1", name: "Manager", description: "Runs a team", can_manage_team: true, can_manage_branch: false, data_scope: "default", permission_codenames: ["leave.view", "payroll.export"],
   position_count: 2, created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-10T00:00:00Z",
 }
 const templates: PermissionTemplate[] = [base, { ...base, id: "2", name: "Blank", description: "", can_manage_team: false, permission_codenames: [], position_count: 0 }]

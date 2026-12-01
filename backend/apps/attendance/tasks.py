@@ -204,3 +204,16 @@ def send_timesheet_approver_reminders(self):
     except Exception as exc:
         logger.error('send_timesheet_approver_reminders failed: %s', exc, exc_info=True)
         raise self.retry(exc=exc)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=600)
+def purge_expired_biometric_data(self):
+    """Daily: delete biometric data kept longer than LeaveRuleSettings.biometric_retention_days after an employee left or
+    a device was cancelled (see services_biometric_retention)."""
+    from apps.attendance.services_biometric_retention import purge_expired_biometric_data as purge
+
+    try:
+        return purge()
+    except Exception as exc:
+        logger.error('purge_expired_biometric_data error: %s', exc, exc_info=True)
+        raise self.retry(exc=exc)

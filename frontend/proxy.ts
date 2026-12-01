@@ -50,10 +50,25 @@ const ROUTE_PERMISSIONS: Record<string, string | string[]> = {
   // route wins, so this entry now decides.
   "/dashboard/settings/audit": "audit.view",
   "/dashboard/performance": ["performance.manage_cycles", "performance.review_team"],
-  "/dashboard/settings": "settings.view",
+  // The Settings landing opens for Head Office HR too (holidays / leave rules); every other settings page stays settings.view.
+  "/dashboard/settings": ["settings.view", "holidays.manage", "leave_rules.manage"],
   "/dashboard/settings/leave-policy": "settings.view",
   "/dashboard/settings/leave-credit-rules": "settings.view",
-  "/dashboard/settings/holiday-calendar": "settings.view",
+  "/dashboard/settings/holiday-calendar": ["settings.view", "holidays.manage"],
+  "/dashboard/settings/leave-rules": ["settings.view", "leave_rules.manage"],
+  "/dashboard/settings/company": "settings.view",
+  "/dashboard/settings/access": "settings.view",
+  "/dashboard/settings/approval-rules": "settings.view",
+  "/dashboard/settings/payroll-config": "settings.view",
+  "/dashboard/settings/attendance-config": "settings.view",
+  "/dashboard/settings/assessment-config": "settings.view",
+  "/dashboard/settings/onboarding-fields": "settings.view",
+  "/dashboard/settings/referral-rules": "settings.view",
+  "/dashboard/settings/email-templates": "settings.view",
+  "/dashboard/settings/smtp": "settings.view",
+  "/dashboard/settings/notifications": "settings.view",
+  "/dashboard/settings/employee-code": "settings.view",
+  "/dashboard/settings/project-sync": "settings.view",
 };
 
 function decodeJwtPayload(token: string): Record<string, unknown> {

@@ -2,11 +2,12 @@ import logging
 
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
+from core.access import branch_names_in_scope, sees_all_branches
 from core.permissions import has_perm as _has_perm
 from core.responses import error, first_error, get_client_ip, success
 
@@ -32,9 +33,10 @@ def _branch_out_of_scope(user, branch) -> bool:
     check in this codebase. Mirrors _employee_out_of_branch_scope in
     apps/accounts/views.py.
     """
-    if _has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return False
-    return (user.branch or '').strip().lower() != (branch.branch_name or '').strip().lower()
+    names = {(user.branch or '').strip().lower()} | {name.strip().lower() for name in (branch_names_in_scope(user) or [])}
+    return (branch.branch_name or '').strip().lower() not in names
 
 
 # ─── State & City (cascading dropdowns) ──────────────────────────────────────
@@ -115,8 +117,8 @@ class BranchListCreateView(APIView):
         # and to every other module (employees, leave, attendance) — a
         # non-org-wide user (no settings.edit) only sees their own branch,
         # not every branch in the company.
-        if not _has_perm(request.user, 'settings.edit') and request.user.branch:
-            qs = qs.filter(branch_name__iexact=request.user.branch)
+        if not sees_all_branches(request.user) and request.user.branch:
+            qs = qs.filter(Q(branch_name__iexact=request.user.branch) | Q(branch_name__in=branch_names_in_scope(request.user) or []))
         if status_filter := request.query_params.get('status'):
             allowed_statuses = {Branch.STATUS_ACTIVE, Branch.STATUS_INACTIVE}
             if status_filter not in allowed_statuses:

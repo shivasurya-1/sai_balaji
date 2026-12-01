@@ -1,4 +1,4 @@
-from core.access import can_manage_branch, can_manage_team
+from core.access import branch_names_in_scope, can_manage_branch, can_manage_team, overrides_approvals, sees_all_branches
 from core.permissions import has_perm
 from decimal import Decimal
 import logging
@@ -417,7 +417,7 @@ class LeaveRequestSerializer(serializers.ModelSerializer):
         model  = LeaveRequest
         fields = [
             'id', 'leave_type', 'leave_type_display', 'duration', 'duration_display',
-            'start_date', 'end_date', 'total_days', 'lop_days', 'reason', 'status', 'is_lwp',
+            'start_date', 'end_date', 'total_days', 'lop_days', 'reason', 'status', 'is_lwp', 'is_emergency',
             'employee_name', 'employee_code', 'employee_dept', 'employee_branch',
             'employee_email', 'l1_approver_name', 'l1_skipped', 'l1_status', 'l1_remarks', 'l1_actioned_at',
             'l2_approver_name', 'l2_status', 'l2_remarks', 'l2_actioned_at',
@@ -719,11 +719,18 @@ class HolidaySerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'date', 'day', 'holiday_type', 'holiday_type_display',
             'is_optional', 'mandatory_optional',
-            'description', 'branch', 'branch_name', 'is_active', 'created_at',
+            'description', 'branch', 'branch_name', 'state', 'state_name', 'is_active', 'created_at',
         ]
 
+    state_name = serializers.SerializerMethodField()
+
     def get_branch_name(self, obj) -> str:
-        return obj.branch.branch_name if obj.branch_id else 'All Branches'
+        if obj.branch_id:
+            return obj.branch.branch_name
+        return f'All branches in {obj.state.name}' if obj.state_id else 'All Branches'
+
+    def get_state_name(self, obj) -> str:
+        return obj.state.name if obj.state_id else ''
 
     def get_day(self, obj) -> str:
         return obj.date.strftime('%a')  # "Mon", "Tue", ...
@@ -735,7 +742,7 @@ class HolidaySerializer(serializers.ModelSerializer):
 class HolidayCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model  = Holiday
-        fields = ['name', 'date', 'holiday_type', 'is_optional', 'description', 'branch', 'is_active']
+        fields = ['name', 'date', 'holiday_type', 'is_optional', 'description', 'branch', 'state', 'is_active']
 
     def validate_date(self, value):
         if value.year < 2000:
@@ -757,6 +764,9 @@ class HolidayCreateSerializer(serializers.ModelSerializer):
         name   = (data.get('name') or (self.instance.name if self.instance else '')).strip()
         hdate  = data.get('date', self.instance.date if self.instance else None)
         branch = data.get('branch', self.instance.branch if self.instance else None)
+        state  = data.get('state', self.instance.state if self.instance else None)
+        if branch and state:
+            raise serializers.ValidationError({'state': 'Choose either one branch or a whole state, not both.'})
 
         if self.instance:
             # Editing without touching name/date/branch must never fail this check —
@@ -771,7 +781,7 @@ class HolidayCreateSerializer(serializers.ModelSerializer):
                 return data
 
         if name and hdate:
-            qs = Holiday.objects.filter(name__iexact=name, date__year=hdate.year, branch=branch)
+            qs = Holiday.objects.filter(name__iexact=name, date__year=hdate.year, branch=branch, state=state)
             if self.instance:
                 qs = qs.exclude(pk=self.instance.pk)
             if qs.exists():
@@ -780,11 +790,11 @@ class HolidayCreateSerializer(serializers.ModelSerializer):
                 )
 
         if hdate:
-            date_qs = Holiday.objects.filter(date=hdate, branch=branch)
+            date_qs = Holiday.objects.filter(date=hdate, branch=branch, state=state)
             if self.instance:
                 date_qs = date_qs.exclude(pk=self.instance.pk)
             if date_qs.exists():
-                branch_label = branch.branch_name if branch else 'All Branches'
+                branch_label = branch.branch_name if branch else (f'all branches in {state.name}' if state else 'All Branches')
                 raise serializers.ValidationError(
                     {'date': f'A holiday already exists on {hdate} for {branch_label}.'}
                 )
@@ -832,21 +842,22 @@ def _stage_actionable(user, sep_request, stage) -> bool:
     ).exists()
     if earlier_pending:
         return False
-    if has_perm(user, 'settings.edit'):
+    if overrides_approvals(user, 'separation.approve'):
         return True
+    in_scope = (sep_request.employee.branch or '') in (branch_names_in_scope(user) or [])
     if stage.stage == SEP_STAGE_MANAGER:
         if stage.approver_id:
             return stage.approver_id == user.id
-        return has_perm(user, 'separation.approve') and (not user.branch or user.branch == sep_request.employee.branch)
+        return has_perm(user, 'separation.approve') and (not user.branch or in_scope)
     if stage.stage == SEP_STAGE_BRANCH_ADMIN:
         return bool(
             can_manage_branch(user)
-            and (user.branch or '') == (sep_request.employee.branch or '')
+            and ((user.branch or '') == (sep_request.employee.branch or '') or in_scope)
         )
     if stage.stage == SEP_STAGE_HR:
         if stage.approver_id:
             return stage.approver_id == user.id
-        return has_perm(user, 'separation.approve') and (not user.branch or user.branch == sep_request.employee.branch)
+        return has_perm(user, 'separation.approve') and (not user.branch or in_scope)
     return False
 
 

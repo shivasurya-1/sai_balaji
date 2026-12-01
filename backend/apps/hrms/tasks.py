@@ -57,8 +57,13 @@ def reset_annual_leave_balances(self):
         from apps.accounts.services_approval import resolve_employee_department_name
         from apps.hrms.services_leave_ledger import employee_matches_policy_gender
 
+        from apps.hrms.services_leave_rules import on_probation, rules as leave_rules
+        rule_settings = leave_rules()
+
         for employee in active_employees:
             doj           = getattr(employee, 'date_of_joining', None)
+            # Still on probation at the new year: no-probation policies are credited when probation ends instead.
+            employee_on_probation = on_probation(employee, today, rule_settings)
             months_served = 0
             if doj:
                 months_served = (today.year - doj.year) * 12 + (today.month - doj.month)
@@ -66,6 +71,8 @@ def reset_annual_leave_balances(self):
 
             for policy in policies:
                 if not employee_matches_policy_gender(employee, policy):
+                    continue
+                if employee_on_probation and not policy.allow_probation_leave:
                     continue
                 if policy.minimum_service_period > 0 and months_served < policy.minimum_service_period:
                     continue
@@ -499,3 +506,40 @@ def pull_employee_assignments(employee_code: str) -> None:
     from apps.hrms.services_project_sync import run_employee_assignments_pull
 
     run_employee_assignments_pull(employee_code)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def credit_monthly_extra_casual_leave(self):
+    """Daily: once a pay period has ended, add the extra casual leave each confirmed employee earned from their present
+    days in it (LeaveRuleSettings slabs). Re-running is harmless — each employee/period is credited once."""
+    from apps.hrms.services_leave_rules import credit_extra_casual_leave, last_completed_pay_period
+
+    try:
+        period = last_completed_pay_period(timezone.localdate())
+        return credit_extra_casual_leave(*period) if period else {'credited': 0}
+    except Exception as exc:
+        logger.error('credit_monthly_extra_casual_leave error: %s', exc, exc_info=True)
+        raise self.retry(exc=exc)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def credit_leave_after_probation(self):
+    """Daily: employees whose probation ended in the last week get the leave their policies hold back during probation,
+    pro-rated from the month after it ended. Re-running is harmless (balances are created once)."""
+    from apps.accounts.models import User
+    from apps.hrms.services_leave_rules import probation_end, rules as leave_rules
+    from apps.hrms.views.leave_shared import _allocate_leaves_for_employee
+
+    try:
+        today = timezone.localdate()
+        settings_row = leave_rules()
+        created = 0
+        for employee in User.objects.filter(is_active=True, date_of_joining__isnull=False).exclude(employee_id=''):
+            last_day = probation_end(employee, settings_row)
+            if last_day and today - timedelta(days=7) <= last_day < today:
+                created += _allocate_leaves_for_employee(employee, employee.date_of_joining)
+        logger.info('credit_leave_after_probation: %s balance(s) created', created)
+        return {'created': created}
+    except Exception as exc:
+        logger.error('credit_leave_after_probation error: %s', exc, exc_info=True)
+        raise self.retry(exc=exc)

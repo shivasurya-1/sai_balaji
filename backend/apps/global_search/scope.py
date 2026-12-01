@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from django.db.models import Q
 
-from core.access import can_manage_team
+from core.access import SCOPE_DEFAULT, branch_scope_q, can_manage_team, data_scope, sees_all_branches
 from core.permissions import has_perm
 
 
@@ -27,13 +27,13 @@ def employee_scope(user, prefix: str = '') -> Q:
 
     Mirrors the Employee directory: settings.edit sees everyone; a team manager sees their direct reports; anyone else sees their
     own branch. A viewer with none of those sees nobody."""
-    if has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return all_rows(prefix)
-    if can_manage_team(user):
+    if can_manage_team(user) and data_scope(user) == SCOPE_DEFAULT:
         return Q(**{f'{prefix}reporting_manager_id': user.pk})
     branch = (getattr(user, 'branch', '') or '').strip()
     if branch:
-        return Q(**{f'{prefix}branch': branch})
+        return branch_scope_q(user, f'{prefix}branch')
     return no_rows(prefix)
 
 

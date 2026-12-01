@@ -8,7 +8,8 @@ import { useSettingsPrefs } from "@/hooks/useSettingsPrefs";
 import { API } from "@/lib/api/endpoints";
 import { KpiTile } from "@/components/dashboard/ModuleOverviewKit";
 import SettingsSection from "./_components/SettingsSection";
-import { CATEGORY_INFO, CATEGORY_ORDER, SETTINGS_ITEMS, countByCategory, filterSettings, type CatId } from "./_components/settingsItems";
+import { CATEGORY_INFO, CATEGORY_ORDER, SETTINGS_ITEMS, allowedSettings, countByCategory, filterSettings, type CatId } from "./_components/settingsItems";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 interface OverviewData { access_seats: number; audit_events_30d: number }
 
@@ -24,9 +25,11 @@ export default function SettingsPage() {
   const { data } = useFetch<OverviewData>(API.dashboard.settingsOverview);
   const { pinned, layout, togglePinned, setLayout } = useSettingsPrefs();
 
-  const visible = filterSettings(SETTINGS_ITEMS, "", activeCat);
-  const counts = countByCategory(SETTINGS_ITEMS, "");
-  const byId = (ids: string[]) => ids.map(id => SETTINGS_ITEMS.find(item => item.id === id)).filter(item => item !== undefined);
+  const user = useCurrentUser();
+  const items = allowedSettings(SETTINGS_ITEMS, user?.permissions ?? [], user?.is_superuser === true);
+  const visible = filterSettings(items, "", activeCat);
+  const counts = countByCategory(items, "");
+  const byId = (ids: string[]) => ids.map(id => items.find(item => item.id === id)).filter(item => item !== undefined);
   const sectionProps = { layout, pinned, onTogglePinned: togglePinned };
 
   return (
@@ -43,7 +46,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="stats">
-        <KpiTile label={t("CONFIGURED")} value={SETTINGS_ITEMS.length} sub={t("Settings groups")} tone="brand" />
+        <KpiTile label={t("CONFIGURED")} value={items.length} sub={t("Settings groups")} tone="brand" />
         <KpiTile label={t("ACCESS SEATS")} value={data?.access_seats ?? "—"} sub={t("Positions with extra access")} tone="ok" />
         <KpiTile label={t("AUTOMATIONS")} value="—" sub={t("Not yet configured")} tone="warn" />
         <KpiTile label={t("AUDIT EVENTS")} value={data?.audit_events_30d ?? "—"} sub={t("Last 30 days")} tone="brand" />

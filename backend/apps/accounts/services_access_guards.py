@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from core.access import baseline_codenames, current_seat, has_seat_flag, holders_of_position
+from core.access import baseline_codenames, current_seat, data_scope, has_seat_flag, holders_of_position, scope_rank
 from core.permissions import has_perm
 
 FULL_ACCESS_PERMISSION = 'settings.edit'
@@ -88,6 +88,8 @@ def placement_refusal(actor, employee, position) -> str | None:
         return f'You cannot assign this position: it carries permissions you cannot grant yourself ({shown}).'
     if position.can_manage_branch and not has_seat_flag(actor, 'can_manage_branch'):
         return 'You cannot assign this position: it manages a whole branch and your own position does not.'
+    if scope_rank(getattr(position, 'data_scope', 'default')) > scope_rank(data_scope(actor)):
+        return 'You cannot assign this position: it sees more of the company than your own position does.'
     return None
 
 
@@ -131,6 +133,8 @@ def sensitive_assignment_refusal(actor, position) -> str | None:
         return f'You cannot assign this position: it carries sensitive permissions you do not hold yourself ({shown}).'
     if position.can_manage_branch and not has_seat_flag(actor, 'can_manage_branch'):
         return 'You cannot assign this position: it manages a whole branch and your own position does not.'
+    if scope_rank(getattr(position, 'data_scope', 'default')) > scope_rank(data_scope(actor)):
+        return 'You cannot assign this position: it sees more of the company than your own position does.'
     return None
 
 

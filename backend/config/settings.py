@@ -343,6 +343,21 @@ PROJECT_BUDGET_API_KEY      = env('PROJECT_BUDGET_API_KEY', default='')
 PROJECT_ASSIGNMENT_AUTO_CLOSE_OPEN_ENDED = env.bool('PROJECT_ASSIGNMENT_AUTO_CLOSE_OPEN_ENDED', default=True)
 
 CELERY_BEAT_SCHEDULE = {
+    # Daily 02:15 IST - extra casual leave for the pay period that just ended, from present days (LeaveRuleSettings).
+    # Daily 03:30 IST - delete biometric data kept past the retention period after an exit or a cancelled device.
+    'purge-expired-biometric-data': {
+        'task':     'apps.attendance.tasks.purge_expired_biometric_data',
+        'schedule': crontab(hour=3, minute=30),
+    },
+    # Daily 02:05 IST - leave held back during probation is credited once probation ends (LeaveRuleSettings).
+    'credit-leave-after-probation': {
+        'task':     'apps.hrms.tasks.credit_leave_after_probation',
+        'schedule': crontab(hour=2, minute=5),
+    },
+    'credit-monthly-extra-casual-leave': {
+        'task':     'apps.hrms.tasks.credit_monthly_extra_casual_leave',
+        'schedule': crontab(hour=2, minute=15),
+    },
     # Fridays 15:00 IST - reminds employees whose timesheet for this week is still not submitted (once per person per week).
     'timesheet-employee-reminder': {
         'task':     'apps.attendance.tasks.send_timesheet_employee_reminders',

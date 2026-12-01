@@ -1,4 +1,4 @@
-from core.access import can_manage_branch, can_manage_team
+from core.access import branch_names_in_scope, can_manage_branch, can_manage_team, overrides_approvals, sees_all_branches
 import logging
 
 from django.utils import timezone
@@ -70,23 +70,25 @@ def _get_visible_request(request_id: str, user):
 def _can_action_stage(user, sep_request, stage) -> bool:
     if sep_request.employee_id == user.id:
         return False
-    if _has_perm(user, 'settings.edit'):
+    if overrides_approvals(user, 'separation.approve'):
         return True
+    employee_branch = _user_branch(sep_request.employee)
+    in_scope = employee_branch in (branch_names_in_scope(user) or [])
     if stage.stage == SEP_STAGE_MANAGER:
         if stage.approver_id:
             return stage.approver_id == user.id
         branch = _user_branch(user)
-        return _has_perm(user, 'separation.approve') and (not branch or branch == _user_branch(sep_request.employee))
+        return _has_perm(user, 'separation.approve') and (not branch or in_scope)
     if stage.stage == SEP_STAGE_BRANCH_ADMIN:
         return bool(
             can_manage_branch(user)
-            and _user_branch(user) == _user_branch(sep_request.employee)
+            and (_user_branch(user) == employee_branch or in_scope)
         )
     if stage.stage == SEP_STAGE_HR:
         if stage.approver_id:
             return stage.approver_id == user.id
         branch = _user_branch(user)
-        return _has_perm(user, 'separation.approve') and (not branch or branch == _user_branch(sep_request.employee))
+        return _has_perm(user, 'separation.approve') and (not branch or in_scope)
     return False
 
 

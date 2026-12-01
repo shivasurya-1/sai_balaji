@@ -112,15 +112,16 @@ def end_assignment(employee, last_day: date, actor) -> ProjectSiteAssignment:
 def projects_visible_to(user) -> QuerySet:
     """Projects `user` may see: every project for an admin (settings.edit) or superuser; otherwise the projects of their
     own branch, plus any project they manage. Someone with no branch sees only the projects they manage."""
+    from core.access import branch_ids_in_scope, sees_all_branches
     from core.permissions import has_perm
 
     projects = Project.objects.select_related('branch', 'project_manager')
-    if has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return projects
     own_branch = (getattr(user, 'branch', '') or '').strip()
     scope = Q(project_manager=user)
     if own_branch and (has_perm(user, 'projects.view') or has_perm(user, 'projects.manage')):
-        scope |= Q(branch__branch_name__iexact=own_branch)
+        scope |= Q(branch__branch_name__iexact=own_branch) | Q(branch_id__in=branch_ids_in_scope(user) or [])
     return projects.filter(scope)
 
 

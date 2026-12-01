@@ -14,15 +14,17 @@ logger = logging.getLogger(__name__)
 def _write_seat(position: Position, template: PermissionTemplate, codenames: set, actor) -> bool:
     """Make one seat carry exactly the preset's permissions and flags and link it. True when anything changed."""
     have = set(position.position_permissions.values_list('permission__codename', flat=True))
-    flags_differ = (position.can_manage_team, position.can_manage_branch) != (template.can_manage_team, template.can_manage_branch)
+    flags_differ = ((position.can_manage_team, position.can_manage_branch, position.data_scope)
+                    != (template.can_manage_team, template.can_manage_branch, template.data_scope))
     changed = have != codenames or flags_differ
     position.position_permissions.exclude(permission__codename__in=codenames).delete()
     for permission in Permission.objects.filter(codename__in=codenames - have):
         PositionPermission.objects.create(position=position, permission=permission, granted_by=actor)
     position.can_manage_team = template.can_manage_team
     position.can_manage_branch = template.can_manage_branch
+    position.data_scope = template.data_scope
     position.permission_template = template
-    position.save(update_fields=['can_manage_team', 'can_manage_branch', 'permission_template', 'updated_at'])
+    position.save(update_fields=['can_manage_team', 'can_manage_branch', 'data_scope', 'permission_template', 'updated_at'])
     return changed
 
 

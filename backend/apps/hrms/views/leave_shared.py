@@ -1,4 +1,8 @@
-from core.access import can_manage_branch, can_manage_team
+from core.access import (
+    SCOPE_DEFAULT, branch_names_in_scope, branch_scope_q, can_manage_branch, can_manage_team, data_scope,
+    overrides_approvals, sees_all_branches,
+)
+from apps.hrms.services_leave_rules import on_probation, probation_end
 import base64
 import csv
 import io
@@ -75,7 +79,7 @@ def _branch_admin_covers(user, employee) -> bool:
     branch = _user_branch(user)
     if not branch:
         return True
-    return (getattr(employee, 'branch', '') or '').strip() == branch
+    return (getattr(employee, 'branch', '') or '').strip() in (branch_names_in_scope(user) or [])
 
 
 def _can_hr_access_request(hr_user, leave_request) -> bool:
@@ -97,7 +101,7 @@ def _can_hr_access_request(hr_user, leave_request) -> bool:
     branch = _user_branch(hr_user)
     if not branch:
         return True
-    return (getattr(leave_request.employee, 'branch', '') or '').strip() == branch
+    return (getattr(leave_request.employee, 'branch', '') or '').strip() in (branch_names_in_scope(hr_user) or [])
 
 
 def _can_approve_at_stage(user, leave_request, stage: str) -> bool:
@@ -120,7 +124,7 @@ def _can_approve_at_stage(user, leave_request, stage: str) -> bool:
     _can_hr_access_request mirror this same assigned-first, branch-fallback
     logic so the approval queue a user sees always matches what they can act on.
     """
-    if _has_perm(user, 'settings.edit'):
+    if overrides_approvals(user, 'leave.approve'):
         return True
     if _is_branch_admin(user):
         return _branch_admin_covers(user, leave_request.employee)
@@ -165,12 +169,12 @@ def _approval_scope_filter(user) -> 'Q':
     can_manage_branch (Branch Admin) sees every pending/l2_pending request in
     their own branch unconditionally, regardless of l1/l2 assignment.
     """
-    if _has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return ~Q(employee=user)
 
     if _is_branch_admin(user):
         branch = _user_branch(user)
-        branch_q = Q(employee__branch__iexact=branch) if branch else Q()
+        branch_q = branch_scope_q(user, 'employee__branch') if branch else Q()
         return branch_q & Q(status__in=[REQ_PENDING, REQ_L2_PENDING]) & ~Q(employee=user)
 
     is_manager = can_manage_team(user)
@@ -182,7 +186,7 @@ def _approval_scope_filter(user) -> 'Q':
             branch = _user_branch(user)
             orphaned = Q(l2_approver__isnull=True, status=REQ_L2_PENDING)
             if branch:
-                orphaned &= Q(employee__branch__iexact=branch)
+                orphaned &= branch_scope_q(user, 'employee__branch')
             l2_scope |= orphaned
         scope = (scope | l2_scope) if scope is not None else l2_scope
 
@@ -207,15 +211,16 @@ def _calendar_scope_filter(user) -> 'Q':
     leave.approve    → own branch; own leave only when no branch is set
     employee         → own leave only (the team calendar is hidden from employees)
     """
-    if _has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return Q()
     # Same precedence as _approval_scope_filter above: can_manage_team must be
     # checked before leave.approve, since manager__team_lead holds both.
-    if can_manage_team(user):
+    # A manager seat set to branch/region scope sees its scope instead of its team.
+    if can_manage_team(user) and data_scope(user) == SCOPE_DEFAULT:
         return Q(employee__reporting_manager=user) | Q(employee=user)
     # A missing branch must not widen access: it used to fall back to the whole company.
-    if _has_perm(user, 'leave.approve') and user.branch:
-        return Q(employee__branch__iexact=user.branch)
+    if (_has_perm(user, 'leave.approve') or can_manage_team(user)) and user.branch:
+        return branch_scope_q(user, 'employee__branch')
     return Q(employee=user)
 
 
@@ -263,6 +268,18 @@ def _allocate_leaves_for_employee(employee, joining_date=None) -> int:
     if joining_date.year < today.year:
         years_and_months.append((today.year, 12))
 
+    # Probation (LeaveRuleSettings.probation_days): a policy that does not allow probation leave is credited only once
+    # probation is over, pro-rated from the month after it ends (credit_leave_after_probation runs daily for that).
+    from apps.hrms.services_leave_rules import rules as leave_rules
+    probation_days = leave_rules().probation_days
+    probation_last_day = joining_date + timedelta(days=probation_days - 1) if probation_days else None
+    after_probation = None
+    if probation_last_day and probation_last_day >= joining_date:
+        first_paid = probation_last_day + timedelta(days=1)
+        after_probation = [(first_paid.year, 13 - first_paid.month)]
+        if first_paid.year < today.year:
+            after_probation.append((today.year, 12))
+
     from apps.accounts.services_approval import resolve_employee_department_name
     emp_dept_name = resolve_employee_department_name(employee)
 
@@ -271,8 +288,13 @@ def _allocate_leaves_for_employee(employee, joining_date=None) -> int:
     for policy in LeavePolicy.objects.filter(is_active=True):
         if new_joiner_skip_reason(employee, policy, emp_dept_name):
             continue
+        policy_years = years_and_months
+        if after_probation and not policy.allow_probation_leave:
+            if probation_last_day >= today:
+                continue                     # still on probation: nothing yet
+            policy_years = after_probation
 
-        for year, remaining_months in years_and_months:
+        for year, remaining_months in policy_years:
             # Round to nearest 0.5 — standard HRMS display precision
             raw     = float(policy.annual_days) * remaining_months / 12
             prorata = Decimal(str(round(raw * 2) / 2))
@@ -440,10 +462,10 @@ def _validate_leave_policy(policy, employee, duration, total_days, start, end, d
             return 'You are not eligible for this leave type (department restriction).'
     if not employee_matches_policy_gender(employee, policy):
         return 'You are not eligible for this leave type (gender restriction).'
-    if not policy.allow_probation_leave:
-        from apps.accounts.models import User
-        if getattr(employee, 'employment_status', None) == User.EMPLOYMENT_STATUS_PROBATION:
-            return 'Employees on probation are not eligible for this leave type.'
+    if not policy.allow_probation_leave and on_probation(employee, start):
+        # LeaveRuleSettings.probation_days from joining (200 by default): no paid leave; absence is loss of pay.
+        return (f'No paid leave during probation (until {probation_end(employee):%d %b %Y}). '
+                'Absence in this period is loss of pay.')
     if policy.minimum_service_period:
         joining = getattr(employee, 'date_of_joining', None) or getattr(employee, 'joining_date', None)
         if joining:
@@ -469,17 +491,17 @@ def _can_adjust_balance(user, balance) -> bool:
     """
     if balance.employee_id == user.id:
         return False
-    if _has_perm(user, 'settings.edit'):
+    if overrides_approvals(user, 'leave.approve'):
         return True
     # Managers also hold leave.approve (needed for the L1 approve-action gate),
     # so this must be checked before the broader leave.approve branch below —
     # otherwise a manager could adjust any same-branch employee's balance
     # instead of only their own direct reports.
-    if can_manage_team(user):
+    if can_manage_team(user) and data_scope(user) == SCOPE_DEFAULT:
         return balance.employee.reporting_manager_id == user.id
     if _has_perm(user, 'leave.approve'):
         branch = _user_branch(user)
-        return not branch or _user_branch(balance.employee) == branch
+        return not branch or _user_branch(balance.employee) in (branch_names_in_scope(user) or [])
     return False
 
 
@@ -503,10 +525,9 @@ def _leave_preview(request):
         return error('This leave type is not currently active.')
     if not employee_matches_policy_gender(request.user, policy):
         return error('You are not eligible for this leave type (gender restriction).')
-    if not policy.allow_probation_leave:
-        from apps.accounts.models import User
-        if getattr(request.user, 'employment_status', None) == User.EMPLOYMENT_STATUS_PROBATION:
-            return error('Employees on probation are not eligible for this leave type.')
+    if not policy.allow_probation_leave and on_probation(request.user, start):
+        return error(f'No paid leave during probation (until {probation_end(request.user):%d %b %Y}). '
+                     'Absence in this period is loss of pay.')
     actual_days  = _calc_working_days(start, end, duration, policy, request.user)
     branch_name  = (getattr(request.user, 'branch', '') or '')
     holidays     = _get_holidays_with_names(start, end, branch_name)

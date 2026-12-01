@@ -73,6 +73,12 @@ CODE_DEFINED_PERMISSIONS = [
         False,
     ),
     (
+        'leave_rules.manage', 'leave_rules', 'manage',
+        'Change the company leave and attendance rules: probation days, emergency leave cap, extra casual leave slabs, '
+        'leave year, Sunday full-day window and biometric data retention (Head Office HR).',
+        False,
+    ),
+    (
         'projects.view', 'projects', 'view',
         'See projects (sites), who works at each one and the headcount, within your branch or region.',
         False,
@@ -107,16 +113,15 @@ def sync_code_defined_permissions() -> dict:
 # Sai Balaji role presets every installation starts with (Settings > Access > Permission templates). SuperAdmin is the
 # superuser account itself, not a preset. Applying a preset links the seat to it, so SuperAdmin edits a role in one place
 # (services_permission_templates). Every employee also gets the company baseline (punch, apply leave, own data).
-# Scope today: a seat with can_manage_branch sees its whole branch; settings.edit is what makes access company-wide, so
-# only the Admin preset has it. Company-wide read access for Management / Head Office HR and region-wide access for the
-# Regional Admin need the scope setting planned next; until then give those seats extra access by hand if needed.
+# 'data_scope' sets how much of the company the seat sees (core.access): Management and Head Office HR see every branch,
+# the Regional Admin every branch in their region, a Branch Admin their branch, a Project Manager their team.
 DEFAULT_PERMISSION_TEMPLATES = [
     {
         'name': 'Admin',
         'description': 'Manages HR, branches and regions; approves promotions and documents with SuperAdmin; grants comp off. Cannot hand out settings.edit.',
-        'can_manage_team': False, 'can_manage_branch': False,
+        'can_manage_team': False, 'can_manage_branch': False, 'data_scope': 'company',
         'permissions': [
-            'settings.edit', 'settings.view', 'branches.view', 'branches.create', 'branches.edit', 'regions.manage',
+            'settings.edit', 'settings.view', 'leave_rules.manage', 'branches.view', 'branches.create', 'branches.edit', 'regions.manage',
             'employees.view', 'employees.create', 'employees.edit', 'employees.export', 'employees.approve', 'employees.confirm',
             'employees.view_sensitive', 'documents.view', 'documents.edit', 'org_chart.view', 'org_structure.create',
             'org_structure.edit', 'audit.view', 'dashboard.view_company_wide', 'reports.view', 'reports.export',
@@ -128,7 +133,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
     {
         'name': 'Management',
         'description': 'Views company-wide dashboards and reports. No day-to-day data entry.',
-        'can_manage_team': False, 'can_manage_branch': False,
+        'can_manage_team': False, 'can_manage_branch': False, 'data_scope': 'company',
         'permissions': [
             'dashboard.view_company_wide', 'reports.view', 'reports.export', 'employees.view', 'attendance.view',
             'leave.view', 'projects.view', 'branches.view', 'org_chart.view',
@@ -137,9 +142,9 @@ DEFAULT_PERMISSION_TEMPLATES = [
     {
         'name': 'Head Office HR',
         'description': 'Second-level leave approval, attendance regularization, expenses, payroll, promotions, holidays and the team calendar.',
-        'can_manage_team': False, 'can_manage_branch': False,
+        'can_manage_team': False, 'can_manage_branch': False, 'data_scope': 'company',
         'permissions': [
-            'holidays.manage', 'leave.view', 'leave.approve', 'attendance.view', 'attendance.create', 'attendance.edit',
+            'holidays.manage', 'leave_rules.manage', 'leave.view', 'leave.approve', 'attendance.view', 'attendance.create', 'attendance.edit',
             'attendance.export', 'expenses.view', 'expenses.approve', 'payroll.view', 'payroll.create', 'payroll.edit',
             'payroll.export', 'employees.view', 'employees.create', 'employees.edit', 'employees.export',
             'employees.view_sensitive', 'documents.view', 'documents.edit', 'onboarding.approve', 'onboarding.edit',
@@ -151,7 +156,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
     {
         'name': 'Regional Admin',
         'description': 'View only: branch data and reports for the branches in the region. No payroll, approvals or edits.',
-        'can_manage_team': False, 'can_manage_branch': False,
+        'can_manage_team': False, 'can_manage_branch': False, 'data_scope': 'region',
         'permissions': [
             'branches.view', 'employees.view', 'attendance.view', 'leave.view', 'projects.view', 'reports.view', 'org_chart.view',
         ],
@@ -159,7 +164,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
     {
         'name': 'Branch Admin',
         'description': 'Leave management for the branch and first-level document approval. No payroll; holidays are view only.',
-        'can_manage_team': False, 'can_manage_branch': True,
+        'can_manage_team': False, 'can_manage_branch': True, 'data_scope': 'branch',
         'permissions': [
             'leave.view', 'leave.approve', 'employees.view', 'attendance.view', 'attendance.create', 'documents.view',
             'documents.edit', 'projects.view', 'projects.manage', 'wfh.approve', 'announcements.view',
@@ -168,13 +173,13 @@ DEFAULT_PERMISSION_TEMPLATES = [
     {
         'name': 'Project Manager',
         'description': 'First-level leave approval for the team and the team calendar. No payroll or holidays.',
-        'can_manage_team': True, 'can_manage_branch': False,
+        'can_manage_team': True, 'can_manage_branch': False, 'data_scope': 'default',
         'permissions': ['leave.view', 'leave.approve', 'attendance.view', 'attendance.create', 'employees.view', 'projects.view'],
     },
     {
         'name': 'Employee',
         'description': 'Punch in, apply for leave, request a payslip and see their own data (the company baseline). No team calendar.',
-        'can_manage_team': False, 'can_manage_branch': False,
+        'can_manage_team': False, 'can_manage_branch': False, 'data_scope': 'default',
         'permissions': [],
     },
 ]
@@ -191,9 +196,14 @@ def sync_default_permission_templates() -> dict:
     for spec in DEFAULT_PERMISSION_TEMPLATES:
         template, was_created = PermissionTemplate.objects.get_or_create(
             name=spec['name'],
-            defaults={'description': spec['description'], 'can_manage_team': spec['can_manage_team'], 'can_manage_branch': spec['can_manage_branch']},
+            defaults={'description': spec['description'], 'can_manage_team': spec['can_manage_team'],
+                      'can_manage_branch': spec['can_manage_branch'], 'data_scope': spec.get('data_scope', 'default')},
         )
         if not was_created:
+            # data_scope arrived after these presets: fill it in once, while it is still the field default.
+            if template.data_scope == 'default' and spec.get('data_scope', 'default') != 'default':
+                template.data_scope = spec['data_scope']
+                template.save(update_fields=['data_scope', 'updated_at'])
             unchanged += 1
             continue
         found = list(Permission.objects.filter(codename__in=spec['permissions']))

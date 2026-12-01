@@ -1,5 +1,5 @@
 from core.permissions import has_perm
-from core.access import can_manage_team
+from core.access import SCOPE_DEFAULT, branch_scope_q, can_manage_team, data_scope, sees_all_branches
 import logging
 
 from django.db import transaction
@@ -77,12 +77,12 @@ def _user_branch(user) -> str:
 
 def _approval_scope_filter(user) -> Q:
     """Scope filter for the HR/manager separation queue — excludes the viewer's own requests."""
-    if _has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return ~Q(employee=user)
-    if can_manage_team(user):
+    if can_manage_team(user) and data_scope(user) == SCOPE_DEFAULT:
         return Q(employee__reporting_manager=user) & ~Q(employee=user)
     branch = _user_branch(user)
-    branch_q = Q(employee__branch__iexact=branch) if branch else Q()
+    branch_q = branch_scope_q(user, 'employee__branch') if branch else Q()
     return branch_q & ~Q(employee=user)
 
 

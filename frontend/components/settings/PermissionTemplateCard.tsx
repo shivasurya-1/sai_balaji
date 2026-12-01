@@ -77,6 +77,8 @@ export default function PermissionTemplateCard({ template, catalogue, canEdit, o
       <div className="flex flex-wrap gap-1.5">
         {template.can_manage_team && <Pill icon="ti-users" tone="var(--primary)">{t("Team manager")}</Pill>}
         {template.can_manage_branch && <Pill icon="ti-building" tone="var(--primary)">{t("Branch-wide access")}</Pill>}
+        {template.data_scope === "region" && <Pill icon="ti-map-2" tone="var(--primary)">{t("Region-wide data")}</Pill>}
+        {template.data_scope === "company" && <Pill icon="ti-world" tone="var(--primary)">{t("Company-wide data")}</Pill>}
         {count === 0 && <Pill icon="ti-alert-circle" tone="var(--warn)">{t("Empty: grants nothing")}</Pill>}
         {sensitive > 0 && <Pill icon="ti-alert-triangle" tone="var(--warn)">{t("{count} sensitive", { count: sensitive })}</Pill>}
         <Pill icon="ti-briefcase" tone={template.position_count > 0 ? "var(--success)" : "var(--on-variant)"}>

@@ -8,7 +8,8 @@ import Modal from "@/components/Modal";
 import ToggleSwitch from "@/components/ToggleSwitch";
 import PermissionMatrix from "@/components/PermissionMatrix";
 import { filterCatalogueForMatrix, toggleManyInSet } from "@/lib/permissionMatrixHelpers";
-import type { PermissionCatalogueItem } from "@/types/orgStructure";
+import type { DataScope, PermissionCatalogueItem } from "@/types/orgStructure";
+import DataScopeSelect from "./DataScopeSelect";
 import type { PermissionTemplate } from "./permissionTemplateTypes";
 
 interface Props {
@@ -24,6 +25,7 @@ export default function PermissionTemplateEditor({ catalogue, template, onClose,
   const [description, setDescription] = useState(template?.description ?? "");
   const [canManageTeam, setCanManageTeam] = useState(template?.can_manage_team ?? false);
   const [canManageBranch, setCanManageBranch] = useState(template?.can_manage_branch ?? false);
+  const [dataScope, setDataScope] = useState<DataScope>(template?.data_scope ?? "default");
   const [granted, setGranted] = useState<Set<string>>(new Set(template?.permission_codenames ?? []));
   const [search, setSearch] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -50,6 +52,7 @@ export default function PermissionTemplateEditor({ catalogue, template, onClose,
       description: description.trim(),
       can_manage_team: canManageTeam,
       can_manage_branch: canManageBranch,
+      data_scope: dataScope,
       codenames: [...granted],
     };
     try {
@@ -116,6 +119,7 @@ export default function PermissionTemplateEditor({ catalogue, template, onClose,
             <ToggleSwitch checked={canManageBranch} onChange={setCanManageBranch} />
           </label>
         </div>
+        <DataScopeSelect value={dataScope} onChange={setDataScope} />
 
         <section aria-label={t("Template permissions")}>
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">

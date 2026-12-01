@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import AuditLog, Permission, Position, PositionPermission
 from apps.accounts.services_access_guards import grant_refusal, seat_permission_refusal
 from apps.accounts.services_sessions import current_holder_ids, force_relogin
+from core.access import DATA_SCOPES
 from core.permissions import has_perm as _has_perm
 from core.responses import error, get_client_ip, success
 
@@ -26,6 +27,7 @@ def _seat_payload(position: Position) -> dict:
         'codenames': codenames,
         'can_manage_team': position.can_manage_team,
         'can_manage_branch': position.can_manage_branch,
+        'data_scope': position.data_scope,
     }
 
 
@@ -53,6 +55,9 @@ class PositionPermissionsView(APIView):
         if refusal:
             return error(refusal, http_status=status.HTTP_403_FORBIDDEN)
 
+        scope = request.data.get('data_scope', position.data_scope)
+        if scope not in DATA_SCOPES:
+            return error('data_scope must be one of: ' + ', '.join(DATA_SCOPES) + '.', http_status=status.HTTP_400_BAD_REQUEST)
         codenames = request.data.get('codenames')
         if not isinstance(codenames, list) or not all(isinstance(item, str) for item in codenames):
             return error('codenames must be a list of permission codenames.', http_status=status.HTTP_400_BAD_REQUEST)
@@ -73,9 +78,10 @@ class PositionPermissionsView(APIView):
             for flag in ('can_manage_team', 'can_manage_branch'):
                 if flag in request.data:
                     setattr(position, flag, bool(request.data[flag]))
+            position.data_scope = scope
             # A seat edited by hand no longer follows its role preset; a later preset change must not overwrite it.
             position.permission_template = None
-            position.save(update_fields=['can_manage_team', 'can_manage_branch', 'permission_template', 'updated_at'])
+            position.save(update_fields=['can_manage_team', 'can_manage_branch', 'data_scope', 'permission_template', 'updated_at'])
         after = _seat_payload(position)
         if after != before:
             force_relogin(current_holder_ids(position))

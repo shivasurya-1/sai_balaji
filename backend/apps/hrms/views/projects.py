@@ -30,6 +30,7 @@ from apps.hrms.services_project_sites import (
     projects_visible_to,
     workers_at,
 )
+from core.access import branch_names_in_scope, sees_all_branches
 from core.pagination import paginate, paginated_data
 from core.permissions import HasCompletedOnboardingStatus
 from core.permissions import has_perm as _has_perm
@@ -46,9 +47,9 @@ def _can_view(user) -> bool:
 
 def _branch_in_scope(user, branch) -> bool:
     """A non-admin manager of projects may only work inside their own branch."""
-    if _has_perm(user, 'settings.edit'):
+    if sees_all_branches(user):
         return True
-    return bool(branch) and branch.branch_name.strip().lower() == (getattr(user, 'branch', '') or '').strip().lower()
+    return bool(branch) and _branch_in_scope_name(user, branch.branch_name)
 
 
 def _visible_project(user, pk):
@@ -161,7 +162,7 @@ class ProjectWorkersView(APIView):
         if not serializer.is_valid():
             return error(first_error(serializer.errors), data=serializer.errors)
         employees = serializer.validated_data['employees']
-        if not _has_perm(request.user, 'settings.edit'):
+        if not sees_all_branches(request.user):
             outside = [e for e in employees if (e.branch or '').strip().lower() != project.branch.branch_name.strip().lower()]
             if outside:
                 return error('You can only assign workers from the project\'s own branch.', http_status=status.HTTP_403_FORBIDDEN)
@@ -210,7 +211,7 @@ class EmployeeSiteHistoryView(APIView):
         if employee.pk != request.user.pk:
             if not _can_view(request.user):
                 return error(_DENIED, http_status=status.HTTP_403_FORBIDDEN)
-            if not _has_perm(request.user, 'settings.edit') and not _branch_in_scope_name(request.user, employee.branch):
+            if not sees_all_branches(request.user) and not _branch_in_scope_name(request.user, employee.branch):
                 return error('Employee not found.', http_status=status.HTTP_404_NOT_FOUND)
         rows = ProjectSiteAssignment.objects.select_related('project', 'employee').filter(employee=employee)
         page_obj, paginator = paginate(rows, request)
@@ -220,4 +221,5 @@ class EmployeeSiteHistoryView(APIView):
 
 def _branch_in_scope_name(user, branch_name: str | None) -> bool:
     own = (getattr(user, 'branch', '') or '').strip().lower()
-    return bool(own) and own == (branch_name or '').strip().lower()
+    names = {name.strip().lower() for name in (branch_names_in_scope(user) or [])} | {own}
+    return bool(own) and (branch_name or '').strip().lower() in names

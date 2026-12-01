@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from apps.accounts.services_access_guards import assignment_refusal
 
-from core.access import can_manage_team
+from core.access import SCOPE_DEFAULT, branch_scope_q, can_manage_team, data_scope, sees_all_branches
 import csv
 import io
 import logging
@@ -247,12 +247,13 @@ class EmployeeListCreateView(APIView):
             id=own_sep_request_id, employee=request.user,
         ).exclude(status=SEP_REJECTED).exists()
 
-        if _has_perm(request.user, 'settings.edit'):
+        if sees_all_branches(request.user):
             pass
-        elif can_manage_team(request.user) and not widen_for_own_separation:
+        elif (can_manage_team(request.user) and data_scope(request.user) == SCOPE_DEFAULT
+              and not widen_for_own_separation):
             qs = qs.filter(reporting_manager=request.user)
         elif request.user.branch:
-            qs = qs.filter(branch=request.user.branch)
+            qs = qs.filter(branch_scope_q(request.user, 'branch'))
         if widen_for_own_separation:
             qs = qs.exclude(reporting_manager=request.user)
 
@@ -660,18 +661,18 @@ class EmployeeStatsView(APIView):
         base_qs = User.objects.filter(is_active__in=[True, False]).exclude(employee_id='')
 
         # Same settings.edit-first precedence as EmployeeListCreateView.get() above.
-        if _has_perm(request.user, 'settings.edit'):
+        if sees_all_branches(request.user):
             pass
-        elif can_manage_team(request.user):
+        elif can_manage_team(request.user) and data_scope(request.user) == SCOPE_DEFAULT:
             base_qs = base_qs.filter(reporting_manager=request.user)
         elif request.user.branch:
-            base_qs = base_qs.filter(branch=request.user.branch)
+            base_qs = base_qs.filter(branch_scope_q(request.user, 'branch'))
 
         # branch_names/department_names always come from base_qs (ignores the
         # branch filter below) so the branch dropdown never shrinks to just
         # the currently-selected branch once one is picked.
         # An org-wide user (settings.edit) filters by ANY Company Code; scoped users keep seeing only their own.
-        branch_names = _directory_branch_names(base_qs, include_all_active=_has_perm(request.user, 'settings.edit'))
+        branch_names = _directory_branch_names(base_qs, include_all_active=sees_all_branches(request.user))
         # The legacy `department` string is blank for anyone hired onto a
         # real Position (assign_position() only back-fills it when the
         # Position's OrgUnit chain has an is_department_level ancestor,

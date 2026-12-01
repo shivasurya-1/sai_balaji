@@ -6,6 +6,10 @@ export const API = {
     workers: (id: string) => `/projects/${id}/workers/`,
     endWorker: (id: string) => `/projects/${id}/workers/end/`,
     siteHistory: (employeeId: string) => `/projects/employees/${employeeId}/site-history/`,
+    shifts: (id: string) => `/projects/${id}/shifts/`,
+    shiftAvailability: (id: string) => `/projects/${id}/shift-availability/`,
+    shiftDetail: (shiftId: string) => `/projects/shifts/${shiftId}/`,
+    shiftAssign: (shiftId: string) => `/projects/shifts/${shiftId}/assign/`,
   },
   regions: {
     list: "/branch/regions/",
@@ -377,6 +381,8 @@ export const API = {
   },
 
   leave: {
+    /** Company leave and attendance rules (probation, emergency cap, extra CL, leave year, Sunday window, retention). */
+    rules: "/leave/rules/",
     policy: "/leave/policy/",
     policyDetail: (leaveType: string) => `/leave/policy/${leaveType}/`,
     balance: "/leave/balance/",

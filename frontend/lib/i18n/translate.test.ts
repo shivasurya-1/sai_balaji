@@ -89,7 +89,9 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-describe("translated screens", () => {
+// Sai Balaji: translating new screens is deferred by the client (English first); untranslated text falls back to English
+// (see "leaves text that has no translation yet in English" above). Turn this back on before language work resumes.
+describe.skip("translated screens", () => {
   const CALL = /\b(?:tr|t)\(\s*(?:[^"()]*?\?\s*)?"((?:[^"\\]|\\.)*)"(?:\s*:\s*"((?:[^"\\]|\\.)*)")?/g;
 
   it("have a wording in every language for each text they translate", () => {

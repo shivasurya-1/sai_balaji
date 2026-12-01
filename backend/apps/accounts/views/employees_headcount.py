@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.accounts.services_headcount import get_headcount
-from core.access import can_manage_team
+from core.access import SCOPE_DEFAULT, branch_scope_q, can_manage_team, data_scope, sees_all_branches
 from core.permissions import has_perm as _has_perm
 from core.responses import error, success
 
@@ -25,12 +25,12 @@ class EmployeeHeadcountView(APIView):
         # settings.edit first, same precedence fix as EmployeeListCreateView.get() —
         # a full admin who also holds a can_manage_team position must still see
         # everyone, not just their own direct reports.
-        if _has_perm(request.user, 'settings.edit'):
+        if sees_all_branches(request.user):
             pass
-        elif can_manage_team(request.user):
+        elif can_manage_team(request.user) and data_scope(request.user) == SCOPE_DEFAULT:
             people = people.filter(reporting_manager=request.user)
         elif request.user.branch:
-            people = people.filter(branch=request.user.branch)
+            people = people.filter(branch_scope_q(request.user, 'branch'))
 
         as_of = None
         as_of_raw = request.query_params.get('as_of', '').strip()
