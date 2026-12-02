@@ -118,7 +118,7 @@ approved gets 403 on most of them.
 | Tax declaration | `GET /api/payroll/tax-declarations/schema/`, `GET` / `PATCH /api/payroll/tax-declarations/me/`, `POST /api/payroll/tax-declarations/me/submit/` |
 | Loan / advance request | `GET` / `POST /api/payroll/my-loan-requests/` `{amount, requested_installment?, reason}`; cancel `POST /api/payroll/my-loan-requests/<uuid>/cancel/` (pending only). An approved request shows `monthly_installment`. |
 
-There is no employee endpoint yet for "my loans and EMI schedule".
+There is no employee endpoint yet for "my loans and EMI schedule"; it is coming (open point 3).
 
 ### Expenses
 
@@ -190,9 +190,11 @@ Expense approval belongs to Head Office HR in Sai Balaji, so it is not in mobile
 
 1. **Mobile tokens:** decide between reading `Set-Cookie` headers and adding a mobile login that returns tokens in
    the body. Backend change, about half a day.
-2. **Push notifications:** there is no device-token endpoint yet; the app can only poll
-   `/api/notifications/unread-count/`. Needed if the app should push leave decisions.
-3. **My loans and EMIs:** there is no employee endpoint for the loan schedule; add one if the app should show it.
+2. **Push notifications:** not built yet; until then the app polls `/api/notifications/unread-count/`. The web team
+   is building the backend (device registration and Firebase sending): task 2 in `docs/WEB_TEAM_HANDOFF.md`, which
+   also lists the app's part.
+3. **My loans and EMIs:** the web team is adding `GET /api/payroll/my-loans/` and `/api/payroll/my-loans/<uuid>/`
+   (task 1 in `docs/WEB_TEAM_HANDOFF.md`). Build the screen once they land.
 4. **Baseline permissions:** confirm in Settings that every employee holds `payroll.view_own` (payslips, Form 16)
    and that Project Managers who review regularisation hold `attendance.view` and `attendance.create`.
 5. Test every screen against a test server with synthetic `@example.com` employees, never real employee data.
