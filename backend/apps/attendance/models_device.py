@@ -22,17 +22,45 @@ def _generate_api_key() -> str:
     return secrets.token_urlsafe(32)
 
 
+def normalise_mac(value: str) -> str:
+    """'78:1c:3c:b6:9:c2' or '78-1C-3C-B6-09-C2' -> '78:1C:3C:B6:09:C2'. Some devices drop the leading zero of a byte,
+    so each part is padded. Returns '' when the value is not a 6-byte MAC."""
+    parts = (value or '').strip().replace('-', ':').split(':')
+    if len(parts) != 6:
+        return ''
+    try:
+        numbers = [int(part, 16) for part in parts]
+    except ValueError:
+        return ''
+    if any(len(part) > 2 or not 0 <= n <= 255 for part, n in zip(parts, numbers)):
+        return ''
+    return ':'.join(f'{n:02X}' for n in numbers)
+
+
 class AttendanceDevice(models.Model):
     TYPE_BIOMETRIC = 'biometric'
     TYPE_KIOSK = 'kiosk'
     TYPE_MOBILE_APP = 'mobile_app'
     TYPE_CHOICES = [(TYPE_BIOMETRIC, 'Biometric'), (TYPE_KIOSK, 'Kiosk'), (TYPE_MOBILE_APP, 'Mobile app')]
 
+    # How the device talks to us. HTTP push: the device (or a site connector) POSTs to /attendance/devices/push/ with its
+    # api_key. MQTT: the device joins our MQTT broker and the `run_device_mqtt` listener reads its messages; the device is
+    # recognised by its MAC address (Petpooja Payroll thumb devices work this way).
+    PROTOCOL_HTTP_PUSH = 'http_push'
+    PROTOCOL_MQTT = 'mqtt'
+    PROTOCOL_CHOICES = [(PROTOCOL_HTTP_PUSH, 'HTTP push'), (PROTOCOL_MQTT, 'MQTT')]
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     code = models.CharField(max_length=50, unique=True)
     name = models.CharField(max_length=150)
     type = models.CharField(max_length=20, choices=TYPE_CHOICES, default=TYPE_BIOMETRIC)
     branch = models.ForeignKey('branch.Branch', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # A device at a project site serves that site's assigned workforce; a device with no project serves its branch.
+    project = models.ForeignKey('hrms.Project', on_delete=models.SET_NULL, null=True, blank=True, related_name='devices')
+    protocol = models.CharField(max_length=20, choices=PROTOCOL_CHOICES, default=PROTOCOL_HTTP_PUSH)
+    # Stored in the canonical form from `normalise_mac` (upper case, two hex digits per byte, colon separated).
+    mac_address = models.CharField(max_length=17, unique=True, null=True, blank=True)
+    firmware_version = models.CharField(max_length=30, blank=True, default='')
     serial = models.CharField(max_length=100, blank=True)
     timezone = models.CharField(max_length=50, default='Asia/Kolkata')
     api_key = models.CharField(max_length=64, unique=True, default=_generate_api_key)

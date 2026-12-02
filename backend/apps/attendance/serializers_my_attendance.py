@@ -183,6 +183,12 @@ class TodayAttendanceSerializer(serializers.Serializer):
     total_seconds   = serializers.IntegerField()
     session_seconds = serializers.IntegerField()
     date_display    = serializers.CharField()
+    # True when attendance comes only from biometric devices: the clock widgets show a note instead of a button.
+    biometric_only  = serializers.SerializerMethodField()
+
+    def get_biometric_only(self, session) -> bool:
+        from django.conf import settings
+        return settings.ATTENDANCE_BIOMETRIC_ONLY
 
 
 class StatsSerializer(serializers.Serializer):

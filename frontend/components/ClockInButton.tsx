@@ -65,6 +65,20 @@ export default function ClockInButton({ onPunchSuccess, variant = "default" }: P
     if (ok) onPunchSuccess?.();
   }
 
+  // Biometric-only installations: attendance comes from the thumb devices, so there is nothing to press here.
+  if (session?.biometric_only) {
+    if (variant === "ess") return null;
+    return (
+      <div role="status" style={{
+        display: "inline-flex", alignItems: "center", gap: 7, padding: "7px 16px", borderRadius: 6,
+        border: "1.5px solid rgba(255,255,255,0.35)", color: "#fff", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap",
+      }}>
+        <i className="ti ti-fingerprint" style={{ fontSize: 15 }} />
+        {tr("Punch on the biometric device")}
+      </div>
+    );
+  }
+
   if (variant === "ess" && isDayComplete) return null;
 
   if (variant === "ess") {

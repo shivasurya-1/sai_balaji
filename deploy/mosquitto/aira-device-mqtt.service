@@ -1,0 +1,17 @@
+# systemd unit for the HRMS device listener (copy to /etc/systemd/system/, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now aira-device-mqtt.service)
+# Adjust User, WorkingDirectory and the venv path to match aira-celery.service on this server.
+[Unit]
+Description=AIRA HRMS biometric device listener (MQTT)
+After=network-online.target mosquitto.service
+Wants=mosquitto.service
+
+[Service]
+User=aira
+WorkingDirectory=/srv/aira/backend
+ExecStart=/srv/aira/venv/bin/python manage.py run_device_mqtt
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

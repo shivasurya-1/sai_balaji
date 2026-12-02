@@ -19,6 +19,8 @@ export interface TodaySession {
   total_seconds:   number;
   session_seconds: number;
   date_display:    string;
+  /** True when attendance comes only from biometric devices: no punch button, just a note. */
+  biometric_only?: boolean;
 }
 
 export interface AttendanceStats {

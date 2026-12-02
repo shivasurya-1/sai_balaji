@@ -95,7 +95,7 @@ def _rules() -> Optional[Rules]:
 
 def is_mandatory() -> bool:
     from django.conf import settings
-    if not settings.FACE_ID_ENABLED:   # Sai Balaji: Face ID switched off; attendance comes from biometric devices
+    if not settings.FACE_ID_ENABLED or settings.ATTENDANCE_BIOMETRIC_ONLY:  # Sai Balaji: attendance comes from biometric devices
         return False
     rules = _rules()
     return bool(rules and rules.is_mandatory)

@@ -1,4 +1,13 @@
 export const API = {
+  // Biometric devices at branches and project sites — backend/apps/attendance/views/devices.py
+  devices: {
+    list: "/attendance/devices/",
+    detail: (id: string) => `/attendance/devices/${id}/`,
+    enrollments: (id: string) => `/attendance/devices/${id}/enrollments/`,
+    removeEnrollment: (id: string, enrollmentId: string) => `/attendance/devices/${id}/enrollments/${enrollmentId}/remove/`,
+    startEnrollment: (id: string, enrollmentId: string) => `/attendance/devices/${id}/enrollments/${enrollmentId}/start/`,
+    unregistered: "/attendance/devices/unregistered/",
+  },
   // Projects (sites) and their workforce — backend/apps/hrms/views/projects.py
   projects: {
     list: "/projects/",

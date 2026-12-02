@@ -41,6 +41,16 @@ REJECT_UNKNOWN_EMPLOYEE = 'unknown_employee'
 REJECT_NOT_ELIGIBLE = 'not_eligible'
 
 
+def device_serves(employee, device, on_date) -> bool:
+    """A project-site device serves the workers assigned to that project on `on_date` (unskilled labour at the site); any
+    other device serves the employees of its own branch (skilled staff at the branch office)."""
+    if device.project_id is not None:
+        from apps.hrms.services_project_sites import current_project
+        project = current_project(employee, on_date)
+        return project is not None and project.pk == device.project_id
+    return _in_device_branch(employee, device)
+
+
 def _in_device_branch(employee, device) -> bool:
     """A device only serves the employees of the branch it is assigned to. A device with no branch serves nobody."""
     branch = device.branch
@@ -87,8 +97,12 @@ def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:
         if employee is None:
             results.append(_reject(device, row, device_time, skew_seconds, internal='unknown_employee', told=REJECT_UNKNOWN_EMPLOYEE))
             continue
-        if not _in_device_branch(employee, device):
-            reason = 'device_has_no_branch' if device.branch is None else 'wrong_branch'
+        punch_date = (timezone.localtime(device_time) if timezone.is_aware(device_time) else device_time).date()
+        if not device_serves(employee, device, punch_date):
+            if device.project_id is not None:
+                reason = 'not_assigned_to_project'
+            else:
+                reason = 'device_has_no_branch' if device.branch is None else 'wrong_branch'
             results.append(_reject(device, row, device_time, skew_seconds, internal=reason, told=REJECT_UNKNOWN_EMPLOYEE))
             continue
         if not employee.is_active:

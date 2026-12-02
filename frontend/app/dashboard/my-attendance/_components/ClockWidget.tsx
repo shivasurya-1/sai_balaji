@@ -124,7 +124,18 @@ export default function ClockWidget() {
           </div>
         </div>
 
-        {isDayComplete ? (
+        {session?.biometric_only ? (
+          <div
+            role="status"
+            style={{
+              width: "100%", minHeight: 44, borderRadius: 8, marginBottom: 16, boxSizing: "border-box", padding: "8px 12px",
+              background: "var(--bg-mid)", color: "var(--on-variant)", fontSize: 13, fontWeight: 600,
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 8, textAlign: "center",
+            }}
+          >
+            <i className="ti ti-fingerprint" /> {tr("Attendance is recorded on the biometric device")}
+          </div>
+        ) : isDayComplete ? (
           <div
             role="status"
             style={{

@@ -17,6 +17,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Optional
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -32,6 +33,8 @@ from apps.attendance.models import (
 )
 
 logger = logging.getLogger(__name__)
+
+BIOMETRIC_ONLY_MESSAGE = 'Attendance is recorded on the biometric device. Please punch on the thumb device.'
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -170,6 +173,10 @@ class PunchService:
         """
         from apps.attendance.services_geofencing import GeofencingService
         from apps.attendance.services_face_matching import FaceVerificationBlockedError, FaceVerificationService
+
+        # ── Biometric-only installations: every self-service punch (web, app, face, voice) is refused ──
+        if settings.ATTENDANCE_BIOMETRIC_ONLY:
+            raise PermissionError(BIOMETRIC_ONLY_MESSAGE)
 
         now        = timezone.now()
         today      = timezone.localdate()   # IST calendar date — not now.date() (UTC)

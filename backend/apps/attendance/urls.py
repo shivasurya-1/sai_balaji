@@ -3,6 +3,14 @@ from django.conf import settings
 from django.urls import path
 
 from apps.attendance.views_device import DevicePunchPushView
+from apps.attendance.views.devices import (
+    DeviceDetailView,
+    DeviceEnrollmentListCreateView,
+    DeviceEnrollmentRemoveView,
+    DeviceEnrollmentStartView,
+    DeviceListCreateView,
+    UnregisteredDeviceListView,
+)
 from apps.attendance.views.timesheets import (
     MyTimesheetSubmitView,
     MyTimesheetView,
@@ -150,6 +158,16 @@ urlpatterns = [
 
     # ── Phase 6B Task E.3 — device punch push ──────────────────────────────
     path('devices/push/', DevicePunchPushView.as_view(), name='attendance-device-push'),
+
+    # ── Settings → Biometric Devices (settings.view / settings.edit) ───────
+    path('devices/',                 DeviceListCreateView.as_view(),         name='attendance-device-list'),
+    path('devices/unregistered/',    UnregisteredDeviceListView.as_view(),   name='attendance-device-unregistered'),
+    path('devices/<uuid:pk>/',       DeviceDetailView.as_view(),             name='attendance-device-detail'),
+    path('devices/<uuid:pk>/enrollments/', DeviceEnrollmentListCreateView.as_view(), name='attendance-device-enrollments'),
+    path('devices/<uuid:pk>/enrollments/<uuid:enrollment_pk>/remove/', DeviceEnrollmentRemoveView.as_view(),
+         name='attendance-device-enrollment-remove'),
+    path('devices/<uuid:pk>/enrollments/<uuid:enrollment_pk>/start/', DeviceEnrollmentStartView.as_view(),
+         name='attendance-device-enrollment-start'),
 ]
 
 # Sai Balaji: Face ID registration, review and capture only when FACE_ID_ENABLED (attendance is biometric-device only).

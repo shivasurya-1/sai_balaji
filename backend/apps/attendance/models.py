@@ -2147,5 +2147,6 @@ class WeeklyTimesheetSubmission(models.Model):
 # ─── Phase 6B — shifts, devices, geofences (additive) ──────────────────────
 from apps.attendance.models_shift import Shift  # noqa: E402,F401
 from apps.attendance.models_device import AttendanceDevice, DevicePunchLog  # noqa: E402,F401
+from apps.attendance.models_device_enrollment import DeviceEnrollment, DeviceInboxMessage  # noqa: E402,F401
 from apps.attendance.models_geofence import Geofence  # noqa: E402,F401
 from apps.attendance.models_timesheet import Timesheet, TimesheetEntry, TimesheetEvent, TimesheetLine  # noqa: E402,F401

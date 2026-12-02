@@ -341,7 +341,34 @@ ASSESSMENTS_ENABLED = env.bool('ASSESSMENTS_ENABLED', default=False)   # candida
 FACE_ID_ENABLED     = env.bool('FACE_ID_ENABLED', default=False)       # Face ID registration and face punch-in
 TIMESHEETS_ENABLED  = env.bool('TIMESHEETS_ENABLED', default=False)    # weekly project timesheets and Work Status
 
+# Attendance only from biometric devices: web, mobile-app, face and voice punch-in are refused and their buttons hidden.
+# HR corrections and regularisation still work. Turn off to bring self-service punching back; no code change needed.
+ATTENDANCE_BIOMETRIC_ONLY = env.bool('ATTENDANCE_BIOMETRIC_ONLY', default=False)
+
+# The biometric devices POST punches to /push_punch_data with a fixed `access_token` header baked into the firmware.
+# Set this to that token to reject anything else; leave blank to accept any token (the device is still identified by its
+# MAC). The token is a shared secret, not per-device, so it lives here rather than on each device row.
+DEVICE_PUNCH_ACCESS_TOKEN = env('DEVICE_PUNCH_ACCESS_TOKEN', default='')
+
+# MQTT broker the biometric devices connect to; read by `manage.py run_device_mqtt` (blank host = listener disabled).
+DEVICE_MQTT_HOST     = env('DEVICE_MQTT_HOST', default='')
+DEVICE_MQTT_PORT     = env.int('DEVICE_MQTT_PORT', default=1883)
+DEVICE_MQTT_USERNAME = env('DEVICE_MQTT_USERNAME', default='')
+DEVICE_MQTT_PASSWORD = env('DEVICE_MQTT_PASSWORD', default='')
+
+# Fingerprint enrolment from our own server (see apps/attendance/services_device_enroll.py). The device unlocks its
+# configuration with a fixed key the vendor's app also sends; put that value here (never commit the real one). The
+# OrgID is the account number the devices belong to. Both come from a capture of the vendor app enrolling once, and
+# must be confirmed against the live device before enrolment-from-HRMS is used in production.
+DEVICE_ENROLL_CONFIG_KEY = env('DEVICE_ENROLL_CONFIG_KEY', default='')
+DEVICE_ORG_ID            = env('DEVICE_ORG_ID', default='')
+
 CELERY_BEAT_SCHEDULE = {
+    # Daily 02:30 IST - biometric retention: enrolments removed over a year ago and old device inbox messages.
+    'purge-device-records': {
+        'task':     'apps.attendance.tasks.purge_device_records',
+        'schedule': crontab(hour=2, minute=30),
+    },
     # Daily 02:15 IST - extra casual leave for the pay period that just ended, from present days (LeaveRuleSettings).
     # Daily 03:30 IST - delete biometric data kept past the retention period after an exit or a cancelled device.
     'purge-expired-biometric-data': {

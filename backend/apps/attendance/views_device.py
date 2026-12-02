@@ -11,6 +11,7 @@ from datetime import datetime
 
 from rest_framework import status
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.responses import error, success
@@ -48,3 +49,28 @@ class DevicePunchPushView(APIView):
         from apps.attendance.services_device_push import push_punches
         results = push_punches(device, parsed_rows)
         return success('Punches processed.', data={'results': [r.as_dict() for r in results]})
+
+
+class PetpoojaPunchIngestView(APIView):
+    """Receives punches the biometric devices POST over HTTPS to /push_punch_data (their own JSON shape, not ours).
+
+    The device is identified by the MAC inside each record; the firmware's fixed `access_token` header is checked only
+    when DEVICE_PUNCH_ACCESS_TOKEN is configured. Always answers 200 with a short JSON body so the device marks the
+    punch as sent and does not keep retrying."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        from django.conf import settings
+
+        expected = settings.DEVICE_PUNCH_ACCESS_TOKEN
+        if expected and request.headers.get('access_token', '') != expected:
+            return Response({'status': False, 'message': 'unauthorized'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        records = request.data
+        if not isinstance(records, list):
+            return Response({'status': False, 'message': 'expected a list'}, status=status.HTTP_400_BAD_REQUEST)
+
+        from apps.attendance.services_device_http import ingest_punch_records
+        result = ingest_punch_records(records)
+        return Response({'status': True, 'message': 'success', 'summary': result.as_dict()})

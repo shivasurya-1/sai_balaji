@@ -216,4 +216,14 @@ def purge_expired_biometric_data(self):
         return purge()
     except Exception as exc:
         logger.error('purge_expired_biometric_data error: %s', exc, exc_info=True)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def purge_device_records(self):
+    """Daily biometric-data retention: see the purge_device_records management command."""
+    from django.core.management import call_command
+    try:
+        call_command('purge_device_records')
+    except Exception as exc:
+        logger.error('purge_device_records failed: %s', exc, exc_info=True)
         raise self.retry(exc=exc)

@@ -1,0 +1,9 @@
+# Copy to /etc/mosquitto/hrms-devices.acl and replace the user names.
+# The HRMS listener reads everything and may send commands to the devices.
+user <listener-user>
+topic readwrite #
+
+# The devices publish heartbeats/punches and read their own command topic.
+user <device-user>
+topic write Petpooja_Payroll/#
+topic read +/+/input

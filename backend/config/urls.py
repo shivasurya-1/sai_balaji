@@ -3,6 +3,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include
 
+from apps.attendance.views_device import PetpoojaPunchIngestView
 from apps.platform_core.views_health import HealthCheckView
 
 # A malformed id or token under /api/ gets a JSON "not found" message instead of an HTML page (see config/exceptions.py).
@@ -11,6 +12,8 @@ handler404 = 'config.exceptions.json_page_not_found'
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('health/', HealthCheckView.as_view(), name='health-check'),
+    # Biometric thumb devices POST punches here over HTTPS (no trailing slash: the firmware calls exactly this path).
+    path('push_punch_data', PetpoojaPunchIngestView.as_view(), name='device-punch-ingest'),
     path('api/', include('apps.accounts.urls')),
     path('api/branch/', include('apps.branch.urls')),
     path('api/announcements/', include('apps.announcements.urls')),
