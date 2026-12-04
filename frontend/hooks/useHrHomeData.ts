@@ -5,6 +5,7 @@ import { useAnyPermission, usePermission } from "@/hooks/usePermission";
 import { useApprovalOverview } from "@/hooks/useApprovalOverview";
 import { useDashboardOverview } from "@/hooks/useDashboardOverview";
 import { API } from "@/lib/api/endpoints";
+import { FEATURES } from "@/lib/features";
 import { pendingApprovalsForMe, pendingRequestRows, type PendingRequestRow } from "@/lib/hrHome";
 import type { DashboardOverview } from "@/types/dashboard";
 import type { NotificationListResponse } from "@/types/notifications";
@@ -40,7 +41,8 @@ export function useHrHomeData(): HrHomeData {
   const overview = useDashboardOverview();
 
   const canApproveTeam = useAnyPermission("leave.approve", "expenses.approve", "attendance.create", "separation.approve");
-  const canApproveFace = usePermission("facial_recognition.approve");
+  const mayApproveFace = usePermission("facial_recognition.approve");
+  const canApproveFace = FEATURES.faceId && mayApproveFace;   // Sai Balaji: Face ID switched off (lib/features.ts)
   const approvals = useApprovalOverview({ includeTeam: canApproveTeam, includeFace: canApproveFace });
   const input = { team: canApproveTeam ? approvals.team : null, face: canApproveFace ? approvals.faceVisible : null };
 

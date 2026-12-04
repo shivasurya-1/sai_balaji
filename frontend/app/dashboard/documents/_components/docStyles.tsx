@@ -1,12 +1,15 @@
 // Extra look for the Document Center (clickable stat tiles, view switch, list rows, "new" chip). Scoped under .dx-*.
 const DOC_CSS = `
 .dx-stat{position:relative;overflow:hidden;text-align:left;font:inherit;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
-.dx-stat::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--dx-accent)}
-.dx-stat:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(76,29,149,.10)}
-.dx-stat.is-on{border-color:var(--dx-accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--dx-accent) 16%,transparent)}
+.dx-stat:hover{border-color:color-mix(in srgb,var(--primary) 35%,var(--outline-v))!important;box-shadow:0 6px 18px rgba(76,29,149,.07)}
+.dx-stat.is-on{border-color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 4%,var(--surface))!important}
+.dx-panel{background:var(--surface,#fff);border:1px solid var(--outline-v);border-radius:16px;padding:16px 18px 18px}
+.dx-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--outline-v)}
+.dx-panel .dx-list{border-radius:12px}
+.dx-panel .dc-search-wrap .field-input{height:36px}
 .dx-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-left:auto}
-.dx-select{padding:7px 10px;border:1px solid var(--outline-v);border-radius:10px;background:var(--surface,#fff);color:var(--on-bg);font:inherit;font-size:12.5px}
-.dx-views{display:inline-flex;padding:3px;border:1px solid var(--outline-v);border-radius:10px;background:var(--surface,#fff)}
+.dx-select{height:36px;padding:0 10px;border:1px solid var(--outline-v);border-radius:10px;background:var(--surface,#fff);color:var(--on-bg);font:inherit;font-size:12.5px}
+.dx-views{display:inline-flex;height:36px;box-sizing:border-box;padding:2px;border:1px solid var(--outline-v);border-radius:10px;background:var(--surface,#fff)}
 .dx-views button{display:inline-flex;align-items:center;justify-content:center;width:34px;height:30px;border:none;border-radius:8px;background:none;font-size:16px;color:var(--on-variant);cursor:pointer}
 .dx-views button.is-on{background:var(--primary);color:var(--on-primary,#fff)}
 .dx-new{display:inline-block;padding:1px 8px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.04em;color:#fff;background:#16a34a}
