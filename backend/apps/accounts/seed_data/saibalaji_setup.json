@@ -1,0 +1,39 @@
+{
+  "company": {
+    "company_name": "Sai Balaji Infra (India) Pvt Ltd",
+    "address": "Plot No. 135, Sai Balaji Heights, Laxmi Nagar, Miyapur, Hyderabad, Telangana 500049",
+    "city": "Hyderabad"
+  },
+  "branches": [
+    {"branch_name": "Bengaluru Branch", "state": "Karnataka", "city": "Bengaluru", "address": "Branch office, Bengaluru, Karnataka"},
+    {"branch_name": "Mumbai Branch", "state": "Maharashtra", "city": "Mumbai", "address": "Branch office, Mumbai, Maharashtra"},
+    {"branch_name": "Pune Branch", "state": "Maharashtra", "city": "Pune", "address": "Branch office, Pune, Maharashtra"},
+    {"branch_name": "Visakhapatnam Branch", "state": "Andhra Pradesh", "city": "Visakhapatnam", "address": "Branch office, Visakhapatnam, Andhra Pradesh"},
+    {"branch_name": "Gurugram Branch", "state": "Haryana", "city": "Gurugram", "address": "Branch office, Gurugram, Haryana"},
+    {"branch_name": "Power Control LLP Hyderabad", "state": "Telangana", "city": "Hyderabad", "address": "Panel manufacturing unit, Hyderabad, Telangana"}
+  ],
+  "departments": {
+    "parent_path": ["Sai Balaji Group"],
+    "units": [
+      {"name": "Bengaluru Branch", "children": [
+        {"name": "Projects"}, {"name": "Site Execution"}, {"name": "QS & Billing"}, {"name": "Purchase & Stores"}, {"name": "Branch Admin & Accounts"}
+      ]},
+      {"name": "Mumbai Branch", "children": [
+        {"name": "Projects"}, {"name": "Site Execution"}, {"name": "QS & Billing"}, {"name": "Purchase & Stores"}, {"name": "Branch Admin & Accounts"}
+      ]},
+      {"name": "Pune Branch", "children": [
+        {"name": "Projects"}, {"name": "Site Execution"}, {"name": "QS & Billing"}, {"name": "Branch Admin & Accounts"}
+      ]},
+      {"name": "Visakhapatnam Branch", "children": [
+        {"name": "Site Execution"}, {"name": "QS & Billing"}, {"name": "Branch Admin & Accounts"}
+      ]},
+      {"name": "Gurugram Branch", "children": [
+        {"name": "Site Execution"}, {"name": "Branch Admin & Accounts"}
+      ]},
+      {"name": "Power Control LLP Hyderabad", "children": [
+        {"name": "Design & Engineering"}, {"name": "Production"}, {"name": "Quality & Testing"},
+        {"name": "Sales & Marketing"}, {"name": "Stores & Dispatch"}, {"name": "Accounts & Admin"}
+      ]}
+    ]
+  }
+}

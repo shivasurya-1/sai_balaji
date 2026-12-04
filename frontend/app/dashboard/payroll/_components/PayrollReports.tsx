@@ -8,6 +8,7 @@ import { API } from "@/lib/api/endpoints";
 import clientApi from "@/lib/clientApi";
 import type { PayrollCycle } from "@/types/payroll";
 import { cyclePeriodLabel } from "./payrollDashboardShared";
+import EcrPreflightCard from "./EcrPreflightCard";
 
 interface PagedResponse<T> { results: T[]; count: number; }
 interface Branch { id: string; branch_name: string; branch_code: string; }
@@ -17,7 +18,7 @@ interface Branch { id: string; branch_name: string; branch_code: string; }
 // show a clear reason, not to duplicate any business logic.
 const ECR_READY_STATUSES = ["payslips_generated", "query_window_open", "paid", "closed"];
 
-type EcrFormat = "xlsx" | "pdf" | "txt";
+type ExportFormat = "xlsx" | "pdf" | "txt" | "esic_portal" | "esic_recon";
 
 // Same chevron artwork as .field-select in globals.css — these two selects
 // sit inside a transparent/borderless .search-bar pill (their own icon
@@ -45,7 +46,7 @@ export default function PayrollReports() {
   const t = useT();
   const [selectedCycle, setSelectedCycle] = useState<string>("");
   const [selectedBranch, setSelectedBranch] = useState<string>("");
-  const [downloadingFormat, setDownloadingFormat] = useState<EcrFormat | null>(null);
+  const [downloadingFormat, setDownloadingFormat] = useState<ExportFormat | null>(null);
   const [dlError, setDlError] = useState<string | null>(null);
 
   const { data: cyclesPage } = useFetch<PagedResponse<PayrollCycle>>(API.payroll.cycles);
@@ -65,13 +66,15 @@ export default function PayrollReports() {
   // filename pattern — now shared by both formats, since the backend
   // exposes the Excel and PDF ECR files as two sibling endpoints returning
   // the same kind of file blob.
-  const downloadEcr = useCallback(async (format: EcrFormat) => {
+  const downloadExport = useCallback(async (format: ExportFormat) => {
     if (!cycle) return;
     setDownloadingFormat(format);
     setDlError(null);
     try {
       const url = format === "pdf" ? API.payroll.cycleEcrPdf(cycle.id)
         : format === "txt" ? API.payroll.cycleEcrText(cycle.id)
+        : format === "esic_portal" ? API.payroll.cycleEsicPortal(cycle.id)
+        : format === "esic_recon" ? API.payroll.cycleEsic(cycle.id)
         : API.payroll.cycleEcr(cycle.id);
       const response = await clientApi.get(url, { responseType: "blob" });
       const blobUrl = URL.createObjectURL(response.data as Blob);
@@ -79,15 +82,16 @@ export default function PayrollReports() {
       link.href  = blobUrl;
       const per    = cyclePeriodLabel(cycle, "short").replace(" ", "_");
       const branch = (cycle.branch_name ?? "All").replace(/ /g, "_");
-      link.download = `ECR_${per}_${branch}.${format}`;
+      link.download = format === "esic_portal"
+        ? `ESIC_Portal_${per}_${branch}.xlsx`
+        : format === "esic_recon"
+          ? `ESIC_Challan_${per}_${branch}.xlsx`
+          : `ECR_${per}_${branch}.${format}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(blobUrl);
     } catch (err: unknown) {
-      // responseType: "blob" means an error response's JSON body arrives as
-      // a Blob too — read as text and parsed manually to surface e.g. the
-      // text export's "employees have no UAN on file" validation message.
       const blob = (err as { response?: { data?: Blob } })?.response?.data;
       let msg: string | undefined;
       if (blob instanceof Blob) {
@@ -96,8 +100,7 @@ export default function PayrollReports() {
           msg = parsed?.message;
         } catch { /* non-JSON error body — fall through to the generic message */ }
       }
-      const formatLabel = format === "pdf" ? t("PDF") : format === "txt" ? t("text file") : t("Excel");
-      setDlError(msg || t("Failed to download ECR {format}. Please try again.", { format: formatLabel }));
+      setDlError(msg || t("Failed to download report. Please try again."));
     } finally {
       setDownloadingFormat(null);
     }
@@ -163,61 +166,104 @@ export default function PayrollReports() {
         </div>
       )}
 
-      {/* ECR Export */}
-      <div className="card" style={{ maxWidth: 560 }}>
-        <div style={{ padding: "16px 20px" }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
-            <div style={{ width: 40, height: 40, borderRadius: "var(--radius)", background: "color-mix(in srgb, var(--brand) 10%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-              <i className="ti ti-building-bank" style={{ fontSize: 20, color: "var(--primary)" }} />
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 600, marginBottom: 4 }}>{t("ECR (Electronic Challan-cum-Return)")}</div>
-              <div style={{ fontSize: 12, color: "var(--on-variant)", lineHeight: 1.5, marginBottom: 12 }}>
-                {t("Export ECR file for EPFO submission")}
+      {/* Statutory Filing Cards */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+        {/* ECR Export */}
+        <div className="card">
+          <div style={{ padding: "16px 20px" }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
+              <div style={{ width: 40, height: 40, borderRadius: "var(--radius)", background: "color-mix(in srgb, var(--brand) 10%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <i className="ti ti-building-bank" style={{ fontSize: 20, color: "var(--primary)" }} />
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  disabled={!canDownloadEcr || downloadingFormat !== null}
-                  onClick={() => downloadEcr("pdf")}
-                  title={
-                    !cycle ? t("Select a period to export.")
-                    : !canDownloadEcr ? t("ECR is only available once payslips have been generated for this period.")
-                    : undefined
-                  }
-                >
-                  {downloadingFormat === "pdf"
-                    ? <><i className="ti ti-loader-2" style={{ animation: "spin 1s linear infinite" }} /> {t("Exporting…")}</>
-                    : <><i className="ti ti-file-type-pdf" /> {t("Export PDF")}</>}
-                </button>
-                <button
-                  className="btn btn-filled btn-sm"
-                  disabled={!canDownloadEcr || downloadingFormat !== null}
-                  onClick={() => downloadEcr("xlsx")}
-                  title={
-                    !cycle ? t("Select a period to export.")
-                    : !canDownloadEcr ? t("ECR is only available once payslips have been generated for this period.")
-                    : undefined
-                  }
-                >
-                  {downloadingFormat === "xlsx"
-                    ? <><i className="ti ti-loader-2" style={{ animation: "spin 1s linear infinite" }} /> {t("Exporting…")}</>
-                    : <><i className="ti ti-table-export" /> {t("Export Excel")}</>}
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  disabled={!canDownloadEcr || downloadingFormat !== null}
-                  onClick={() => downloadEcr("txt")}
-                  title={
-                    !cycle ? t("Select a period to export.")
-                    : !canDownloadEcr ? t("ECR is only available once payslips have been generated for this period.")
-                    : t("EPFO Unified Portal ECR upload file (#~# delimited .txt)")
-                  }
-                >
-                  {downloadingFormat === "txt"
-                    ? <><i className="ti ti-loader-2" style={{ animation: "spin 1s linear infinite" }} /> {t("Exporting…")}</>
-                    : <><i className="ti ti-file-text" /> {t("Export Text (EPFO Upload)")}</>}
-                </button>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>{t("EPFO ECR (Electronic Challan-cum-Return)")}</div>
+                <div style={{ fontSize: 12, color: "var(--on-variant)", lineHeight: 1.5, marginBottom: 12 }}>
+                  {t("Export ECR file and Challan summary for EPFO Unified Portal submission")}
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    disabled={!canDownloadEcr || downloadingFormat !== null}
+                    onClick={() => downloadExport("pdf")}
+                    title={
+                      !cycle ? t("Select a period to export.")
+                      : !canDownloadEcr ? t("ECR is only available once payslips have been generated for this period.")
+                      : undefined
+                    }
+                  >
+                    {downloadingFormat === "pdf"
+                      ? <><i className="ti ti-loader-2" style={{ animation: "spin 1s linear infinite" }} /> {t("Exporting…")}</>
+                      : <><i className="ti ti-file-type-pdf" /> {t("Export PDF")}</>}
+                  </button>
+                  <button
+                    className="btn btn-filled btn-sm"
+                    disabled={!canDownloadEcr || downloadingFormat !== null}
+                    onClick={() => downloadExport("xlsx")}
+                    title={
+                      !cycle ? t("Select a period to export.")
+                      : !canDownloadEcr ? t("ECR is only available once payslips have been generated for this period.")
+                      : undefined
+                    }
+                  >
+                    {downloadingFormat === "xlsx"
+                      ? <><i className="ti ti-loader-2" style={{ animation: "spin 1s linear infinite" }} /> {t("Exporting…")}</>
+                      : <><i className="ti ti-table-export" /> {t("Export Excel")}</>}
+                  </button>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    disabled={!canDownloadEcr || downloadingFormat !== null}
+                    onClick={() => downloadExport("txt")}
+                    title={
+                      !cycle ? t("Select a period to export.")
+                      : !canDownloadEcr ? t("ECR is only available once payslips have been generated for this period.")
+                      : t("EPFO Unified Portal ECR upload file (#~# delimited .txt)")
+                    }
+                  >
+                    {downloadingFormat === "txt"
+                      ? <><i className="ti ti-loader-2" style={{ animation: "spin 1s linear infinite" }} /> {t("Exporting…")}</>
+                      : <><i className="ti ti-file-text" /> {t("Export Text (EPFO Upload)")}</>}
+                  </button>
+                </div>
+                <EcrPreflightCard cycleId={canDownloadEcr && cycle ? cycle.id : null} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ESIC Export */}
+        <div className="card">
+          <div style={{ padding: "16px 20px" }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
+              <div style={{ width: 40, height: 40, borderRadius: "var(--radius)", background: "color-mix(in srgb, var(--info) 12%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <i className="ti ti-shield-check" style={{ fontSize: 20, color: "var(--info)" }} />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 600, marginBottom: 4 }}>{t("ESIC Monthly Contribution")}</div>
+                <div style={{ fontSize: 12, color: "var(--on-variant)", lineHeight: 1.5, marginBottom: 12 }}>
+                  {t("Download the official 6-column ESIC Unified Portal upload template or the internal reconciliation sheet")}
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    className="btn btn-filled btn-sm"
+                    disabled={!canDownloadEcr || downloadingFormat !== null}
+                    onClick={() => downloadExport("esic_portal")}
+                    title={!cycle ? t("Select a period to export.") : t("Official 6-column ESIC Unified Portal Excel format")}
+                  >
+                    {downloadingFormat === "esic_portal"
+                      ? <><i className="ti ti-loader-2" style={{ animation: "spin 1s linear infinite" }} /> {t("Exporting…")}</>
+                      : <><i className="ti ti-upload" /> {t("ESIC Portal Upload (.xlsx)")}</>}
+                  </button>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    disabled={!canDownloadEcr || downloadingFormat !== null}
+                    onClick={() => downloadExport("esic_recon")}
+                    title={!cycle ? t("Select a period to export.") : t("Detailed ESIC reconciliation sheet with employee & employer splits")}
+                  >
+                    {downloadingFormat === "esic_recon"
+                      ? <><i className="ti ti-loader-2" style={{ animation: "spin 1s linear infinite" }} /> {t("Exporting…")}</>
+                      : <><i className="ti ti-table-export" /> {t("Reconciliation (.xlsx)")}</>}
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -105,9 +105,6 @@ export default function SeparationDetailPage({ params }: { params: Promise<{ id:
         <p style={{ fontSize: 13, color: "var(--on-variant)", marginBottom: 16 }}>
           {error || t("No separation request exists with ID {id}.", { id })}
         </p>
-        <Link href="/dashboard/separation" className="btn btn-filled">
-          <i className="ti ti-arrow-left" /> {t("Back to Separation & Exit")}
-        </Link>
       </div>
     );
   }

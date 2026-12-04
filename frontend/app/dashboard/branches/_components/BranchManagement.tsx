@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
-import { usePermission } from "@/hooks/usePermission";
+import { useAnyPermission, usePermission } from "@/hooks/usePermission";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { isUnrestrictedUser } from "@/lib/auth";
 import Modal from "@/components/Modal";
@@ -11,7 +11,7 @@ import { useT } from "@/hooks/useI18n";
 import { tr } from "@/lib/i18n/tr";
 import type { GSTRegistration } from "@/types/company";
 import {
-  type StateObj, type CityObj, type Branch, type BranchStats, type BranchDistribution,
+  type StateObj, type CityObj, type RegionObj, type Branch, type BranchStats, type BranchDistribution,
   type Envelope, type Paginated, type BranchAdminSeat, type ApiEmployeeOption, type LeaderForm, type BranchForm, type CurrentBranchAdmin,
   EMPTY_LEADER, EMPTY_BRANCH_FORM, branchToForm, isLeaderActive, EMAIL_RE, OTHER_CITY, BRANCH_NAME_RE, CITY_NAME_RE,
 } from "./_data";
@@ -20,14 +20,19 @@ import { loadBranchAdminOptions } from "./branchAdminOptions";
 import BranchCard from "./BranchCard";
 import EmployeeDistributionChart from "./EmployeeDistributionChart";
 import { TransferConfirmModal, HqConfirmModal, DeleteConfirmModal, type TransferConfirmState } from "./BranchConfirmModals";
+import RegionsModal from "./RegionsModal";
+import PageTitle from "@/components/shared/PageTitle";
 
 export default function BranchManagement() {
   const t = useT();
   const user      = useCurrentUser();
   const canEdit   = usePermission("settings.edit");
+  const canManageRegions = useAnyPermission("regions.manage", "settings.edit");
   const isHrAdmin = !isUnrestrictedUser(user) && !!user?.branch;
 
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [regions, setRegions] = useState<RegionObj[]>([]);
+  const [regionsOpen, setRegionsOpen] = useState(false);
   const [stats, setStats] = useState<BranchStats>({ total_branches: 0, total_employees: 0, total_active_branches: 0, total_inactive_branches: 0, total_cities: 0 });
   const [distribution, setDistribution] = useState<BranchDistribution[]>([]);
   
@@ -101,6 +106,10 @@ export default function BranchManagement() {
       clientApi
         .get<Envelope<Paginated<GSTRegistration>>>(API.settings.gstRegistrations.list, { params: { page_size: 100 } })
         .then(res => setGstRegistrations(res.data.data?.results ?? []))
+        .catch(() => {});
+      clientApi
+        .get<Envelope<Paginated<RegionObj>>>(API.regions.list, { params: { page_size: 100 } })
+        .then(res => setRegions(res.data.data?.results ?? []))
         .catch(() => {});
     } catch (err: unknown) {
       const e = err as { message?: string };
@@ -309,6 +318,7 @@ export default function BranchManagement() {
       branch_name:    editForm.branch_name.trim(),
       address:        editForm.address.trim(),
       state:          editForm.state,
+      region:         editForm.region ? Number(editForm.region) : null,
       gst_registration: editForm.gst_registration || null,
       status:         editForm.status,
       is_headquarter: editForm.is_headquarter,
@@ -514,13 +524,17 @@ export default function BranchManagement() {
   return (
     <>
       <div className="page-header">
-        <div>
-          <h1 className="page-title">{t("Company Codes")}</h1>
-          <p className="page-sub">{isHrAdmin ? t("Your Company Code details") : t("Manage all Company Code locations")}</p>
-        </div>
-        {canEdit && (
+        <PageTitle icon="branches" title={t("Company Codes")}
+          sub={isHrAdmin ? t("Your Company Code details") : t("Manage all Company Code locations")} />
+        {(canEdit || canManageRegions) && (
           <div className="page-actions">
-            <button className="btn btn-filled" onClick={() => {
+            {canManageRegions && (
+              <button type="button" className="btn btn-ghost" onClick={() => setRegionsOpen(true)}>
+                <i className="ti ti-map-2" /> {t("Manage Regions")}
+              </button>
+            )}
+            {canEdit && (
+              <button className="btn btn-filled" onClick={() => {
               setSaveError(null);
               setModalMode("add");
               setFieldErrors({});
@@ -543,6 +557,7 @@ export default function BranchManagement() {
             }}>
               <i className="ti ti-plus" /> {t("Add Company Code")}
             </button>
+            )}
           </div>
         )}
       </div>
@@ -662,6 +677,7 @@ export default function BranchManagement() {
                 errors={fieldErrors}
                 states={states}
                 cities={cities}
+                regions={regions}
                 citiesLoading={citiesLoading}
                 codeLoading={codeLoading}
                 newCityName={newCityName}
@@ -686,6 +702,19 @@ export default function BranchManagement() {
 
       {hqConfirm && (
         <HqConfirmModal onClose={() => setHqConfirm(false)} onConfirm={doSave} />
+      )}
+
+      {regionsOpen && (
+        <RegionsModal
+          regions={regions}
+          onClose={() => setRegionsOpen(false)}
+          onChanged={() => {
+            clientApi
+              .get<Envelope<Paginated<RegionObj>>>(API.regions.list, { params: { page_size: 100 } })
+              .then(res => setRegions(res.data.data?.results ?? []))
+              .catch(() => {});
+          }}
+        />
       )}
 
       {deleteConfirm && (

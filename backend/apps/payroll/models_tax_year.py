@@ -17,6 +17,7 @@ Task G goes without touching the live engine.
 """
 import uuid
 
+from django.conf import settings
 from django.db import models
 
 
@@ -48,8 +49,15 @@ class TaxYearConfig(models.Model):
     rebate_threshold = models.DecimalField(max_digits=12, decimal_places=2)
     standard_deduction = models.DecimalField(max_digits=12, decimal_places=2)
     cess_rate = models.DecimalField(max_digits=5, decimal_places=4, default=0.04)
+    surcharge_slabs = models.JSONField(
+        default=list, blank=True,
+        help_text='Optional annual surcharge tiers: [{"min": "5000000", "max": "10000000", "rate": "0.10"}].',
+    )
     source_citation = models.CharField(max_length=200, blank=True)
     is_default = models.BooleanField(default=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

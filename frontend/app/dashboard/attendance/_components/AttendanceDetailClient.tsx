@@ -18,6 +18,8 @@ import WeeklyOffAssignmentTab from "./WeeklyOffAssignmentTab";
 import { buildAttendanceSearch, parseAttendanceLocation, type AttendanceTabId } from "./attendanceTabs";
 import { useAfterMount } from "@/hooks/useAfterMount";
 import { useT } from "@/hooks/useI18n";
+import PageTitle from "@/components/shared/PageTitle";
+import { usePageBack } from "@/hooks/usePageBack";
 
 type TabId = AttendanceTabId;
 
@@ -27,6 +29,8 @@ function todayLabel(): string {
 
 export default function AttendanceDetailClient({ initialTab, onBack }: { initialTab?: string; onBack?: () => void }) {
   const t = useT();
+  // The layout's Back (the page's only one) returns to the overview while this view is open.
+  usePageBack(onBack);
   const today = useAfterMount(todayLabel, "");  // the viewer's own date, after mount: the server's clock may differ
   const [active, setActive]       = useState<TabId>(() => parseAttendanceLocation(initialTab ? `?tab=${initialTab}` : "").tab);
   const [viewMode, setViewMode]   = useState<"team" | "employee">("team");
@@ -96,19 +100,11 @@ export default function AttendanceDetailClient({ initialTab, onBack }: { initial
     <div>
       {/* Page header */}
       <div className="page-header">
-        <div>
-          <div className="page-title">
-            {t("Attendance & Time")}{!unrestricted && effectiveBranch ? ` — ${effectiveBranch}` : ""}
-          </div>
-          <div className="page-sub">{t("Monitor daily attendance, overtime, and correction requests")}</div>
-        </div>
+        <PageTitle icon="attendance"
+          title={<>{t("Attendance & Time")}{!unrestricted && effectiveBranch ? ` — ${effectiveBranch}` : ""}</>}
+          sub={t("Monitor daily attendance, overtime, and correction requests")} />
         <div className="page-actions">
           <span style={{ fontSize: 12, color: "var(--on-variant)" }}>{today}</span>
-          {onBack && (
-            <button className="btn btn-ghost" onClick={onBack}>
-              <i className="ti ti-arrow-left" /> {t("Back to overview")}
-            </button>
-          )}
         </div>
       </div>
 

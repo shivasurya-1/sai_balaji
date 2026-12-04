@@ -43,6 +43,9 @@ export const ALL_NAV: NavEntry[] = [
   // Reporting Managers only (performance.review_team): the appraisal review workspace.
   // HR's cycle-management view stays reachable by URL but is deliberately not in the nav.
   { id: "performance", icon: "ti-star", label: "Performance", path: "/dashboard/performance", permission: "performance.review_team" },
+  // Review Cases (docs/PERFORMANCE_REVIEW_PLAN.md): only Admin starts, directs and decides reviews. People asked for input reach
+  // their review from My tasks, the bell or the email link, not from the menu.
+  { id: "reviews", icon: "ti-clipboard-check", label: "Reviews", path: "/dashboard/reviews", permission: "performance.admin" },
   { id: "branches", icon: "ti-building-skyscraper", label: "Company Codes", path: "/dashboard/branches", permission: "branches.view" },
   { id: "projects", icon: "ti-building-factory-2", label: "Projects", path: "/dashboard/projects", permission: ["projects.view", "projects.manage"] },
 

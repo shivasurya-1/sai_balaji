@@ -193,7 +193,11 @@ class UpdatePayslipReimbBonusView(APIView):
             updated_fields.append('bonus')
 
         other_earnings_total = sum(
-            (Decimal(str(v)) for v in payslip.other_earnings.values()),
+            (Decimal(str(v)) for v in (payslip.other_earnings or {}).values()),
+            Decimal(0),
+        )
+        other_deductions_total = sum(
+            (Decimal(str(v)) for v in (payslip.other_deductions or {}).values()),
             Decimal(0),
         )
 
@@ -206,18 +210,16 @@ class UpdatePayslipReimbBonusView(APIView):
                 return error('LOP days cannot be negative.')
             if lop_days_value > payslip.total_working_days:
                 return error(f'LOP days cannot exceed the {payslip.total_working_days} working days in this cycle.')
+            old_lop = Decimal(payslip.lop_days or 0)
             payslip.lop_days = lop_days_value
-            # LOP is prorated against the base salary (basic+HRA+special+other)
-            # only — never payslip.gross_earnings, which this same view just
-            # folded bonus/reimbursements into below and persists. Reading
-            # gross_earnings back here on a later, separate edit (e.g. bonus
-            # saved first, LOP corrected afterward) would divide by an
-            # already-bonus-inflated figure, overcharging LOP against money
-            # that was never subject to it in the first place.
             base_salary = payslip.basic + payslip.hra + payslip.special_allowance + other_earnings_total
-            per_day = base_salary / payslip.total_working_days if payslip.total_working_days else 0
+            ctc_mode = bool(payslip.salary_structure and payslip.salary_structure.ctc_includes_employer_pf)
+            lop_base = payslip.monthly_ctc if ctc_mode else base_salary
+            per_day = lop_base / payslip.total_working_days if payslip.total_working_days else Decimal(0)
             payslip.lop_deduction = per_day * payslip.lop_days
             updated_fields.extend(['lop_days', 'lop_deduction'])
+            if settings_obj and settings_obj.statutory_on_earned_pay and payslip.total_working_days and old_lop != lop_days_value:
+                updated_fields.extend(_recompute_earned_statutory(payslip, base_salary, settings_obj))
 
         payslip.gross_earnings = (
             payslip.basic + payslip.hra + payslip.special_allowance
@@ -228,7 +230,7 @@ class UpdatePayslipReimbBonusView(APIView):
         payslip.total_deductions = (
             payslip.lop_deduction + payslip.pf_employee
             + payslip.esi_employee + payslip.pt_deduction + payslip.lwf_employee
-            + payslip.income_tax + payslip.adjustments_deduction
+            + payslip.income_tax + other_deductions_total + payslip.adjustments_deduction
         )
         payslip.net_pay = payslip.gross_earnings - payslip.total_deductions
         updated_fields.extend(['gross_earnings', 'total_deductions', 'net_pay'])
@@ -236,6 +238,66 @@ class UpdatePayslipReimbBonusView(APIView):
         payslip.save(update_fields=list(set(updated_fields)))
         logger.info('Payslip %s reimb/bonus updated by %s', pk, request.user.email)
         return success('Payslip updated.', EmployeePayslipSerializer(payslip).data)
+
+
+def _recompute_earned_statutory(payslip: EmployeePayslip, base_salary: Decimal, settings_obj: PayrollSettings) -> list[str]:
+    """Recompute PF, ESI, and PT proportionally on earned pay when HR manually edits lop_days on a draft payslip."""
+    from apps.payroll.engine.legacy import _pf_applies, _round_rupee, pf_fallbacks
+    from apps.payroll.models import BranchPayrollConfig, EmployeeSalaryConfig, StatutoryConfig
+
+    earned_ratio = max(Decimal('0'), Decimal('1') - Decimal(payslip.lop_days) / Decimal(payslip.total_working_days))
+    earned_gross = base_salary * earned_ratio
+    rounding = settings_obj.contribution_rounding
+    changed = []
+
+    branch = _resolve_user_branch(payslip.employee)
+    branch_cfg = BranchPayrollConfig.objects.filter(branch=branch).first() if branch else None
+    statutory = StatutoryConfig.objects.filter(state=branch.state).first() if (branch and branch.state_id) else None
+    sal_cfg = EmployeeSalaryConfig.objects.filter(employee=payslip.employee, is_active=True).order_by('-effective_from').first()
+
+    pf_active = _pf_applies(sal_cfg, branch_cfg) if sal_cfg else bool(payslip.pf_employee or payslip.pf_employer)
+    if pf_active:
+        default_rate, default_ceiling = pf_fallbacks(settings_obj)
+        ceiling = branch_cfg.pf_wage_ceiling if branch_cfg else default_ceiling
+        emp_rate = branch_cfg.pf_employee_rate if branch_cfg else default_rate
+        er_rate = branch_cfg.pf_employer_rate if branch_cfg else default_rate
+        basis = branch_cfg.pf_wage_basis if branch_cfg else BranchPayrollConfig.PF_WAGE_BASIC_ONLY
+        other_earn = sum((Decimal(str(v)) for v in (payslip.other_earnings or {}).values()), Decimal('0'))
+        uncapped = (payslip.basic + payslip.special_allowance + other_earn) if basis == BranchPayrollConfig.PF_WAGE_BASIC_PLUS_ALLOWANCES else payslip.basic
+        uncapped = uncapped * earned_ratio
+        capped = min(uncapped, ceiling)
+        pf_mode = getattr(sal_cfg, 'pf_mode', EmployeeSalaryConfig.PF_MODE_BRANCH) or EmployeeSalaryConfig.PF_MODE_BRANCH
+        emp_wage = uncapped if pf_mode in (EmployeeSalaryConfig.PF_MODE_EMPLOYEE_ACTUAL, EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL) else capped
+        ctc_mode = bool(payslip.salary_structure and payslip.salary_structure.ctc_includes_employer_pf)
+        if pf_mode == EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL:
+            er_wage = (payslip.monthly_ctc * earned_ratio) if ctc_mode else uncapped
+        else:
+            er_wage = min(payslip.monthly_ctc * earned_ratio, ceiling) if ctc_mode else capped
+        payslip.pf_wage_base = capped
+        payslip.pf_employee = _round_rupee(emp_wage * emp_rate / 100, rounding)
+        payslip.pf_employer = _round_rupee(er_wage * er_rate / 100, rounding)
+        changed.extend(['pf_wage_base', 'pf_employee', 'pf_employer'])
+
+    if (payslip.esi_employee or payslip.esi_employer) and statutory and statutory.esi_applicable:
+        payslip.esi_employer = _round_rupee(earned_gross * statutory.esi_employer_rate / 100, rounding)
+        days_paid = max(Decimal('1'), Decimal(payslip.total_working_days) - Decimal(payslip.lop_days))
+        daily_wage = earned_gross / days_paid
+        payslip.esi_employee = (
+            _round_rupee(earned_gross * statutory.esi_employee_rate / 100, rounding)
+            if daily_wage > statutory.esi_daily_wage_exemption_threshold else Decimal('0')
+        )
+        changed.extend(['esi_employee', 'esi_employer'])
+
+    if statutory and statutory.pt_applicable:
+        from apps.payroll.services_statutory import resolve_effective_statutory
+        eff_stat = resolve_effective_statutory(statutory, payslip.cycle.cycle_end)
+        profile = getattr(payslip.employee, 'profile', None)
+        cycle_month = payslip.cycle.cycle_start.month if payslip.cycle.cycle_start else None
+        gender = getattr(profile, 'gender', None) if profile else None
+        payslip.pt_deduction = Decimal(str(eff_stat.compute_pt_for_cycle(earned_gross, cycle_month=cycle_month, gender=gender)))
+        changed.append('pt_deduction')
+
+    return changed
 
 
 class ExpenseSummaryForCycleView(APIView):
@@ -453,7 +515,43 @@ class MyPayslipsView(APIView):
         serializer = PayslipSummarySerializer(page_obj.object_list, many=True, context={'latest_requests': latest})
         data = paginated_data(paginator, page_obj, serializer.data)
         data['access'] = PayrollSettings.PAYSLIP_ACCESS_ON_REQUEST
+        data['salary_template'] = _employee_payslip_template(request.user)
         return success('Your salary summaries retrieved.', data)
+
+
+def _employee_payslip_template(employee) -> dict | None:
+    """Requirements 3.10: return earning & deduction heads of the employee's salary structure (no payslip figures)."""
+    from apps.payroll.models import BranchPayrollConfig, EmployeeSalaryConfig, SalaryComponent, SalaryStructure
+
+    sal_cfg = (
+        EmployeeSalaryConfig.objects
+        .filter(employee=employee, is_active=True)
+        .select_related('salary_structure')
+        .order_by('-effective_from')
+        .first()
+    )
+    structure = sal_cfg.salary_structure if sal_cfg and sal_cfg.salary_structure_id else None
+    if structure is None:
+        branch = _resolve_user_branch(employee)
+        if branch is not None:
+            bcfg = BranchPayrollConfig.objects.filter(branch=branch).select_related('salary_structure').first()
+            structure = bcfg.salary_structure if bcfg and bcfg.salary_structure_id else None
+    if structure is None:
+        structure = SalaryStructure.objects.filter(is_default=True, is_active=True).first()
+    if structure is None:
+        return None
+
+    comps = list(structure.components.filter(is_active=True).order_by('order', 'name'))
+    earnings = [c.name for c in comps if c.component_type != SalaryComponent.TYPE_DEDUCTION]
+    deductions = [c.name for c in comps if c.component_type == SalaryComponent.TYPE_DEDUCTION]
+    for std_head in ('Provident Fund (PF)', 'ESI (if applicable)', 'Professional Tax (PT)', 'Income Tax (TDS)', 'LOP / Loan Recovery'):
+        if std_head not in deductions:
+            deductions.append(std_head)
+    return {
+        'structure_name': structure.name,
+        'earnings': earnings,
+        'deductions': deductions,
+    }
 
 
 class AcknowledgePayslipView(APIView):

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useT } from "@/hooks/useI18n";
 import { usePermission } from "@/hooks/usePermission";
 import { useDevices } from "@/hooks/useDevices";
@@ -18,7 +17,6 @@ function lastSeenText(device: Device, t: (text: string) => string): string {
 
 export default function DevicesPage() {
   const t = useT();
-  const router = useRouter();
   const canEdit = usePermission("settings.edit");
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
@@ -42,9 +40,6 @@ export default function DevicesPage() {
           <div className="page-sub">{t("Thumb devices at branches and project sites, whether they are online, and whose thumb is registered on each.")}</div>
         </div>
         <div className="page-actions">
-          <button className="btn btn-ghost" type="button" onClick={() => router.push("/dashboard/settings")}>
-            <i className="ti ti-arrow-left" /> {t("Back to Settings")}
-          </button>
           {canEdit && (
             <button className="btn btn-filled" type="button" onClick={() => { setPrefillMac(""); setEditing("new"); }}>
               <i className="ti ti-plus" /> {t("Add device")}

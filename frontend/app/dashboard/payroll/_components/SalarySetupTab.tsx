@@ -9,6 +9,7 @@ import type { SalaryStructureListItem } from "@/types/payroll";
 import type { SalarySetupFilter, SalarySetupRow } from "@/types/salarySetup";
 import SalaryAssignModal, { type SalaryValues } from "./SalaryAssignModal";
 import SalarySetupTable from "./SalarySetupTable";
+import PayrollImportModal from "./PayrollImportModal";
 
 const FILTERS: { value: SalarySetupFilter; label: string }[] = [
   { value: "all", label: "Everyone" },
@@ -23,6 +24,7 @@ export default function SalarySetupTab() {
   const { list, summary, search, setSearch, status, changeStatus, page, setPage, save } = useSalarySetup();
   const { data: structures } = useFetch<SalaryStructureListItem[]>(API.payroll.structures);
   const [editing, setEditing] = useState<SalarySetupRow | null>(null);
+  const [showImport, setShowImport] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
   const rows = list.data?.results ?? [];
@@ -89,6 +91,9 @@ export default function SalarySetupTab() {
               <i className="ti ti-search" style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--on-variant)", fontSize: 14 }} />
               <input type="text" placeholder={t("Search employees…")} value={search} onChange={event => setSearch(event.target.value)} className="field-input" style={{ paddingLeft: 32, width: 220 }} aria-label={t("Search employees")} />
             </div>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowImport(true)}>
+              <i className="ti ti-file-import" /> {t("Import Salaries")}
+            </button>
           </div>
         </div>
 
@@ -108,6 +113,23 @@ export default function SalarySetupTab() {
       </div>
 
       {editing && <SalaryAssignModal employee={editing} structures={structures ?? []} onClose={() => setEditing(null)} onSave={saveSalary} />}
+      {showImport && (
+        <PayrollImportModal
+          title={t("Bulk Import Employee Salaries")}
+          subtitle={t("Assign or revise CTC for multiple employees in one upload. Preview runs first — nothing is saved until you confirm.")}
+          templateUrl={API.payroll.salaryImportTemplate}
+          templateFilename="Salary_Setup_Import_Template.xlsx"
+          importUrl={API.payroll.salaryBulkImport}
+          mode="salary"
+          onClose={() => setShowImport(false)}
+          onImported={msg => {
+            setShowImport(false);
+            list.refetch();
+            summary.refetch();
+            flash(msg);
+          }}
+        />
+      )}
     </div>
   );
 }

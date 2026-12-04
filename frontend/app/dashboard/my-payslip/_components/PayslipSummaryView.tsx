@@ -11,8 +11,13 @@ import { requestErrorMessage, requestPayslip } from "@/hooks/usePayslipRequests"
 import { API } from "@/lib/api/endpoints";
 import { API_BASE } from "@/lib/config";
 import { tr } from "@/lib/i18n/tr";
-import type { PayslipSummary } from "@/types/payslipRequests";
+import type { EmployeeSalaryTemplate, PayslipSummary } from "@/types/payslipRequests";
 import { INR, fmtMonth, type PagedResponse } from "./types";
+import PayslipTemplateCard from "./PayslipTemplateCard";
+
+interface PayslipSummaryResponse extends PagedResponse<PayslipSummary> {
+  salary_template?: EmployeeSalaryTemplate | null;
+}
 
 function RequestCell({ row, busy, onRequest }: { row: PayslipSummary; busy: boolean; onRequest: () => void }) {
   const request = row.request;
@@ -31,8 +36,9 @@ function RequestCell({ row, busy, onRequest }: { row: PayslipSummary; busy: bool
 }
 
 export default function PayslipSummaryView() {
-  const { data, refetch } = useFetch<PagedResponse<PayslipSummary>>(API.payroll.myPayslips);
+  const { data, refetch } = useFetch<PayslipSummaryResponse>(API.payroll.myPayslips);
   const rows = data?.results ?? [];
+  const salaryTemplate = data?.salary_template ?? null;
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -62,6 +68,7 @@ export default function PayslipSummaryView() {
           {tr("Check that each month's salary was processed correctly. For a payslip, send a request and HR will share a signed copy.")}
         </p>
       </div>
+      {salaryTemplate && <PayslipTemplateCard template={salaryTemplate} />}
       {message && <div className="alert alert-success">{message}</div>}
       {error && <div className="alert alert-error">{error}</div>}
       {rows.length === 0 ? (

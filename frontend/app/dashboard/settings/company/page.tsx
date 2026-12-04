@@ -241,9 +241,6 @@ export default function CompanyInfoPage() {
             <i className={`ti ${allSectionsCollapsed ? "ti-chevron-down" : "ti-chevron-up"}`} />
             {allSectionsCollapsed ? t("Expand all") : t("Collapse all")}
           </button>
-          <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")}>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
         </div>
       </div>
 

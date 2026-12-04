@@ -463,7 +463,8 @@ class AttendanceProcessorService:
                 'note':                  'Weekly off',
             }
         else:
-            record_data = cls._calculate(punches, for_date, cfg)
+            project_shift = cls._resolve_project_shift(employee, for_date)
+            record_data = cls._calculate(punches, for_date, cfg, project_shift=project_shift)
 
         # work_mode is orthogonal to status (presence/absence) — a day can be
         # "present" and "wfh" at once — so it's derived here on every
@@ -517,8 +518,28 @@ class AttendanceProcessorService:
 
     # ── Calculation ───────────────────────────────────────────────────────────
 
+    @staticmethod
+    def _resolve_project_shift(employee, for_date: date):
+        """Return the employee's active ProjectShift on `for_date` if assigned, else None."""
+        from django.db.models import Q
+        from apps.hrms.models_project_shift import ProjectShiftAssignment
+
+        assignment = (
+            ProjectShiftAssignment.objects
+            .filter(
+                employee=employee,
+                effective_from__lte=for_date,
+                shift__is_active=True,
+            )
+            .filter(Q(effective_to__isnull=True) | Q(effective_to__gte=for_date))
+            .select_related('shift')
+            .order_by('-effective_from')
+            .first()
+        )
+        return assignment.shift if assignment else None
+
     @classmethod
-    def _calculate(cls, punches: list, for_date: date, cfg) -> dict:
+    def _calculate(cls, punches: list, for_date: date, cfg, *, project_shift=None) -> dict:
         """
         Returns a dict suitable for AttendanceRecord.objects.update_or_create(defaults=...).
         """
@@ -546,6 +567,7 @@ class AttendanceProcessorService:
         result = cls._result_from_totals(
             _ist_time(first_in), _ist_time(last_out) if last_out else None,
             closed_minutes, has_open_session, has_complete_pair, cfg,
+            project_shift=project_shift,
         )
         return cls._apply_sunday_window(result, pairs, for_date, cfg)
 
@@ -596,15 +618,15 @@ class AttendanceProcessorService:
     @classmethod
     def _result_from_totals(
         cls, first_in: time, last_out: Optional[time], closed_minutes: int,
-        has_open_session: bool, has_complete_pair: bool, cfg,
+        has_open_session: bool, has_complete_pair: bool, cfg, *, project_shift=None,
     ) -> dict:
         """Break, late, early exit, status, overtime and note from a day's totals. The one place those rules live."""
         # Deduct break if configured
         net_minutes = max(0, closed_minutes - break_minutes_from(cfg))
 
         # Determine status
-        is_late             = cls._check_late(first_in, cfg)
-        is_early_exit       = cls._check_early_exit(last_out, cfg)
+        is_late             = cls._check_late(first_in, cfg, project_shift=project_shift)
+        is_early_exit       = cls._check_early_exit(last_out, cfg, project_shift=project_shift)
         status              = cls._resolve_status(
             net_minutes, is_late, cfg, has_open_session, has_complete_pair
         )
@@ -651,26 +673,27 @@ class AttendanceProcessorService:
         }
 
     @staticmethod
-    def _check_late(punch_in_time: time, cfg) -> bool:
-        if not cfg or not hasattr(cfg, 'working_hours'):
+    def _check_late(punch_in_time: time, cfg, *, project_shift=None) -> bool:
+        if project_shift is None and (not cfg or not hasattr(cfg, 'working_hours')):
             return False
-        wh = cfg.working_hours
+        shift_start = project_shift.start_time if project_shift else cfg.working_hours.shift_start
+        grace_minutes = cfg.working_hours.grace_period_minutes if (cfg and hasattr(cfg, 'working_hours')) else 0
         grace_end = (
-            datetime.combine(date.today(), wh.shift_start)
-            + timedelta(minutes=wh.grace_period_minutes)
+            datetime.combine(date.today(), shift_start)
+            + timedelta(minutes=grace_minutes)
         ).time()
         return punch_in_time > grace_end
 
     @staticmethod
-    def _check_early_exit(punch_out_time: Optional[time], cfg) -> bool:
-        if not punch_out_time or not cfg or not hasattr(cfg, 'working_hours'):
+    def _check_early_exit(punch_out_time: Optional[time], cfg, *, project_shift=None) -> bool:
+        if not punch_out_time or (project_shift is None and (not cfg or not hasattr(cfg, 'working_hours'))):
             return False
-        wh = cfg.working_hours
+        shift_end = project_shift.end_time if project_shift else cfg.working_hours.shift_end
         grace_minutes = 30
-        if hasattr(cfg, 'punch_rules'):
+        if cfg and hasattr(cfg, 'punch_rules'):
             grace_minutes = cfg.punch_rules.early_exit_grace_minutes
         early_threshold = (
-            datetime.combine(date.today(), wh.shift_end)
+            datetime.combine(date.today(), shift_end)
             - timedelta(minutes=grace_minutes)
         ).time()
         return punch_out_time < early_threshold

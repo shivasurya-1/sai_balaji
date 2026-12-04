@@ -36,15 +36,33 @@ function PanelHeader({ title, count }: { title: string; count: number }) {
 }
 
 const LINK_GAP_PX = 2;
+// Padding each side of a link in compact mode (see .nav-compact in aira-theme.css).
+const COMPACT_PADDING_PX = 7;
+
+type BarMode = "full" | "compact" | "collapsed";
+
+/** Width the links give up in compact mode (icons hidden, padding tightened), read from the links while they are full. */
+function compactSaving(links: HTMLElement): number {
+  return Array.from(links.querySelectorAll<HTMLElement>(".navlink")).reduce((sum, link) => {
+    const style = getComputedStyle(link);
+    const icon = link.firstElementChild instanceof SVGElement ? link.firstElementChild.getBoundingClientRect().width + parseFloat(style.columnGap || "0") : 0;
+    const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) - 2 * COMPACT_PADDING_PX;
+    return sum + icon + Math.max(0, padding);
+  }, 0);
+}
 
 export default function TopNavLinks({ bar, activeNavId, menu, onNavigate }: Props) {
   const t = useT();
   const slotRef = useRef<HTMLDivElement>(null);
   const linksRef = useRef<HTMLElement>(null);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [mode, setMode] = useState<BarMode>("full");
+  const modeRef = useRef<BarMode>("full");
+  const savingRef = useRef(0);
+  const isCollapsed = mode === "collapsed";
 
-  // Compare the links' natural width with the room the bar gives this slot. The links stay laid out (just hidden)
-  // while collapsed, so their natural width can still be measured and the bar re-expands as soon as there is room.
+  // Compare the links' width with the room the bar gives this slot: full links when they fit, then compact links (no icons,
+  // tighter padding) so every label stays in the bar, and only then the single menu button. The links stay laid out (just
+  // hidden) while collapsed, so they can still be measured and the bar re-expands as soon as there is room.
   useLayoutEffect(() => {
     const slot = slotRef.current;
     const links = linksRef.current;
@@ -52,8 +70,12 @@ export default function TopNavLinks({ bar, activeNavId, menu, onNavigate }: Prop
     function measure() {
       if (!slot || !links) return;
       const children = Array.from(links.children) as HTMLElement[];
-      const needed = children.reduce((sum, child) => sum + child.offsetWidth, 0) + LINK_GAP_PX * Math.max(0, children.length - 1);
-      setIsCollapsed(needed > slot.clientWidth);
+      const drawn = children.reduce((sum, child) => sum + child.offsetWidth, 0) + LINK_GAP_PX * Math.max(0, children.length - 1);
+      if (modeRef.current !== "compact") savingRef.current = compactSaving(links);  // icons are only measurable while shown
+      const full = modeRef.current === "compact" ? drawn + savingRef.current : drawn;
+      const next: BarMode = full <= slot.clientWidth ? "full" : full - savingRef.current <= slot.clientWidth ? "compact" : "collapsed";
+      modeRef.current = next;
+      setMode(next);
     }
     measure();
     const observer = new ResizeObserver(measure);
@@ -71,7 +93,7 @@ export default function TopNavLinks({ bar, activeNavId, menu, onNavigate }: Prop
     <div ref={slotRef} className="relative flex h-full min-w-0 flex-1 items-center">
       <nav
         ref={linksRef}
-        className="nav-desktop h-full items-center gap-0.5"
+        className={`nav-desktop h-full items-center gap-0.5${mode === "compact" ? " nav-compact" : ""}`}
         aria-label={t("Main")}
         aria-hidden={isCollapsed}
         style={isCollapsed

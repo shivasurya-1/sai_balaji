@@ -136,22 +136,23 @@ class LeaveRequestListCreateView(APIView):
         if total_days <= 0:
             return error(_zero_working_days_reason(start, end, policy, request.user))
 
-        if policy:
-            today   = timezone.localdate()
-            err_msg = _validate_leave_policy(
-                policy, request.user, duration, total_days,
-                start, end, data.get('document'), today,
-            )
-            if err_msg:
-                return error(err_msg)
-
-        # Emergency leave (LeaveRuleSettings): taken from casual leave, limited to N a month; beyond that it is loss of pay.
+        # Emergency leave (LeaveRuleSettings): taken from casual leave, limited to N a month; same-day notice allowed.
         is_emergency = str(request.data.get('is_emergency', '')).strip().lower() in ('true', '1', 'yes', 'on')
         if is_emergency:
             from apps.hrms.services_leave_rules import emergency_leave_refusal
             refusal = emergency_leave_refusal(request.user, start, leave_type)
             if refusal:
                 return error(refusal)
+
+        if policy:
+            today   = timezone.localdate()
+            err_msg = _validate_leave_policy(
+                policy, request.user, duration, total_days,
+                start, end, data.get('document'), today,
+                is_emergency=is_emergency,
+            )
+            if err_msg:
+                return error(err_msg)
 
         _ACTIVE_STATUSES = (REQ_PENDING, REQ_L2_PENDING, REQ_APPROVED)
         from apps.hrms.services_leave_rules import leave_year_for

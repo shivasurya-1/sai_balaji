@@ -12,6 +12,7 @@ import { localISODate } from "@/app/dashboard/attendance/_components/monthView";
 import EmailLogRow, { type EmailLogEntry } from "./_components/EmailLogRow";
 import { EmailLogStyles } from "./_components/emailLogStyles";
 import { useT } from "@/hooks/useI18n";
+import PageTitle from "@/components/shared/PageTitle";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -157,10 +158,7 @@ export default function EmailLogsPage() {
     <>
       <EmailLogStyles />
       <div className="page-header">
-        <div>
-          <div className="page-title">{t("Email Logs")}</div>
-          <div className="page-sub">{t("System-wide email delivery history and status")}</div>
-        </div>
+        <PageTitle icon="email" title={t("Email Logs")} sub={t("System-wide email delivery history and status")} />
       </div>
 
       {/* ── Filters ─────────────────────────────────────────────────────── */}

@@ -5,7 +5,6 @@
 // requesting leave or viewing their own payslip.
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
@@ -27,7 +26,6 @@ interface Baseline { codenames: string[] }
 const LOCKED_CODENAMES = ["settings.edit"] as const;
 
 export default function AccessSettingsPage() {
-  const router = useRouter();
   const t = useT();
   const canEdit = usePermission("settings.edit");
   const catalogue = useFetch<Catalogue>(`${API.permissions.list}?page_size=500`);
@@ -102,11 +100,8 @@ export default function AccessSettingsPage() {
   const catalogueByModule = catalogue.data?.results ?? {};
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <button className="btn btn-ghost" type="button" onClick={() => router.push("/dashboard/settings")}>
-          <i className="ti ti-arrow-left" /> {t("Back to Settings")}
-        </button>
+    <div className="w-full space-y-6 pb-8">
+      <div className="flex flex-wrap items-center justify-end gap-4">
         {canEdit && tab === "everyone" && (
           <button className="btn btn-filled" type="button" onClick={save} disabled={isSaving || isLoading}>
             <i className={`ti ${isSaving ? "ti-loader-2 animate-spin" : "ti-device-floppy"}`} />

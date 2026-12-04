@@ -16,12 +16,22 @@ from apps.payroll.views.statutory import (
     StatutoryConfigDetailView,
     StatutoryConfigByStateView,
 )
+from apps.payroll.views.statutory_revisions import (
+    StatutoryPresetsView,
+    StatutoryRevisionsView,
+)
 from apps.payroll.views.branch_config import (
     BranchPayrollConfigListView,
     BranchPayrollConfigDetailView,
     BranchPayrollConfigByBranchView,
 )
 from apps.payroll.views.salary_setup import SalarySetupListView, SalarySetupSummaryView
+from apps.payroll.views.payroll_import import (
+    SalaryImportTemplateView,
+    SalaryBulkImportView,
+    CyclePayslipImportTemplateView,
+    CyclePayslipBulkImportView,
+)
 from apps.payroll.views.employee_salary import (
     EmployeeSalaryConfigListView,
     EmployeeSalaryConfigDetailView,
@@ -54,6 +64,13 @@ from apps.payroll.views.tax_declarations import (
     TaxDeclarationListView,
     ApproveTaxDeclarationView,
 )
+from apps.payroll.views.tax_config import (
+    TaxConfigListView,
+    TaxConfigDetailView,
+    TaxConfigCopyYearView,
+    TaxConfigPreviewView,
+    TaxSectionDetailView,
+)
 from apps.payroll.views.payslips import (
     CyclePayslipListView,
     EmployeePayslipHistoryView,
@@ -81,13 +98,21 @@ from apps.payroll.views.performance_holds import PerformanceHoldListView, Perfor
 from apps.payroll.views.loans import (
     LoanDetailView, LoanEmiPostponeView, LoanForecloseView, LoanListCreateView, LoanTypeListView,
 )
+from apps.payroll.views.loan_extras import (
+    LoanAuditLogListView, LoanDetailLogsView, LoanSummaryView, LoanTypeDetailView, MyLoansView,
+)
 from apps.payroll.views.adjustments import (
     PayrollAdjustmentListCreateView,
     PayrollAdjustmentDeleteView,
     PayrollAdjustmentBulkImportView,
 )
-from apps.payroll.views.ecr import CycleECRDownloadView, CycleECRPdfDownloadView, CycleECRTextDownloadView
-from apps.payroll.views.esic import CycleESICDownloadView
+from apps.payroll.views.ecr import (
+    CycleECRDownloadView,
+    CycleECRPdfDownloadView,
+    CycleECRTextDownloadView,
+    CycleECRValidateView,
+)
+from apps.payroll.views.esic import CycleESICDownloadView, CycleESICPortalDownloadView
 from apps.payroll.views.salary_transfer import (
     SalaryTransferStatusView,
     ConfirmSalaryTransferView,
@@ -110,7 +135,9 @@ urlpatterns = [
 
     # ── Statutory configs (per state) ────────────────────────────────────────
     path('statutory/', StatutoryConfigListView.as_view(), name='statutory-list'),
+    path('statutory/presets/', StatutoryPresetsView.as_view(), name='statutory-presets'),
     path('statutory/<uuid:pk>/', StatutoryConfigDetailView.as_view(), name='statutory-detail'),
+    path('statutory/<uuid:pk>/revisions/', StatutoryRevisionsView.as_view(), name='statutory-revisions'),
     path('statutory/by-state/<uuid:state_pk>/', StatutoryConfigByStateView.as_view(), name='statutory-by-state'),
 
     # ── Branch payroll config ────────────────────────────────────────────────
@@ -121,6 +148,8 @@ urlpatterns = [
     # ── Employee salary config (CTC assignment) ──────────────────────────────
     path('salary-setup/', SalarySetupListView.as_view(), name='salary-setup-list'),
     path('salary-setup/summary/', SalarySetupSummaryView.as_view(), name='salary-setup-summary'),
+    path('salary-setup/import-template/', SalaryImportTemplateView.as_view(), name='salary-setup-import-template'),
+    path('salary-setup/bulk-import/', SalaryBulkImportView.as_view(), name='salary-setup-bulk-import'),
     path('employee-salary/', EmployeeSalaryConfigListView.as_view(), name='employee-salary-list'),
     path('employee-salary/<uuid:pk>/', EmployeeSalaryConfigDetailView.as_view(), name='employee-salary-detail'),
     path('employee-salary/history/<str:employee_pk>/', EmployeeSalaryHistoryView.as_view(), name='employee-salary-history'),
@@ -148,7 +177,11 @@ urlpatterns = [
     path('cycles/<uuid:cycle_pk>/ecr/', CycleECRDownloadView.as_view(), name='payroll-cycle-ecr'),
     path('cycles/<uuid:cycle_pk>/ecr/pdf/', CycleECRPdfDownloadView.as_view(), name='payroll-cycle-ecr-pdf'),
     path('cycles/<uuid:cycle_pk>/ecr-text/', CycleECRTextDownloadView.as_view(), name='payroll-cycle-ecr-text'),
+    path('cycles/<uuid:cycle_pk>/ecr/validate/', CycleECRValidateView.as_view(), name='payroll-cycle-ecr-validate'),
     path('cycles/<uuid:cycle_pk>/esic/', CycleESICDownloadView.as_view(), name='payroll-cycle-esic'),
+    path('cycles/<uuid:cycle_pk>/esic/portal/', CycleESICPortalDownloadView.as_view(), name='payroll-cycle-esic-portal'),
+    path('cycles/<uuid:cycle_pk>/import-template/', CyclePayslipImportTemplateView.as_view(), name='payroll-cycle-import-template'),
+    path('cycles/<uuid:cycle_pk>/import-payslips/', CyclePayslipBulkImportView.as_view(), name='payroll-cycle-import-payslips'),
 
     # ── Salary transfer (dual confirmation) ──────────────────────────────────
     path('cycles/<uuid:cycle_pk>/salary-transfer/status/', SalaryTransferStatusView.as_view(), name='salary-transfer-status'),
@@ -186,10 +219,15 @@ urlpatterns = [
 
     # ── Loans and salary advances (recovered through payroll) ────────────────
     path('loans/', LoanListCreateView.as_view(), name='payroll-loan-list'),
+    path('loans/summary/', LoanSummaryView.as_view(), name='payroll-loan-summary'),
+    path('loans/logs/', LoanAuditLogListView.as_view(), name='payroll-loan-logs'),
     path('loans/<uuid:pk>/', LoanDetailView.as_view(), name='payroll-loan-detail'),
+    path('loans/<uuid:pk>/logs/', LoanDetailLogsView.as_view(), name='payroll-loan-detail-logs'),
     path('loans/<uuid:pk>/foreclose/', LoanForecloseView.as_view(), name='payroll-loan-foreclose'),
     path('loans/emis/<uuid:pk>/postpone/', LoanEmiPostponeView.as_view(), name='payroll-loan-emi-postpone'),
     path('loan-types/', LoanTypeListView.as_view(), name='payroll-loan-types'),
+    path('loan-types/<uuid:pk>/', LoanTypeDetailView.as_view(), name='payroll-loan-type-detail'),
+    path('my-loans/', MyLoansView.as_view(), name='my-loans'),
     path('my-loan-requests/', MyLoanRequestsView.as_view(), name='my-loan-requests'),
     path('my-loan-requests/<uuid:pk>/cancel/', CancelMyLoanRequestView.as_view(), name='my-loan-request-cancel'),
     path('loan-requests/', LoanRequestListView.as_view(), name='loan-requests'),
@@ -201,6 +239,13 @@ urlpatterns = [
     path('adjustments/', PayrollAdjustmentListCreateView.as_view(), name='payroll-adjustment-list'),
     path('adjustments/bulk-import/', PayrollAdjustmentBulkImportView.as_view(), name='payroll-adjustment-bulk-import'),
     path('adjustments/<uuid:pk>/', PayrollAdjustmentDeleteView.as_view(), name='payroll-adjustment-delete'),
+
+    # ── Editable Income Tax (TDS) configuration ──────────────────────────────
+    path('tax-config/', TaxConfigListView.as_view(), name='tax-config-list'),
+    path('tax-config/copy-year/', TaxConfigCopyYearView.as_view(), name='tax-config-copy-year'),
+    path('tax-config/preview/', TaxConfigPreviewView.as_view(), name='tax-config-preview'),
+    path('tax-config/<uuid:pk>/', TaxConfigDetailView.as_view(), name='tax-config-detail'),
+    path('tax-sections/<uuid:pk>/', TaxSectionDetailView.as_view(), name='tax-section-detail'),
 
     # ── Tax declarations ─────────────────────────────────────────────────────
     path('tax-declarations/', TaxDeclarationListView.as_view(), name='tax-declaration-list'),

@@ -22,8 +22,10 @@ import EndPlacementModal from "./EndPlacementModal";
 import DeactivatePositionModal from "./DeactivatePositionModal";
 import PositionPermissionsModal from "./PositionPermissionsModal";
 import ManageJobTemplatesModal from "./ManageJobTemplatesModal";
+import ManageDesignationsModal from "./ManageDesignationsModal";
 import BulkMoveOrgUnitModal from "@/components/orgMove/BulkMoveOrgUnitModal";
 import { confirmDialog } from "@/components/DialogProvider";
+import BackButton from "@/components/shared/BackButton";
 
 export interface EmployeeOption {
   /** The employee code (e.g. 10000002), shown to people. */
@@ -49,7 +51,7 @@ const VIEW_OPTIONS: { mode: OrgView; label: string; icon: string }[] = [
 
 export type Selected = { type: "unit" | "position" | "person"; id: string } | null;
 
-export default function OrgStructureClient({ onBack, initialSelectedUnitId }: { onBack?: () => void; initialSelectedUnitId?: string }) {
+export default function OrgStructureClient({ initialSelectedUnitId }: { initialSelectedUnitId?: string }) {
   const t = useT();
   const canEdit = useAnyPermission("org_structure.create", "org_structure.edit", "org_structure.delete");
   const canDelete = usePermission("org_structure.delete");
@@ -94,6 +96,7 @@ export default function OrgStructureClient({ onBack, initialSelectedUnitId }: { 
   const [deactivatePositionId, setDeactivatePositionId] = useState<string | null>(null);
   const [permissionsPositionId, setPermissionsPositionId] = useState<string | null>(null);
   const [manageJobsOpen,   setManageJobsOpen]   = useState(false);
+  const [manageDesigsOpen, setManageDesigsOpen] = useState(false);
 
   const [placementHistory,        setPlacementHistory]        = useState<Placement[]>([]);
   const [placementHistoryLoading, setPlacementHistoryLoading] = useState(false);
@@ -218,12 +221,17 @@ export default function OrgStructureClient({ onBack, initialSelectedUnitId }: { 
           <div className="page-title">{t("Organization Management")}</div>
           <div className="page-sub">{t("Org units, the positions inside them, and who holds each seat. Modeled on positions, so structure exists before anyone is hired.")}</div>
         </div>
-        {(canEdit || canMoveEmployees || onBack) && (
+        {(canEdit || canMoveEmployees) && (
           <div className="page-actions">
             {canEdit && (
-              <button className="btn btn-ghost" onClick={() => setManageJobsOpen(true)}>
-                <i className="ti ti-briefcase" /> {t("Manage job templates")}
-              </button>
+              <>
+                <button className="btn btn-ghost" onClick={() => setManageDesigsOpen(true)}>
+                  <i className="ti ti-award" /> {t("Designations")}
+                </button>
+                <button className="btn btn-ghost" onClick={() => setManageJobsOpen(true)}>
+                  <i className="ti ti-briefcase" /> {t("Manage job templates")}
+                </button>
+              </>
             )}
             {canMoveEmployees && (
               <button className="btn btn-ghost" onClick={() => setMoveFromUnitId("")}>
@@ -233,11 +241,6 @@ export default function OrgStructureClient({ onBack, initialSelectedUnitId }: { 
             {canEdit && (
               <button className="btn btn-filled" onClick={() => setAddUnitParent("new")}>
                 <i className="ti ti-plus" /> {t("Add org unit")}
-              </button>
-            )}
-            {onBack && (
-              <button className="btn btn-ghost" onClick={onBack}>
-                <i className="ti ti-arrow-left" /> {t("Back")}
               </button>
             )}
           </div>
@@ -420,9 +423,8 @@ export default function OrgStructureClient({ onBack, initialSelectedUnitId }: { 
           )}
           <div style={{ padding: "18px 20px" }}>
             {history.length > 0 && selected && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={goBack} style={{ marginBottom: 12 }}>
-                <i className="ti ti-arrow-left" /> {t("Back")}
-              </button>
+              // Steps back through the details panel's own history (the page's Back is the layout's): same shared button.
+              <div style={{ marginBottom: 12 }}><BackButton onClick={goBack} /></div>
             )}
             {!selected ? (
               <OrgOverview attention={attention} onSelectUnit={unitId => setSelected({ type: "unit", id: unitId })} />
@@ -589,6 +591,12 @@ export default function OrgStructureClient({ onBack, initialSelectedUnitId }: { 
           canEdit={canEdit}
           onClose={() => setManageJobsOpen(false)}
           onChanged={load}
+        />
+      )}
+      {manageDesigsOpen && (
+        <ManageDesignationsModal
+          canEdit={canEdit}
+          onClose={() => setManageDesigsOpen(false)}
         />
       )}
     </>

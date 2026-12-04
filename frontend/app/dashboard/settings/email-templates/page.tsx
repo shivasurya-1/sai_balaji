@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { buildEmailPreview, type CompanyInfo } from "@/lib/emailPreview";
@@ -33,7 +32,6 @@ const EMPTY_BRANDING: BrandingForm = {
 };
 
 export default function EmailTemplatesPage() {
-  const router = useRouter();
   const t = useT();
 
   const [templates,    setTemplates]    = useState<ApiEmailTemplate[]>([]);
@@ -293,9 +291,6 @@ export default function EmailTemplatesPage() {
           <div className="page-sub">{t("Customize transactional email messages sent by {product}", { product: PRODUCT.name })}</div>
         </div>
         <div className="page-actions">
-          <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")} suppressHydrationWarning>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
           <button className="btn btn-filled btn-sm" onClick={() => setEditing("add")} suppressHydrationWarning>
             <i className="ti ti-plus" /> {t("Add Template")}
           </button>

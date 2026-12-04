@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useT } from "@/hooks/useI18n";
 import { usePermission } from "@/hooks/usePermission";
 import { useToast } from "@/components/ToastProvider";
@@ -17,7 +16,6 @@ type Tab = "types" | "policies" | "credit" | "carryForward";
 
 export default function LeavePolicyPage() {
   const t = useT();
-  const router = useRouter();
   const { showToast } = useToast();
   const [tab, setTab] = useState<Tab>("types");
   const [showImportModal, setShowImportModal] = useState(false);
@@ -45,9 +43,6 @@ export default function LeavePolicyPage() {
               <i className="ti ti-file-upload" /> {t("Import Opening Balances")}
             </button>
           )}
-          <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")}>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
         </div>
       </div>
 

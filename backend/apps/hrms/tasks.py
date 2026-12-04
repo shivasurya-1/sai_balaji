@@ -520,3 +520,17 @@ def credit_leave_after_probation(self):
     except Exception as exc:
         logger.error('credit_leave_after_probation error: %s', exc, exc_info=True)
         raise self.retry(exc=exc)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def expire_comp_off_lots_daily(self):
+    """Daily: expire unused comp-off lots past their expiry date."""
+    from apps.hrms.services_comp_off import expire_comp_off_lots
+
+    try:
+        result = expire_comp_off_lots(timezone.localdate())
+        logger.info('expire_comp_off_lots_daily: %s', result)
+        return result
+    except Exception as exc:
+        logger.error('expire_comp_off_lots_daily error: %s', exc, exc_info=True)
+        raise self.retry(exc=exc)

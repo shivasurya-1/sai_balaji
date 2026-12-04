@@ -15,7 +15,12 @@ vi.mock("@/hooks/useTimesheetWeek", () => ({
   },
 }));
 
+// The layout's Back button reads the route; on the workspace it only appears because the timesheet registers its Back.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }), usePathname: () => "/dashboard/ess" }));
+
 import EssTimesheetTab from "./EssTimesheetTab";
+import PageBackButton from "@/components/dashboard/PageBackButton";
+import { PageBackProvider } from "@/hooks/usePageBack";
 
 const mount = (over: { week?: string; isReadOnly?: boolean } = {}) => {
   const onGoToWeek = vi.fn();
@@ -42,9 +47,16 @@ describe("My Workspace > Weekly timesheet", () => {
     expect(screen.getByRole("button", { name: "Submit for approval" })).toBeTruthy();
   });
 
-  it("goes back to the Attendance tab", () => {
-    const { onBack } = mount();
-    fireEvent.click(screen.getByRole("button", { name: /Back to Attendance/ }));
+  it("goes back to the Attendance tab through the layout's one Back button (it draws none of its own)", () => {
+    const onBack = vi.fn();
+    render(
+      <PageBackProvider>
+        <PageBackButton />
+        <EssTimesheetTab week="2026-11-09" isReadOnly={false} onGoToWeek={vi.fn()} onBack={onBack} />
+      </PageBackProvider>,
+    );
+    expect(screen.getAllByRole("button", { name: /back/i })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 

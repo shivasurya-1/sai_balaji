@@ -22,9 +22,9 @@ from apps.dashboard.services_report_delivery import (
     MAX_NOTE_LENGTH, MAX_RECIPIENTS, DeliveryRefused, email_report, filename_for, render_csv,
 )
 from apps.dashboard.services_report_formats import FORMATS, render_pdf, render_xlsx
-from apps.dashboard.services_reports import MAX_ROWS, build_report, clean_params, get_report, reports_for
+from apps.dashboard.services_reports import MAX_ROWS, build_report, can_access_report, clean_params, get_report, reports_for
 from apps.accounts.models import AuditLog
-from core.permissions import HasCompletedOnboardingStatus, has_perm
+from core.permissions import HasCompletedOnboardingStatus
 from core.responses import error, get_client_ip, success
 
 PREVIEW_ROWS = 10
@@ -44,7 +44,7 @@ def _spec_for(request, key: str):
     spec = get_report(key)
     if spec is None:
         return None, error('Report not found.', http_status=status.HTTP_404_NOT_FOUND)
-    if not has_perm(request.user, spec.permission):
+    if not can_access_report(request.user, spec):
         return None, error(_DENIED, http_status=status.HTTP_403_FORBIDDEN)
     return spec, None
 

@@ -27,9 +27,12 @@ class Command(BaseCommand):
         parser.add_argument('--dry-run', action='store_true', help='Only count what would be deleted.')
 
     def handle(self, *args, **options):
+        from apps.hrms.models_leave_rules import LeaveRuleSettings
+
         now = timezone.now()
+        retention_days = LeaveRuleSettings.current().biometric_retention_days or ENROLLMENT_RETENTION_DAYS
         enrollments = DeviceEnrollment.objects.filter(
-            status=DeviceEnrollment.STATUS_REMOVED, removed_at__lt=now - timedelta(days=ENROLLMENT_RETENTION_DAYS),
+            status=DeviceEnrollment.STATUS_REMOVED, removed_at__lt=now - timedelta(days=retention_days),
         )
         inbox = DeviceInboxMessage.objects.filter(
             received_at__lt=now - timedelta(days=DeviceInboxMessage.INBOX_RETENTION_DAYS),

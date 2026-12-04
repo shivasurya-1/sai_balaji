@@ -183,6 +183,9 @@ class EveryAssignmentCallSiteIsGuardedTests(TestCase):
         ('accounts/services_employee_import_commit.py', '_create_one'): (
             'the seat was already checked when the row was accepted: services_employee_import_seats allocate() refuses any seat the '
             'importer may not assign (assignment_refusal) and any full-access seat, and only returns an Allocation for a seat that passed'),
+        ('accounts/demo_saibalaji_branches.py', 'ensure_person'): (
+            'demo seeding only: called solely by the seed_saibalaji_branches management command (no request, no actor) to place '
+            'synthetic @example.com people; never reachable from an API'),
     }
     SKIPPED_PARTS = {'migrations', 'management', 'tests'}
 

@@ -1,3 +1,24 @@
 {
-    "python.terminal.activateEnvironment": false
+    "python.terminal.activateEnvironment": false,
+    "files.exclude": {
+        "**/__pycache__": true,
+        "**/*.pyc": true,
+        "**/*.pyo": true,
+        "frontend/.next": true,
+        "frontend/node_modules": true,
+        "frontend/tsconfig.tsbuildinfo": true,
+        "backend/venv": true,
+        "Python": true
+    },
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.expand": false,
+    "explorer.fileNesting.patterns": {
+        "models.py": "models_*.py",
+        "services.py": "services_*.py",
+        "serializers.py": "serializers_*.py",
+        "tests.py": "tests_*.py, test_*.py",
+        "*.tsx": "${capture}.test.tsx, ${capture}.test.ts",
+        "*.ts": "${capture}.test.ts, ${capture}.test.tsx",
+        "package.json": "package-lock.json, tsconfig.json, eslint.config.mjs, postcss.config.mjs, tailwind.config.js, vitest.config.mts, next-env.d.ts"
+    }
 }

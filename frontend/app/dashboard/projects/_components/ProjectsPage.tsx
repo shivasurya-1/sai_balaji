@@ -9,6 +9,7 @@ import ProjectFormModal from "./ProjectFormModal";
 import ProjectWorkersModal from "./ProjectWorkersModal";
 import ProjectShiftsModal from "./ProjectShiftsModal";
 import { INPUT } from "./projectUi";
+import PageTitle from "@/components/shared/PageTitle";
 
 const STATUS_LABEL: Record<Project["status"], string> = { active: "Active", on_hold: "On hold", completed: "Completed" };
 
@@ -27,10 +28,7 @@ export default function ProjectsPage() {
   return (
     <div>
       <div className="page-header">
-        <div>
-          <div className="page-title">{t("Projects")}</div>
-          <div className="page-sub">{t("Sites, their Project Manager and geofence, and who works at each one.")}</div>
-        </div>
+        <PageTitle icon="projects" title={t("Projects")} sub={t("Sites, their Project Manager and geofence, and who works at each one.")} />
         {canManage && (
           <div className="page-actions">
             <button className="btn btn-filled" onClick={() => setEditing("new")}><i className="ti ti-plus" /> {t("Add project")}</button>

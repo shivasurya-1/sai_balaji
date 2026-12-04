@@ -117,12 +117,21 @@ def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:
         with transaction.atomic():
             punch = AttendancePunch.objects.create(
                 employee=employee, branch=device.branch, punch_type=row['punch_type'],
-                punched_at=received_at, device_time=device_time, source='biometric',
+                punched_at=device_time, device_time=device_time, source='biometric',
                 device_id=device.code, device_name=device.name,
             )
             DevicePunchLog.objects.create(
                 device=device, device_punch_id=device_punch_id, employee_code_raw=row['employee_code'],
                 punch=punch, status='accepted', device_time=device_time, clock_skew_seconds=skew_seconds,
+            )
+        try:
+            from apps.attendance.services_attendance import AttendanceProcessorService
+            AttendanceProcessorService.process_day(employee, punch_date)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                'Device push: AttendanceProcessorService.process_day failed for %s on %s',
+                employee.pk, punch_date,
             )
         device.last_seen_at = received_at
         device.save(update_fields=['last_seen_at'])

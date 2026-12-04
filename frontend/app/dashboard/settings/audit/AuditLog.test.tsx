@@ -134,9 +134,8 @@ describe("the Audit Log page", () => {
     expect(mock.urls[mock.urls.length - 1]).toContain("page=2");
   });
 
-  it("goes back to Settings", () => {
+  it("draws no Back of its own: the layout's Back is the page's only one", () => {
     render(<AuditLogPage />);
-    fireEvent.click(screen.getByRole("button", { name: /Back/ }));
-    expect(push).toHaveBeenCalledWith("/dashboard/settings");
+    expect(screen.queryByRole("button", { name: /Back/ })).toBeNull();
   });
 });

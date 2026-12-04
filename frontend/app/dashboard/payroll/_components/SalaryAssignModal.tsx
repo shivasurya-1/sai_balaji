@@ -32,6 +32,7 @@ const PF_MODES: { value: PfMode; label: string }[] = [
   { value: "branch", label: "Follow the branch PF settings" },
   { value: "capped", label: "PF on wage up to the ceiling" },
   { value: "employee_actual", label: "Employee PF on full wage, employer capped" },
+  { value: "both_actual", label: "Employee & employer PF on full wage" },
   { value: "not_applicable", label: "No PF" },
 ];
 

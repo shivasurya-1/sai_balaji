@@ -433,7 +433,7 @@ def _zero_working_days_reason(start: date, end: date, policy=None, employee=None
     return 'The selected date range contains no working days. Please select at least one working day to apply for leave.'
 
 
-def _validate_leave_policy(policy, employee, duration, total_days, start, end, document, today) -> str | None:
+def _validate_leave_policy(policy, employee, duration, total_days, start, end, document, today, *, is_emergency: bool = False) -> str | None:
     """Validate a leave request against policy rules. Returns error string or None."""
     if duration != 'full_day' and not policy.allow_half_day:
         return 'Half-day leave is not allowed for this leave type.'
@@ -445,7 +445,7 @@ def _validate_leave_policy(policy, employee, duration, total_days, start, end, d
         if not getattr(policy, 'convert_to_lop', False):
             return f'Maximum {policy.maximum_consecutive_days} consecutive day(s) allowed for this leave type.'
         # convert_to_lop is enabled — excess days become LOP; preview shows the warning, POST proceeds
-    if policy.minimum_notice_period and (start - today).days < policy.minimum_notice_period:
+    if not is_emergency and policy.minimum_notice_period and (start - today).days < policy.minimum_notice_period:
         return f'This leave type requires {policy.minimum_notice_period} day(s) advance notice.'
     if start < today:
         if not policy.allow_backdated_leave:
@@ -470,7 +470,7 @@ def _validate_leave_policy(policy, employee, duration, total_days, start, end, d
             return 'You are not eligible for this leave type (department restriction).'
     if not employee_matches_policy_gender(employee, policy):
         return 'You are not eligible for this leave type (gender restriction).'
-    if not policy.allow_probation_leave and on_probation(employee, start):
+    if not is_unpaid_lwp(policy.leave_type) and not policy.allow_probation_leave and on_probation(employee, start):
         # LeaveRuleSettings.probation_days from joining (200 by default): no paid leave; absence is loss of pay.
         return (f'No paid leave during probation (until {probation_end(employee):%d %b %Y}). '
                 'Absence in this period is loss of pay.')
@@ -533,7 +533,7 @@ def _leave_preview(request):
         return error('This leave type is not currently active.')
     if not employee_matches_policy_gender(request.user, policy):
         return error('You are not eligible for this leave type (gender restriction).')
-    if not policy.allow_probation_leave and on_probation(request.user, start):
+    if not is_unpaid_lwp(leave_type) and not policy.allow_probation_leave and on_probation(request.user, start):
         return error(f'No paid leave during probation (until {probation_end(request.user):%d %b %Y}). '
                      'Absence in this period is loss of pay.')
     actual_days  = _calc_working_days(start, end, duration, policy, request.user)

@@ -78,6 +78,10 @@ export const API = {
     placements: {
       detail: (id: string) => `/org-structure/placements/${id}/`,
     },
+    designations: {
+      list: "/org-structure/designations/",
+      detail: (id: string) => `/org-structure/designations/${id}/`,
+    },
     jobTemplates: {
       list: "/org-structure/job-templates/",
       detail: (id: string) => `/org-structure/job-templates/${id}/`,
@@ -359,6 +363,38 @@ export const API = {
     bannerSummary:     "/performance/banner-summary/",
   },
 
+  // Review Cases (docs/PERFORMANCE_REVIEW_PLAN.md): one review per person, run on one page, directed by Admin.
+  reviews: {
+    cases:          "/performance/cases/",
+    caseDetail:     (id: string) => `/performance/cases/${id}/`,
+    caseSteps:      (id: string) => `/performance/cases/${id}/steps/`,
+    caseDecide:     (id: string) => `/performance/cases/${id}/decide/`,
+    caseClose:      (id: string) => `/performance/cases/${id}/close/`,
+    casePeople:     (id: string) => `/performance/cases/${id}/people/`,
+    caseEvidence:   (id: string) => `/performance/cases/${id}/evidence/`,
+    casePayOptions: (id: string) => `/performance/cases/${id}/pay-options/`,
+    caseArrears:    (id: string) => `/performance/cases/${id}/arrears-preview/`,
+    caseShare:      (id: string) => `/performance/cases/${id}/share/`,
+    caseAcknowledge: (id: string) => `/performance/cases/${id}/acknowledge/`,
+    casePdf:        (id: string) => `/performance/cases/${id}/pdf/`,
+    myResults:      "/performance/cases/my-results/",
+    settings:       "/performance/cases/settings/",
+    questionnaireCreate: "/performance/cases/questionnaires/new/",
+    questionnaireDetail: (id: string) => `/performance/cases/questionnaires/${id}/`,
+    cycles:         "/performance/cases/cycles/",
+    cycleDetail:    (id: string) => `/performance/cases/cycles/${id}/`,
+    cycleRules:     (id: string) => `/performance/cases/cycles/${id}/rules/`,
+    cycleAction:    (id: string) => `/performance/cases/cycles/${id}/action/`,
+    cycleBoard:     (id: string) => `/performance/cases/cycles/${id}/board/`,
+    probation:      "/performance/cases/probation/",
+    probationStart: "/performance/cases/probation/start/",
+    automationRun:  "/performance/cases/automation/run/",
+    request:        (id: string) => `/performance/cases/requests/${id}/`,
+    requestSubmit:  (id: string) => `/performance/cases/requests/${id}/submit/`,
+    tasks:          "/performance/cases/tasks/",
+    questionnaires: "/performance/cases/questionnaires/",
+  },
+
   separation: {
     list:            "/separation/requests/",
     detail:          (id: string) => `/separation/requests/${id}/`,
@@ -571,7 +607,9 @@ export const API = {
 
     // Statutory config (per state)
     statutory: "/payroll/statutory/",
+    statutoryPresets: "/payroll/statutory/presets/",
     statutoryDetail: (id: string) => `/payroll/statutory/${id}/`,
+    statutoryRevisions: (id: string) => `/payroll/statutory/${id}/revisions/`,
     statutoryByState: (stateId: string) => `/payroll/statutory/by-state/${stateId}/`,
 
     // Branch payroll config
@@ -582,6 +620,8 @@ export const API = {
     // Employee salary config (CTC)
     salarySetup: "/payroll/salary-setup/",
     salarySetupSummary: "/payroll/salary-setup/summary/",
+    salaryImportTemplate: "/payroll/salary-setup/import-template/",
+    salaryBulkImport: "/payroll/salary-setup/bulk-import/",
     employeeSalary: "/payroll/employee-salary/",
     employeeSalaryDetail: (id: string) => `/payroll/employee-salary/${id}/`,
     employeeSalaryHistory: (employeeId: string) => `/payroll/employee-salary/history/${employeeId}/`,
@@ -602,10 +642,14 @@ export const API = {
     salaryTransferConfirm: (id: string) => `/payroll/cycles/${id}/salary-transfer/confirm/`,
     salaryTransferDownload: (id: string) => `/payroll/cycles/${id}/salary-transfer/download/`,
     cancelCycle: (id: string) => `/payroll/cycles/${id}/cancel/`,
-    cycleEcr:     (id: string) => `/payroll/cycles/${id}/ecr/`,
-    cycleEcrPdf:  (id: string) => `/payroll/cycles/${id}/ecr/pdf/`,
-    cycleEcrText: (id: string) => `/payroll/cycles/${id}/ecr-text/`,
-    cycleEsic:    (id: string) => `/payroll/cycles/${id}/esic/`,
+    cycleEcr:         (id: string) => `/payroll/cycles/${id}/ecr/`,
+    cycleEcrPdf:      (id: string) => `/payroll/cycles/${id}/ecr/pdf/`,
+    cycleEcrText:     (id: string) => `/payroll/cycles/${id}/ecr-text/`,
+    cycleEcrValidate: (id: string) => `/payroll/cycles/${id}/ecr/validate/`,
+    cycleEsic:        (id: string) => `/payroll/cycles/${id}/esic/`,
+    cycleEsicPortal:  (id: string) => `/payroll/cycles/${id}/esic/portal/`,
+    cycleImportTemplate: (id: string) => `/payroll/cycles/${id}/import-template/`,
+    cycleBulkImport:     (id: string) => `/payroll/cycles/${id}/import-payslips/`,
 
     // Payslips (HR)
     cyclePayslips: (cycleId: string) => `/payroll/cycles/${cycleId}/payslips/`,
@@ -630,6 +674,13 @@ export const API = {
     payslipRequestReject: (id: string) => `/payroll/payslip-requests/${id}/reject/`,
     form16Pdf: (fyStartYear: number) => `/payroll/my-payslips/form16/${fyStartYear}/pdf/`,
 
+    // Editable Income Tax (TDS) configuration
+    taxConfig: "/payroll/tax-config/",
+    taxConfigDetail: (id: string) => `/payroll/tax-config/${id}/`,
+    taxConfigCopyYear: "/payroll/tax-config/copy-year/",
+    taxConfigPreview: "/payroll/tax-config/preview/",
+    taxSectionDetail: (id: string) => `/payroll/tax-sections/${id}/`,
+
     // Tax declarations
     taxDeclarations: "/payroll/tax-declarations/",
     taxDeclarationSchema: "/payroll/tax-declarations/schema/",
@@ -648,11 +699,16 @@ export const API = {
 
     // Loans and salary advances (instalments recovered through payroll)
     loans: "/payroll/loans/",
+    loanSummary: "/payroll/loans/summary/",
+    loanLogs: "/payroll/loans/logs/",
     loanDetail: (id: string) => `/payroll/loans/${id}/`,
+    loanDetailLogs: (id: string) => `/payroll/loans/${id}/logs/`,
     loanForeclose: (id: string) => `/payroll/loans/${id}/foreclose/`,
     loanEmiPostpone: (id: string) => `/payroll/loans/emis/${id}/postpone/`,
     loanTypes: "/payroll/loan-types/",
+    loanTypeDetail: (id: string) => `/payroll/loan-types/${id}/`,
     // Loan / advance requests: the employee asks, Admin approves and sets the EMI (which creates the loan)
+    myLoans: "/payroll/my-loans/",
     myLoanRequests: "/payroll/my-loan-requests/",
     cancelMyLoanRequest: (id: string) => `/payroll/my-loan-requests/${id}/cancel/`,
     loanRequests: "/payroll/loan-requests/",

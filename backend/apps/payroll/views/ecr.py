@@ -1,12 +1,13 @@
 import io
 import logging
+import re
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.http import HttpResponse
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
 
-from core.responses import error
+from core.responses import error, success
 from core.permissions import has_perm as _has_perm
 from apps.payroll.models import PayrollCycle, EmployeePayslip, PayrollSettings, BranchPayrollConfig
 from apps.payroll.views.shared import _is_admin, _resolve_user_branch
@@ -16,6 +17,13 @@ from apps.branch.models import Branch
 logger = logging.getLogger(__name__)
 
 _ZERO = Decimal('0')
+_UAN_RE = re.compile(r'^\d{12}$')
+
+
+def _age_on(dob, on_date) -> int | None:
+    if not dob or not on_date:
+        return None
+    return on_date.year - dob.year - ((on_date.month, on_date.day) < (dob.month, dob.day))
 
 
 def _round_int(value: Decimal) -> int:
@@ -110,9 +118,11 @@ def _other_earnings_total(ps: EmployeePayslip) -> Decimal:
 
 
 def _compute_ecr_rows(cycle: PayrollCycle, settings: PayrollSettings) -> list:
-    """Return one dict per employee payslip, with all ECR columns computed."""
-    eps_rate = settings.eps_rate / 100
-    edli_wage_ceil = settings.edli_wage_ceiling
+    """Return one dict per employee payslip, with all EPFO ECR columns computed accurately."""
+    eps_rate = Decimal(settings.eps_rate) / Decimal('100')
+    edli_wage_ceil = Decimal(settings.edli_wage_ceiling)
+    eps_age_limit = getattr(settings, 'eps_age_limit', 58) or 58
+    default_pf_rate, default_pf_ceil = pf_fallbacks(settings)
     rows = []
 
     payslips = list(
@@ -122,8 +132,6 @@ def _compute_ecr_rows(cycle: PayrollCycle, settings: PayrollSettings) -> list:
         .order_by('employee__full_name')
     )
 
-    # Only needed as a fallback for payslips predating pf_wage_base — see
-    # _resolve_pf_wage_base's docstring.
     branch_names = {getattr(ps.employee, 'branch', None) for ps in payslips}
     branch_config_by_name = {
         b.branch_name: b.payroll_config
@@ -132,40 +140,94 @@ def _compute_ecr_rows(cycle: PayrollCycle, settings: PayrollSettings) -> list:
     }
 
     for idx, ps in enumerate(payslips, start=1):
-        emp     = ps.employee
+        emp = ps.employee
         profile = getattr(emp, 'profile', None)
+        branch_cfg = branch_config_by_name.get(getattr(emp, 'branch', None))
+        emp_pf_rate = Decimal(branch_cfg.pf_employee_rate) if branch_cfg else default_pf_rate
+        pf_ceil = Decimal(branch_cfg.pf_wage_ceiling) if branch_cfg else default_pf_ceil
+        eps_ceil = (
+            Decimal(settings.eps_wage_ceiling)
+            if getattr(settings, 'eps_wage_ceiling', None) is not None
+            else pf_ceil
+        )
 
-        basic        = ps.basic or _ZERO
-        gross        = ps.gross_earnings or _ZERO
-        pf_wage      = _resolve_pf_wage_base(ps, branch_config_by_name)
-        epf_contrib  = ps.pf_employee or _ZERO                   # employee 12%
-        eps_contrib  = (pf_wage * eps_rate).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
-        epf_diff     = max(_ZERO, epf_contrib - eps_contrib)
-        ncp_days     = _round_int(ps.lop_days or _ZERO)
+        gross = ps.gross_earnings or _ZERO
+        epf_contrib = ps.pf_employee or _ZERO
+        pf_employer = ps.pf_employer or _ZERO
+        has_pf = bool(epf_contrib > 0 or pf_employer > 0)
+
+        pf_wage = _resolve_pf_wage_base(ps, branch_config_by_name) if has_pf else _ZERO
+        # EPF Wages: matches actual wage when employee contributes above ceiling (employee_actual / both_actual).
+        epf_wages = pf_wage
+        if has_pf and emp_pf_rate > 0 and epf_contrib > (pf_wage * emp_pf_rate / Decimal('100') + Decimal('1')):
+            epf_wages = (epf_contrib * Decimal('100') / emp_pf_rate).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+
+        age = _age_on(getattr(profile, 'date_of_birth', None), cycle.cycle_start)
+        eps_exempt_age = bool(age is not None and age >= eps_age_limit)
+        if not has_pf or eps_exempt_age:
+            eps_wages = _ZERO
+            eps_contrib = _ZERO
+        else:
+            eps_wages = min(pf_wage, eps_ceil)
+            # EPS (8.33%) is carved out of the employer's PF contribution — never exceeds pf_employer.
+            eps_contrib = min(pf_employer, (eps_wages * eps_rate).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+
+        # EPFO ECR column "EPF-EPS Difference" is ALWAYS Employer PF minus EPS (never Employee PF minus EPS).
+        epf_diff = max(_ZERO, pf_employer - eps_contrib)
+        edli_wages = min(pf_wage, edli_wage_ceil) if has_pf else _ZERO
+        ncp_days = _round_int(ps.lop_days or _ZERO)
 
         rows.append({
             'sr_no':              idx,
+            'employee_code':      emp.employee_id or '',
             'employee_name':      emp.full_name or '',
-            'uan':                (profile.uan_number        if profile else '') or '',
+            'uan':                (profile.uan_number if profile else '') or '',
             'name_as_per_aadhar': (profile.name_as_per_aadhar if profile else '') or '',
             'gross_wages':        _round_int(gross),
-            'basic_wages':        _round_int(basic),
-            'pension_wages':      _round_int(pf_wage),
-            'edli_wages':         _round_int(min(basic, edli_wage_ceil)),
+            'epf_wages':          _round_int(epf_wages),
+            'basic_wages':        _round_int(epf_wages),  # alias kept for backward compatibility
+            'pension_wages':      _round_int(eps_wages),
+            'edli_wages':         _round_int(edli_wages),
             'epf_contribution':   _round_int(epf_contrib),
-            'eps_contribution':   int(eps_contrib),
+            'eps_contribution':   _round_int(eps_contrib),
             'epf_eps_difference': _round_int(epf_diff),
             'ncp_days':           ncp_days,
-            # Carried through for validate_ecr()'s reconciliation checks —
-            # not part of the EPFO column layout, harmless extra dict key
-            # for the xlsx/pdf/text builders below (they only read named keys).
-            'pf_employer':        ps.pf_employer or _ZERO,
+            'pf_employer':        pf_employer,
+            'eps_exempt_age':     eps_exempt_age,
         })
 
     return rows
 
 
-def _build_ecr_xlsx(cycle: PayrollCycle, rows: list) -> bytes:
+def compute_ecr_challan_summary(rows: list, settings: PayrollSettings) -> dict:
+    """EPFO Combined Challan account breakdown (A/c 1, 2, 10, 21, 22) for the cycle."""
+    total_epf_wages = sum(r['epf_wages'] for r in rows)
+    total_edli_wages = sum(r['edli_wages'] for r in rows)
+    ac1_employee = sum(r['epf_contribution'] for r in rows)
+    ac1_employer_diff = sum(r['epf_eps_difference'] for r in rows)
+    ac1_total = ac1_employee + ac1_employer_diff
+    raw_admin = _round_int(Decimal(total_epf_wages) * Decimal(settings.epf_admin_rate) / Decimal('100'))
+    min_admin = _round_int(Decimal(getattr(settings, 'epf_admin_min_amount', Decimal('500'))))
+    ac2_admin = max(min_admin, raw_admin) if total_epf_wages > 0 else 0
+    ac10_eps = sum(r['eps_contribution'] for r in rows)
+    ac21_edli = _round_int(Decimal(total_edli_wages) * Decimal(settings.edli_rate) / Decimal('100'))
+    ac22_edli_admin = 0
+    return {
+        'member_count':           len(rows),
+        'total_epf_wages':        total_epf_wages,
+        'total_edli_wages':       total_edli_wages,
+        'account_1_employee_epf': ac1_employee,
+        'account_1_employer_epf': ac1_employer_diff,
+        'account_1_total':        ac1_total,
+        'account_2_admin':        ac2_admin,
+        'account_10_eps':         ac10_eps,
+        'account_21_edli':        ac21_edli,
+        'account_22_edli_admin':  ac22_edli_admin,
+        'grand_total':            ac1_total + ac2_admin + ac10_eps + ac21_edli + ac22_edli_admin,
+    }
+
+
+def _build_ecr_xlsx(cycle: PayrollCycle, rows: list, challan: dict | None = None) -> bytes:
     import openpyxl
     from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
@@ -183,7 +245,7 @@ def _build_ecr_xlsx(cycle: PayrollCycle, rows: list) -> bytes:
     headers = [
         'Sr No', 'Employee Name', 'UAN',
         'Employee Name as per Aadhar',
-        'Gross Wages', 'Basic Wages', 'Pension Wages', 'EDLI Wages',
+        'Gross Wages', 'EPF Wages', 'EPS Wages', 'EDLI Wages',
         'EPF Contribution', 'EPS Contribution', 'EPF and EPS Difference', 'NCP',
     ]
     col_widths = [6, 28, 14, 30, 12, 12, 12, 12, 14, 14, 20, 6]
@@ -242,12 +304,34 @@ def _build_ecr_xlsx(cycle: PayrollCycle, rows: list) -> bytes:
 
     ws.freeze_panes = 'A2'
 
+    if challan:
+        start = total_row + 2
+        ws.cell(row=start, column=2, value='EPFO CHALLAN SUMMARY').font = total_font
+        summary_lines = [
+            ('A/c 1 — Employee EPF + Employer EPF-EPS Diff', challan['account_1_total']),
+            ('A/c 2 — EPF Admin Charges', challan['account_2_admin']),
+            ('A/c 10 — Employer EPS Contribution', challan['account_10_eps']),
+            ('A/c 21 — EDLI Contribution', challan['account_21_edli']),
+            ('A/c 22 — EDLI Admin Charges', challan['account_22_edli_admin']),
+            ('TOTAL PAYABLE TO EPFO', challan['grand_total']),
+        ]
+        for offset, (label, amount) in enumerate(summary_lines, start=1):
+            is_last = offset == len(summary_lines)
+            label_cell = ws.cell(row=start + offset, column=2, value=label)
+            amt_cell = ws.cell(row=start + offset, column=5, value=amount)
+            label_cell.font = total_font if is_last else num_font
+            amt_cell.font = total_font if is_last else num_font
+            amt_cell.alignment = num_align
+            if is_last:
+                label_cell.fill = total_fill
+                amt_cell.fill = total_fill
+
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
-def _build_ecr_pdf(cycle: PayrollCycle, rows: list) -> bytes:
+def _build_ecr_pdf(cycle: PayrollCycle, rows: list, challan: dict | None = None) -> bytes:
     """Same ECR columns/totals as _build_ecr_xlsx above, laid out as a PDF table."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
@@ -304,17 +388,41 @@ def _build_ecr_pdf(cycle: PayrollCycle, rows: list) -> bytes:
         ('ROWBACKGROUNDS', (0, 1), (-1, last_row - 1), [colors.white, colors.HexColor('#F7F9FC')]),
     ]))
 
+    story = [
+        Paragraph(f'ECR (Electronic Challan-cum-Return) — {period_label}', styles['Heading2']),
+        Paragraph(f'Company Code: {branch_label}', styles['Normal']),
+        Spacer(1, 10),
+        table,
+    ]
+    if challan:
+        challan_rows = [
+            ['EPFO Challan Summary', 'Amount (INR)'],
+            ['A/c 1 — Employee EPF + Employer EPF-EPS Diff', str(challan['account_1_total'])],
+            ['A/c 2 — EPF Admin Charges', str(challan['account_2_admin'])],
+            ['A/c 10 — Employer EPS Contribution', str(challan['account_10_eps'])],
+            ['A/c 21 — EDLI Contribution', str(challan['account_21_edli'])],
+            ['A/c 22 — EDLI Admin Charges', str(challan['account_22_edli_admin'])],
+            ['TOTAL PAYABLE TO EPFO', str(challan['grand_total'])],
+        ]
+        challan_table = Table(challan_rows, colWidths=[110 * mm, 35 * mm], hAlign='LEFT')
+        challan_table.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1A3A6E')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#FFF9C4')),
+            ('FONTSIZE', (0, 0), (-1, -1), 8),
+            ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+            ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CCCCCC')),
+        ]))
+        story.extend([Spacer(1, 12), challan_table])
+
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf, pagesize=landscape(A4),
         leftMargin=12 * mm, rightMargin=12 * mm, topMargin=14 * mm, bottomMargin=12 * mm,
     )
-    doc.build([
-        Paragraph(f'ECR (Electronic Challan-cum-Return) — {period_label}', styles['Heading2']),
-        Paragraph(f'Company Code: {branch_label}', styles['Normal']),
-        Spacer(1, 10),
-        table,
-    ])
+    doc.build(story)
     return buf.getvalue()
 
 
@@ -376,7 +484,8 @@ class CycleECRDownloadView(APIView):
             return error('No payslips found for this cycle.', http_status=404)
 
         try:
-            xlsx_bytes = _build_ecr_xlsx(cycle, rows)
+            challan = compute_ecr_challan_summary(rows, settings_obj)
+            xlsx_bytes = _build_ecr_xlsx(cycle, rows, challan=challan)
         except Exception as exc:
             logger.error('ECR xlsx generation failed for cycle %s: %s', cycle_pk, exc)
             return error('Failed to generate ECR file. Please try again.', http_status=500)
@@ -410,7 +519,8 @@ class CycleECRPdfDownloadView(APIView):
             return error('No payslips found for this cycle.', http_status=404)
 
         try:
-            pdf_bytes = _build_ecr_pdf(cycle, rows)
+            challan = compute_ecr_challan_summary(rows, settings_obj)
+            pdf_bytes = _build_ecr_pdf(cycle, rows, challan=challan)
         except Exception as exc:
             logger.error('ECR pdf generation failed for cycle %s: %s', cycle_pk, exc)
             return error('Failed to generate ECR PDF file. Please try again.', http_status=500)
@@ -451,3 +561,59 @@ class CycleECRTextDownloadView(APIView):
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         logger.info('ECR text file downloaded for cycle %s by %s', cycle_pk, request.user.email)
         return response
+
+
+class CycleECRValidateView(APIView):
+    """GET /payroll/cycles/<pk>/ecr/validate/ — pre-filing UAN checks and EPFO Challan Summary."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, cycle_pk):
+        cycle, err = _get_authorized_cycle(request, cycle_pk)
+        if err:
+            return err
+
+        settings_obj = PayrollSettings.objects.first() or PayrollSettings()
+        rows = _compute_ecr_rows(cycle, settings_obj)
+        if not rows:
+            return error('No payslips found for this cycle.', http_status=404)
+
+        blocking_issues = []
+        warnings = []
+        for row in rows:
+            uan = (row['uan'] or '').strip()
+            has_pf = bool(row['epf_contribution'] or row['pf_employer'])
+            if has_pf and not uan:
+                blocking_issues.append({
+                    'employee_code': row['employee_code'],
+                    'employee_name': row['employee_name'],
+                    'issue': 'Missing UAN — add 12-digit UAN before EPFO upload.',
+                })
+            elif has_pf and not _UAN_RE.match(uan):
+                blocking_issues.append({
+                    'employee_code': row['employee_code'],
+                    'employee_name': row['employee_name'],
+                    'issue': f'Invalid UAN "{uan}" — EPFO requires exactly 12 digits.',
+                })
+            if has_pf and not (row['name_as_per_aadhar'] or '').strip():
+                warnings.append({
+                    'employee_code': row['employee_code'],
+                    'employee_name': row['employee_name'],
+                    'issue': 'Aadhaar name not recorded — falling back to employee full name.',
+                })
+            if row.get('eps_exempt_age'):
+                warnings.append({
+                    'employee_code': row['employee_code'],
+                    'employee_name': row['employee_name'],
+                    'issue': 'Age at or above EPS limit — full employer share routed to EPF A/c 1.',
+                })
+
+        challan = compute_ecr_challan_summary(rows, settings_obj)
+        return success('ECR pre-filing validation completed.', {
+            'ready_to_file':   len(blocking_issues) == 0,
+            'employee_count':  len(rows),
+            'ready_count':     len(rows) - len(blocking_issues),
+            'blocking_issues': blocking_issues,
+            'warnings':        warnings,
+            'challan_summary': challan,
+        })

@@ -28,6 +28,7 @@ import { PROFILE_PHOTO_UPDATED_EVENT } from "@/hooks/useProfilePhotoUpload";
 import FaceModelPreloader from "@/components/FaceModelPreloader";
 import FaceRegistrationBanner from "@/components/FaceRegistrationBanner";
 import PageBackButton from "@/components/dashboard/PageBackButton";
+import { PageBackProvider } from "@/hooks/usePageBack";
 import { FEATURES } from "@/lib/features";
 
 export default function DashboardShell({
@@ -41,6 +42,7 @@ export default function DashboardShell({
   const router = useRouter();
   const pathname = usePathname();
   const isFitPage = pathname === "/dashboard/employees";
+  // The home dashboards show "Your input is requested" when a review is waiting for this person (renders nothing otherwise).
 
   // Fetched independently of the server-rendered session cookie (name/role
   // only) so a photo change shows up immediately, without needing to log in
@@ -172,8 +174,11 @@ export default function DashboardShell({
           {/* Sai Balaji: Face ID switched off unless FEATURES.faceId (lib/features.ts). */}
           {FEATURES.faceId && <FaceModelPreloader />}
           {FEATURES.faceId && <FaceRegistrationBanner />}
-          <PageBackButton />
-          {children}
+          {/* One Back per page, always here; a page changes what it does with usePageBack, never with a button of its own. */}
+          <PageBackProvider>
+            <PageBackButton />
+            {children}
+          </PageBackProvider>
         </div>
       </main>
 

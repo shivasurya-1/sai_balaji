@@ -13,6 +13,14 @@ export interface CityObj {
   name: string;
 }
 
+export interface RegionObj {
+  id: number;
+  code: string;
+  name: string;
+  is_active: boolean;
+  branch_count?: number;
+}
+
 export interface Branch {
   id:             number;
   branch_code:    string;
@@ -24,6 +32,8 @@ export interface Branch {
   state_name:     string;
   city:           number;
   city_name:      string;
+  region?:        number | null;
+  region_name?:   string | null;
   gst_registration:       string | null;
   gst_registration_gstin: string | null;
   employees_count: number;
@@ -45,6 +55,7 @@ export interface BranchForm {
   address:          string;
   state:            string;
   city:             string;
+  region?:          string;
   gst_registration: string;
   status:           string;
   is_headquarter:   boolean;
@@ -56,7 +67,7 @@ export interface BranchForm {
 }
 
 export const EMPTY_BRANCH_FORM: BranchForm = {
-  id: 0, branch_code: "", branch_name: "", address: "", state: "", city: "", gst_registration: "",
+  id: 0, branch_code: "", branch_name: "", address: "", state: "", city: "", region: "", gst_registration: "",
   status: "active", is_headquarter: false, is_metro: false,
   geofencing_enabled: false, latitude: "", longitude: "", allowed_radius_meters: "150",
 };
@@ -70,6 +81,7 @@ export function branchToForm(branch: Branch): BranchForm {
     address:          branch.address,
     state:            String(branch.state),
     city:             String(branch.city),
+    ...(branch.region ? { region: String(branch.region) } : {}),
     gst_registration: branch.gst_registration ?? "",
     status:           branch.status.toLowerCase(),
     is_headquarter:   branch.is_headquarter,

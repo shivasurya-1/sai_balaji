@@ -1,0 +1,117 @@
+{
+  "_comment": "DEMO DATA for seed_saibalaji_branches. People are invented (@example.com); no roster person is placed at a real project. Plan row: [title, unit path under the branch unit, levels joined by ' > ' ('' = the branch unit itself), preset, filled, vacant, monthly CTC]. current_projects: the client's project list (ongoing ones become org units under the branch's Projects, with a site crew); portfolio_projects: the public list on saibalajiinfra.com, kept as project records.",
+  "regions": {
+    "Bengaluru Branch": ["KA", "Karnataka"],
+    "Mumbai Branch": ["MH", "Maharashtra"],
+    "Pune Branch": ["MH", "Maharashtra"],
+    "Visakhapatnam Branch": ["AP", "Andhra Pradesh"],
+    "Gurugram Branch": ["HR", "Haryana"],
+    "Power Control LLP Hyderabad": ["TS", "Telangana"]
+  },
+  "plans": {
+    "large": [
+      ["Branch Manager", "", "Branch Admin", 1, 0, 140000],
+      ["Projects Head", "Projects", "Project Manager", 1, 0, 110000],
+      ["Electrical Engineer", "Site Execution", "Employee", 2, 1, 35000],
+      ["Site Supervisor", "Site Execution", "Employee", 2, 1, 22000],
+      ["Electrician", "Site Execution", "Employee", 2, 1, 18000],
+      ["QS & Billing Engineer", "QS & Billing", "Employee", 1, 0, 38000],
+      ["Purchase Executive", "Purchase & Stores", "Employee", 1, 0, 26000],
+      ["Storekeeper", "Purchase & Stores", "Employee", 1, 0, 18000],
+      ["Admin & Accounts Executive", "Branch Admin & Accounts", "Employee", 1, 0, 25000]
+    ],
+    "small": [
+      ["Branch Manager", "", "Branch Admin", 1, 0, 120000],
+      ["Electrical Engineer", "Site Execution", "Employee", 2, 1, 33000],
+      ["Fire Fighting Engineer", "Site Execution", "Employee", 1, 0, 30000],
+      ["Site Supervisor", "Site Execution", "Employee", 2, 0, 21000],
+      ["QS & Billing Engineer", "QS & Billing", "Employee", 1, 0, 36000],
+      ["Admin & Accounts Executive", "Branch Admin & Accounts", "Employee", 1, 0, 24000]
+    ],
+    "starter": [
+      ["Branch Manager", "", "Branch Admin", 1, 0, 115000],
+      ["Electrical Engineer", "Site Execution", "Employee", 1, 1, 34000],
+      ["HVAC Engineer", "Site Execution", "Employee", 1, 0, 33000],
+      ["Plumbing Engineer", "Site Execution", "Employee", 1, 0, 31000],
+      ["Site Supervisor", "Site Execution", "Employee", 1, 1, 22000],
+      ["Admin & Accounts Executive", "Branch Admin & Accounts", "Employee", 1, 0, 25000]
+    ],
+    "factory": [
+      ["Plant Head", "", "Branch Admin", 1, 0, 130000],
+      ["Design Engineer", "Design & Engineering", "Employee", 2, 0, 40000],
+      ["Production Supervisor", "Production", "Employee", 1, 0, 30000],
+      ["Panel Technician", "Production", "Employee", 4, 2, 19000],
+      ["QC Engineer (CPRI testing)", "Quality & Testing", "Employee", 1, 0, 36000],
+      ["Sales Engineer", "Sales & Marketing", "Employee", 2, 0, 38000],
+      ["Stores & Dispatch Executive", "Stores & Dispatch", "Employee", 1, 0, 20000],
+      ["Accounts Executive", "Accounts & Admin", "Employee", 1, 0, 26000]
+    ],
+    "head_office_payroll": [
+      ["Head Office HR Manager", "HR & Admin", "Head Office HR", 1, 0, 90000],
+      ["HR Admin", "HR & Admin", "Admin", 1, 0, 75000]
+    ],
+    "regional": [
+      ["Regional Admin - Maharashtra", "", "Regional Admin", 1, 0, 110000]
+    ]
+  },
+  "site_crew": {
+    "lead": ["Site In-charge", "Project Manager", 1, 0, 85000],
+    "disciplines": {
+      "Electrical": ["Electrical Engineer", 1, 0, 36000],
+      "HVAC": ["HVAC Engineer", 1, 0, 34000],
+      "PHE": ["Plumbing Engineer", 1, 0, 32000],
+      "FF": ["Fire Fighting Engineer", 1, 0, 32000]
+    },
+    "crew": [
+      ["Site Supervisor", "Employee", 1, 0, 22000],
+      ["Electrician", "Employee", 1, 1, 18000]
+    ]
+  },
+  "branches": {
+    "Bengaluru Branch": {"plan": "large", "names": "south_ka", "project_prefix": "BLR"},
+    "Mumbai Branch": {"plan": "large", "names": "west", "project_prefix": "MUM", "extra_plan": "regional"},
+    "Pune Branch": {"plan": "small", "names": "west", "project_prefix": "PUN"},
+    "Visakhapatnam Branch": {"plan": "small", "names": "south_ap", "project_prefix": "VSK"},
+    "Gurugram Branch": {"plan": "starter", "names": "north", "project_prefix": "GGN"},
+    "Power Control LLP Hyderabad": {"plan": "factory", "names": "south_ap", "project_prefix": "PCL"},
+    "SSBE Head Office": {"plan": "head_office_payroll", "names": "south_ap", "project_prefix": "HYD", "unit": "SSBE Head Office"}
+  },
+  "names": {
+    "south_ka": {"first": ["Kiran", "Manjunath", "Shreya", "Prakash", "Kavya", "Raghavendra", "Divya", "Sunil", "Ananya", "Harish", "Pooja", "Mahesh", "Lakshmi", "Vinay", "Deepa", "Girish", "Sowmya", "Naveen", "Bhavana", "Ravi"],
+                 "last": ["Gowda", "Hegde", "Shetty", "Rao", "Kulkarni", "Bhat", "Nayak", "Murthy"]},
+    "west": {"first": ["Amit", "Sneha", "Rahul", "Priya", "Sachin", "Neha", "Vikas", "Pallavi", "Rohan", "Aarti", "Nitin", "Snehal", "Ajay", "Madhuri", "Sagar", "Rupali", "Tushar", "Ashwini", "Ganesh", "Manasi"],
+             "last": ["Patil", "Deshmukh", "Joshi", "Pawar", "Shinde", "Kulkarni", "More", "Jadhav"]},
+    "south_ap": {"first": ["Srinivas", "Lavanya", "Ramesh", "Sravya", "Venkat", "Harika", "Suresh", "Mounika", "Naresh", "Keerthi", "Prasad", "Swathi", "Ravi Teja", "Bhargavi", "Chandra", "Sirisha", "Mahesh", "Anusha", "Gopi", "Navya"],
+                 "last": ["Reddy", "Naidu", "Varma", "Chowdary", "Raju", "Murthy", "Sastry", "Kumar"]},
+    "north": {"first": ["Rohit", "Anjali", "Manish", "Pooja", "Deepak", "Neha", "Sandeep", "Ritu", "Vikram", "Shalini"],
+              "last": ["Sharma", "Yadav", "Malik", "Chauhan", "Gupta", "Singh"]}
+  },
+  "current_projects": [
+    {"name": "Vasavi Water Front", "client": "Vasavi Group", "branch": "SSBE Head Office", "city": "Hyderabad", "scope": ["Electrical", "HVAC", "PHE", "FF"], "status": "ongoing"},
+    {"name": "CtrlS Datacenters Project", "client": "Ctrl'S", "branch": "SSBE Head Office", "city": "Hyderabad", "scope": ["Electrical", "HVAC", "PHE", "FF"], "status": "ongoing"},
+    {"name": "Purva Zenium Phase-II", "client": "Purvankara Ltd", "branch": "Bengaluru Branch", "city": "Bengaluru", "scope": ["Electrical"], "status": "ongoing"},
+    {"name": "Park Grove", "client": "Prestige Group", "branch": "Bengaluru Branch", "city": "Bengaluru", "scope": ["Electrical"], "status": "ongoing"},
+    {"name": "MSR", "client": "Godrej Properties Ltd", "branch": "Bengaluru Branch", "city": "Bengaluru", "scope": ["Electrical"], "status": "ongoing"},
+    {"name": "Disha Harmony", "client": "Disha Habitat Ventures Pvt Ltd", "branch": "Bengaluru Branch", "city": "Bengaluru", "scope": ["Electrical"], "status": "ongoing"},
+    {"name": "Disha Pursuit Of The Elements", "client": "Disha Habitat Ventures Pvt Ltd", "branch": "Bengaluru Branch", "city": "Bengaluru", "scope": ["Electrical"], "status": "ongoing"},
+    {"name": "Godrej Aqua Retreat", "client": "Godrej Properties Ltd", "branch": "Pune Branch", "city": "Pune", "scope": ["Electrical"], "status": "ongoing"},
+    {"name": "One Indiabulls Thane", "client": "Indiabulls", "branch": "Mumbai Branch", "city": "Mumbai", "scope": ["PHE", "FF"], "status": "completed"},
+    {"name": "Prestige Nautilus", "client": "Prestige Group", "branch": "Mumbai Branch", "city": "Mumbai", "scope": ["Electrical", "HVAC", "PHE", "FF"], "status": "completed"},
+    {"name": "One09 Commercial", "client": "Indiabulls", "branch": "Gurugram Branch", "city": "Gurugram", "scope": ["PHE", "FF", "HVAC"], "status": "completed"},
+    {"name": "Pooja Magic Breeze", "client": "Pooja Crafted Homes", "branch": "SSBE Head Office", "city": "Hyderabad", "scope": ["Electrical", "FF", "PHE"], "status": "completed"},
+    {"name": "Everest", "client": "Realplus Homes LLP", "branch": "SSBE Head Office", "city": "Hyderabad", "scope": ["Electrical"], "status": "completed"},
+    {"name": "Brigade Neopolis", "client": "Brigade Group", "branch": "SSBE Head Office", "city": "Hyderabad", "scope": ["Electrical"], "status": "completed"},
+    {"name": "Beverly Hills", "client": "Prestige Group", "branch": "SSBE Head Office", "city": "Hyderabad", "scope": ["Electrical"], "status": "completed"},
+    {"name": "Prestige Primrose", "client": "Prestige Group", "branch": "Bengaluru Branch", "city": "Bengaluru", "scope": ["Electrical"], "status": "completed"},
+    {"name": "Prestige Fairfield", "client": "Prestige Group", "branch": "Bengaluru Branch", "city": "Bengaluru", "scope": ["Electrical"], "status": "completed"},
+    {"name": "OBLP Swaram", "client": "TATA Realty", "branch": "Bengaluru Branch", "city": "Bengaluru", "scope": ["Electrical", "PHE"], "status": "completed"},
+    {"name": "Prestige City Sarjapur", "client": "Prestige Group", "branch": "Bengaluru Branch", "city": "Sarjapur, Bengaluru", "scope": ["Electrical"], "status": "completed"}
+  ],
+  "portfolio_projects": {
+    "SSBE Head Office": ["Aparna One", "Aparna Synergy", "Aparna Zenon", "Aparna Zicon", "BSCPL Bollineni Bion", "Chidrupi Towers", "Ginger Hotel", "Honer Aquanties", "Honer Signatis", "Idea Shobhanath", "Kapil Group Business Park - WTP", "Myhome Avali", "Myhome Bhooja", "NSL East County Phase-II", "Prestige City", "Prestige Highfields", "Prestige Skytech Commercial", "R-One Diamond", "The Line by Terminus Group", "Vasavi Aananda Nilayam", "Western The Springs"],
+    "Bengaluru Branch": ["Adarsh Park Heights Phase-1", "Birla Trimaya", "Brigade Signature", "Brigade Utopia", "Brigade Woods", "Godrej Anandha Phase-III", "Godrej Woodscape", "Palladium Phoenix Kassaku", "Prestige Parksquare", "Purva Zenium", "Purvankara Park Hills", "Tata NBCC", "Tata Promont"],
+    "Mumbai Branch": ["Godrej Ascend", "Godrej Horizon", "Godrej Panvel Phase V", "IB Panvel Phase-II by Embassy Group", "Indiabulls Green Panvel Phase-I", "Indiabulls Skyforest", "Lodha Group Palava II", "Prestige Bellanza", "Prestige Jasdan Classic", "Prestige Siesta", "Purvankara Clermont"],
+    "Pune Branch": ["Godrej Sky Greens Phase 1", "Godrej Woodsville"],
+    "Visakhapatnam Branch": ["Indiabulls Sierra"]
+  }
+}

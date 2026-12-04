@@ -7,7 +7,6 @@ export type HubTab = "overview" | "queue" | "cycles"
 interface PerformanceHeaderProps {
   tab:         HubTab
   onTab:       (tab: HubTab) => void
-  onBack:      () => void
   /** Reviews waiting for HR to calibrate or publish: shown as a badge on the queue tab. */
   needsHrCount: number
   cycleCount:  number
@@ -19,8 +18,8 @@ const TABS: { key: HubTab; label: string; icon: string }[] = [
   { key: "cycles",   label: "Cycles",       icon: "ti-calendar-time" },
 ]
 
-/** Title, Back, and the three sections of the hub. (New cycles are created from the Overview and Cycles tabs, not from here.) */
-export default function PerformanceHeader({ tab, onTab, onBack, needsHrCount, cycleCount }: PerformanceHeaderProps) {
+/** Title and the three sections of the hub. (New cycles are created from the Overview and Cycles tabs, not from here.) */
+export default function PerformanceHeader({ tab, onTab, needsHrCount, cycleCount }: PerformanceHeaderProps) {
   const t = useT();
   const badge = (key: HubTab) => (key === "queue" ? needsHrCount : key === "cycles" ? cycleCount : 0);
   return (
@@ -29,9 +28,6 @@ export default function PerformanceHeader({ tab, onTab, onBack, needsHrCount, cy
         <div>
           <div className="page-title">{t("Performance reviews")}</div>
           <div className="page-sub">{t("Run review cycles and follow every review from self-assessment to publication.")}</div>
-        </div>
-        <div className="page-actions">
-          <button type="button" className="btn btn-ghost" onClick={onBack}><i className="ti ti-arrow-left" /> {t("Back")}</button>
         </div>
       </div>
 

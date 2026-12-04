@@ -21,6 +21,7 @@ import AssetsList, { type AssetEntry } from "@/app/onboarding/_components/Assets
 import HireWizardSidebar from "@/app/dashboard/hire/[hireActionId]/_components/HireWizardSidebar";
 import { EMPTY, PAN_RE, BUILTIN_STEPS, DOCUMENTS_STEP, type WizardStep } from "./_wizardSteps";
 import { confirmDialog } from "@/components/DialogProvider";
+import { usePageBack } from "@/hooks/usePageBack";
 
 // HR/Admin-side onboarding wizard — fills in an employee's onboarding profile
 // on their behalf (walk-in hires, or anyone who can't complete it themselves).
@@ -43,6 +44,8 @@ import { confirmDialog } from "@/components/DialogProvider";
 export default function HREmployeeOnboardingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
+  // The layout's Back (the page's only one) returns to this employee's record.
+  usePageBack(() => router.push(`/dashboard/employees/${id}`));
   const t = useT();
   const canEdit    = usePermission("onboarding.edit");
   const canApprove = usePermission("onboarding.approve");
@@ -712,6 +715,7 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
   const completedCount = Math.min(highestSaved + 1, steps.length);
   const progressPct = steps.length > 0 ? Math.round((completedCount / steps.length) * 100) : 0;
 
+
   return (
     <>
       <div className="page-header">
@@ -719,9 +723,6 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
           <div className="page-title">{t("Complete Onboarding — {name}", { name: employeeName })}</div>
           <div className="page-sub">{t("Fill in the employee's onboarding profile on their behalf.")}</div>
         </div>
-        <button className="btn btn-ghost" onClick={() => router.push(`/dashboard/employees/${id}`)}>
-          <i className="ti ti-arrow-left" /> {t("Back")}
-        </button>
       </div>
 
       <div className="card" style={{ padding: 0, display: "flex", flexDirection: "column", height: "calc(100vh - 230px)", minHeight: 520 }}>

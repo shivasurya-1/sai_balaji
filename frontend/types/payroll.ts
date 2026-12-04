@@ -22,9 +22,12 @@ export interface PayrollSettings {
   enable_bonuses: boolean;
   basic_pay_visible_lines: string[];
   eps_rate: string;
+  eps_wage_ceiling: string | null;
+  eps_age_limit: number;
   edli_rate: string;
   edli_wage_ceiling: string;
   epf_admin_rate: string;
+  epf_admin_min_amount: string;
   created_at: string;
   updated_at: string;
 }
@@ -88,15 +91,44 @@ export interface SalaryStructureListItem {
   updated_at: string;
 }
 
+export interface PTSlabItem {
+  min: number;
+  max: number | null;
+  amount: number;
+  gender?: "all" | "male" | "female";
+  month_overrides?: Record<string, number>;
+}
+
+export interface PtStatePreset {
+  state_code: string;
+  aliases: string[];
+  state_name: string;
+  pt_applicable: boolean;
+  citation: string;
+  note: string;
+  pt_slabs: PTSlabItem[];
+}
+
+export interface StatutoryRevisionEntry {
+  effective_from: string | null;
+  effective_to: string | null;
+  source_citation: string;
+  change_note: string;
+  verified_on: string | null;
+  verified_by_name: string;
+  schemes: Record<string, Record<string, unknown>>;
+}
+
 export interface StatutoryConfig {
   id: string;
   state: string;
   state_name: string;
   state_code: string;
   pt_applicable: boolean;
-  pt_slabs: { min: number; max: number | null; amount: number }[];
+  pt_slabs: PTSlabItem[];
   esi_applicable: boolean;
   esi_wage_ceiling: string;
+  esi_pwd_wage_ceiling: string | null;
   esi_employee_rate: string;
   esi_employer_rate: string;
   esi_daily_wage_exemption_threshold: string;
@@ -121,6 +153,7 @@ export interface BranchPayrollConfig {
   pf_employee_rate: string;
   pf_employer_rate: string;
   pf_wage_ceiling: string;
+  pf_wage_basis: "basic_only" | "basic_plus_allowances";
   created_at: string;
   updated_at: string;
 }
@@ -317,4 +350,87 @@ export interface EmployeeReferralSummary {
   employee_name: string;
   employee_code: string;
   referral_bonuses: ReferralBonusItem[];
+}
+
+export interface EcrChallanSummary {
+  member_count: number;
+  total_epf_wages: number;
+  total_edli_wages: number;
+  account_1_employee_epf: number;
+  account_1_employer_epf: number;
+  account_1_total: number;
+  account_2_admin: number;
+  account_10_eps: number;
+  account_21_edli: number;
+  account_22_edli_admin: number;
+  grand_total: number;
+}
+
+export interface EcrValidationIssue {
+  employee_code: string;
+  employee_name: string;
+  issue: string;
+}
+
+export interface EcrValidationReport {
+  ready_to_file: boolean;
+  employee_count: number;
+  ready_count: number;
+  blocking_issues: EcrValidationIssue[];
+  warnings: EcrValidationIssue[];
+  challan_summary: EcrChallanSummary;
+}
+
+export interface TaxSlabRow {
+  start: string;
+  end: string | null;
+  rate: string;
+}
+
+export interface SurchargeSlabRow {
+  min: string;
+  max: string | null;
+  rate: string;
+}
+
+export interface TaxYearConfigItem {
+  id: string;
+  regime: string;
+  regime_code: "new" | "old";
+  regime_name: string;
+  financial_year_start: number;
+  financial_year_label: string;
+  slabs: TaxSlabRow[];
+  rebate_threshold: string;
+  standard_deduction: string;
+  cess_rate: string;
+  surcharge_slabs: SurchargeSlabRow[];
+  source_citation: string;
+  is_default: boolean;
+  updated_by_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaxSectionItem {
+  id: string;
+  code: string;
+  name: string;
+  applicable_regime_codes: string[];
+  cap_amount: string | null;
+  is_active: boolean;
+}
+
+export interface TaxConfigPayload {
+  financial_years: number[];
+  configs: TaxYearConfigItem[];
+  sections: TaxSectionItem[];
+}
+
+export interface TaxPreviewResult {
+  annual_gross: string;
+  old_regime_deductions: string;
+  annual_tax: string;
+  monthly_tds: string;
+  effective_rate_pct: string;
 }

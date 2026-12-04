@@ -9,6 +9,7 @@ import logging
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -16,7 +17,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.accounts.models import AuditLog, User
-from apps.payroll.models import LoanRequest
+from apps.payroll.models import LoanRequest, LoanType
 from apps.payroll.notifications import _notify
 from apps.payroll.services_loans import LoanRequestError, approve_loan_request, reject_loan_request, submit_loan_request
 from core.access import employees_in_scope
@@ -100,6 +101,13 @@ class LoanRequestListView(APIView):
         rows = _requests_for(request.user)
         if request.query_params.get('status'):
             rows = rows.filter(status=request.query_params['status'])
+        search = (request.query_params.get('search') or '').strip()
+        if search:
+            rows = rows.filter(
+                Q(employee__full_name__icontains=search)
+                | Q(employee__employee_id__icontains=search)
+                | Q(reason__icontains=search)
+            )
         page_obj, paginator = paginate(rows, request)
         return success('Loan requests.', paginated_data(paginator, page_obj, LoanRequestSerializer(page_obj.object_list, many=True).data))
 
@@ -112,17 +120,42 @@ class LoanRequestApproveView(APIView):
             return error('Only Admin can approve loans and advances.', http_status=403)
         row = get_object_or_404(_requests_for(request.user), pk=pk)
         try:
-            installment = _money(request.data.get('monthly_installment'), 'Monthly instalment')
+            raw_installment = request.data.get('monthly_installment')
+            raw_tenure = request.data.get('tenure_months')
+            installment = _money(raw_installment, 'Monthly instalment') if raw_installment not in (None, '') else None
+            tenure = int(raw_tenure) if raw_tenure not in (None, '') else None
+            if installment is None and tenure is None:
+                raise LoanRequestError('Monthly instalment or tenure months is required.')
+            loan_type = None
+            raw_type = request.data.get('loan_type')
+            if raw_type:
+                loan_type = LoanType.objects.filter(pk=raw_type, is_active=True).first()
+                if loan_type is None:
+                    raise LoanRequestError('Selected loan type is not active.')
             disbursement = date.fromisoformat(str(request.data.get('disbursement_date') or timezone.localdate()))
-            approve_loan_request(row, request.user, monthly_installment=installment, disbursement_date=disbursement,
-                                 note=str(request.data.get('note', '')))
+            note = str(request.data.get('note', ''))
+            approve_loan_request(
+                row, request.user, monthly_installment=installment, tenure_months=tenure,
+                loan_type=loan_type, disbursement_date=disbursement, note=note,
+            )
         except ValueError as exc:   # LoanRequestError is a ValueError; a bad date too
             return error(str(exc) if isinstance(exc, LoanRequestError) else 'Give the date given as YYYY-MM-DD.')
         row.refresh_from_db()
-        _audit(request, 'loan_request_approved', row, {'amount': str(row.amount), 'monthly_installment': str(installment),
-                                                       'loan': str(row.loan_id)})
+        changes = {
+            'amount': str(row.amount),
+            'loan': str(row.loan_id),
+            'disbursement_date': disbursement.isoformat(),
+        }
+        if installment is not None:
+            changes['monthly_installment'] = str(installment)
+        if tenure is not None:
+            changes['tenure_months'] = tenure
+        if row.decision_note:
+            changes['note'] = row.decision_note
+        _audit(request, 'loan_request_approved', row, changes)
+        repay_label = f'{installment} a month' if installment is not None else f'{row.loan.tenure_months} monthly instalments'
         _notify(row.employee, 'Loan / advance approved',
-                f'Your request for {row.amount} is approved; {installment} a month will be recovered through payroll.', str(row.id))
+                f'Your request for {row.amount} is approved; {repay_label} will be recovered through payroll.', str(row.id))
         return success('Approved. The loan is created and payroll will recover the instalments.', LoanRequestSerializer(row).data)
 
 

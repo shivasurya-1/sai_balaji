@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useT } from "@/hooks/useI18n";
 import clientApi from "@/lib/clientApi";
 import { useFetch } from "@/hooks/useFetch";
@@ -72,7 +71,6 @@ function buildTabs(sections: OnboardingSection[]): Tab[] {
 }
 
 export default function OnboardingFieldsPage() {
-  const router = useRouter();
   const t = useT();
   const canEdit = usePermission("settings.edit");
   const { data: fields, loading, error, refetch } = useFetch<OnboardingFieldConfig[]>(API.settings.onboardingFields.list);
@@ -126,9 +124,6 @@ export default function OnboardingFieldsPage() {
               <i className="ti ti-layout-grid-add" /> {t("Add Section")}
             </button>
           )}
-          <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")}>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
         </div>
       </div>
 

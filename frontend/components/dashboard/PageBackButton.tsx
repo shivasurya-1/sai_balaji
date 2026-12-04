@@ -1,26 +1,32 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
+import BackButton from "@/components/shared/BackButton";
+import { usePageBackOverride } from "@/hooks/usePageBack";
 import { useT } from "@/hooks/useI18n";
 import { backFallbackPath, shouldShowBackButton } from "@/lib/pageBack";
 
-/** A Back button at the top of a dashboard page. Goes to the page you came from; if this page was opened directly, to the page above it. */
+/**
+ * The page's Back button, drawn by the dashboard layout at the top-left of every page, just above the title: the only one a
+ * page has. By default it goes to the page you came from (or, if this page was opened directly, the page above it). A page that
+ * needs another action registers it with usePageBack (hooks/usePageBack.tsx); this same button then runs it.
+ */
 export default function PageBackButton() {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname();
-  if (!shouldShowBackButton(pathname)) return null;
+  const override = usePageBackOverride();
+  if (!override && !shouldShowBackButton(pathname)) return null;
 
   function goBack() {
-    if (window.history.length > 1) router.back();
+    if (override) override.onBack();
+    else if (window.history.length > 1) router.back();
     else router.push(backFallbackPath(pathname));
   }
 
   return (
-    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={goBack} aria-label={t("Go back")}>
-        <i className="ti ti-arrow-left" /> {t("Back")}
-      </button>
+    <div className="page-back-row">
+      <BackButton onClick={goBack} ariaLabel={t("Go back")} />
     </div>
   );
 }

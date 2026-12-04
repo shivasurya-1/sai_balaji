@@ -5,6 +5,7 @@ are verified through the existing list APIs, reuse matching units that already e
 from __future__ import annotations
 
 from io import StringIO
+from pathlib import Path
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -16,10 +17,13 @@ from apps.accounts.factories import make_user
 from apps.accounts.models import AuditLog, Company, OrgUnit
 from apps.branch.models import Branch, City, State
 
+# The command's general behaviour is tested on this fixed sample file, not on the live default (seed_data/saibalaji_setup.json).
+SAMPLE_FILE = str(Path(__file__).resolve().parent / 'seed_data' / 'sri_infotech_setup.json')
+
 
 def _run(*args) -> str:
     out = StringIO()
-    call_command('seed_company_structure', *args, stdout=out)
+    call_command('seed_company_structure', '--file', SAMPLE_FILE, *args, stdout=out)
     return out.getvalue()
 
 

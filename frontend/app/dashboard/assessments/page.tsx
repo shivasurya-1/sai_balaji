@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useFetch } from "@/hooks/useFetch";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
@@ -96,7 +95,6 @@ export default function AssessmentsPage() {
 
   // ── Overview, search / filter / sort ───────────────────────────────────────
 
-  const router = useRouter();
   const [search,      setSearch]      = useState("");
   const [stateFilter, setStateFilter] = useState<StateFilter>("");
   const [sort,        setSort]        = useState<SortKey>("newest");
@@ -104,10 +102,6 @@ export default function AssessmentsPage() {
   const visible = useMemo(() => filterAssessments(assessments, search, stateFilter, sort), [assessments, search, stateFilter, sort]);
   const hasFilters = hasActiveFilters(search, stateFilter);
   const clearFilters = () => { setSearch(""); setStateFilter(""); };
-  const goBack = () => {
-    if (window.history.length > 1) router.back();
-    else router.push("/dashboard");
-  };
 
   // ── Assessment CRUD ────────────────────────────────────────────────────────
 
@@ -195,7 +189,7 @@ export default function AssessmentsPage() {
 
   return (
     <div className="cand-page">
-      <AssessmentsHeader onBack={goBack} />
+      <AssessmentsHeader />
 
       <AssessmentStats totals={totals} isLoading={loading} />
 

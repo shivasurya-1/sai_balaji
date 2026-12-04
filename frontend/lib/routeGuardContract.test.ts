@@ -13,6 +13,7 @@ const guardedRoutes = [...proxySource.matchAll(/^\s*"(\/[^"]+)"\s*:/gm)].map(mat
 const OPEN_ON_PURPOSE = new Set([
   "/dashboard/assessments",     // each employee's own assessments (proxy.ts explains it)
   "/dashboard/work-from-home",  // every employee can request work from home (wfh.view is a baseline permission)
+  "/dashboard/reviews",         // anyone asked for input opens their review here; the API shows each person only their part
 ]);
 
 describe("route guard vs menu", () => {

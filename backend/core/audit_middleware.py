@@ -13,9 +13,21 @@ AUDITED_VIEW_MODULES = {
     'apps.hrms.views.carry_forward': 'leave',
     'apps.hrms.views.leave_policy': 'leave',
     'apps.hrms.views.hr_help': 'hr_help',
+    'apps.payroll.views.settings': 'payroll',
+    'apps.payroll.views.statutory': 'payroll',
+    'apps.payroll.views.statutory_revisions': 'payroll',
+    'apps.payroll.views.branch_config': 'payroll',
     'apps.payroll.views.employee_salary': 'payroll',
+    'apps.payroll.views.payslips': 'payroll',
     'apps.payroll.views.adjustments': 'payroll',
     'apps.payroll.views.tax_declarations': 'payroll',
+    'apps.payroll.views.tax_config': 'payroll',
+    'apps.payroll.views.payroll_import': 'payroll',
+    'apps.attendance.views.working_hours': 'attendance',
+    'apps.attendance.views.weekly_off': 'attendance',
+    'apps.attendance.views.overtime_rules': 'attendance',
+    'apps.attendance.views.punch_rules': 'attendance',
+    'apps.attendance.views.late_mark_lop': 'attendance',
 }
 WRITE_METHODS = {'POST', 'PUT', 'PATCH', 'DELETE'}
 

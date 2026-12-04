@@ -23,6 +23,8 @@ export const MODULE_ROUTES: Record<NotificationModule, string> = {
   system:         "/dashboard",
   // Fallback only: a timesheet notice opens its own place (see timesheetRoute below).
   timesheet:      "/dashboard/ess?tab=timesheet",
+  // Fallback only: a review alert opens that review (see notificationRoute below).
+  performance:    "/dashboard/reviews",
 };
 
 /** Where a notice that asks the person to ACT as an approver opens: the approvals screens (and the Attendance corrections tab for a
@@ -59,6 +61,10 @@ function timesheetRoute({ notification_type: type, reference_id: reference }: Pi
     every other module keeps its fixed page, and an unknown module falls back to the dashboard. */
 export function notificationRoute(notification: Pick<Notification, "module" | "reference_id"> & Partial<Pick<Notification, "notification_type" | "is_for_approver">>): string {
   if (notification.module === "timesheet") return timesheetRoute(notification);
+  // A review alert carries the review's id: open that review, where the person's step (or Admin's next step) is.
+  if (notification.module === "performance" && /^[0-9a-f-]{36}$/i.test((notification.reference_id ?? "").trim())) {
+    return `/dashboard/reviews/${notification.reference_id.trim()}`;
+  }
   if (notification.module === "system") {
     const reference = notification.reference_id ?? "";
     if (reference === OWN_PROFILE_REFERENCE) return "/dashboard"; // the employee's own welcome notice opens the dashboard

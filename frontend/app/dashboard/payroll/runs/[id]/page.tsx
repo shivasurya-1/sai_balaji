@@ -2,7 +2,6 @@
 
 import { use, useState, useCallback } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useFetch } from "@/hooks/useFetch";
 import { useT } from "@/hooks/useI18n";
 import clientApi from "@/lib/clientApi";
@@ -10,6 +9,7 @@ import { API } from "@/lib/api/endpoints";
 import type { PayrollCycle, EmployeePayslip } from "@/types/payroll";
 import { formatDate } from "@/lib/formatDate";
 import { cyclePeriodLabel } from "../../_components/payrollDashboardShared";
+import PayrollImportModal from "../../_components/PayrollImportModal";
 
 const STATUS_LABEL: Record<string, string> = {
   draft:                "Draft",
@@ -46,21 +46,24 @@ function period(cycle: PayrollCycle) {
 interface PaginatedPayslips { results: EmployeePayslip[]; count: number; }
 
 const ECR_ELIGIBLE_STATUSES = ["payslips_generated", "query_window_open", "paid", "closed"];
+const IMPORT_ELIGIBLE_STATUSES = ["draft", "attendance_pending", "attendance_approved", "payslips_generated"];
 
 export default function PayrollRunDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id }  = use(params);
-  const router  = useRouter();
   const t = useT();
   const [downloading, setDownloading] = useState(false);
   const [dlError,     setDlError]     = useState<string | null>(null);
   const [missingEsi,  setMissingEsi]  = useState<{ employee_name: string; employee_code: string }[] | null>(null);
+  const [showImport,  setShowImport]  = useState(false);
+  const [importMsg,   setImportMsg]   = useState<string | null>(null);
 
-  const { data: cycle,    loading: loadCycle } = useFetch<PayrollCycle>(API.payroll.cycle(id));
-  const { data: psData,   loading: loadPs    } = useFetch<PaginatedPayslips>(
+  const { data: cycle,    loading: loadCycle, refetch: refetchCycle } = useFetch<PayrollCycle>(API.payroll.cycle(id));
+  const { data: psData,   loading: loadPs,    refetch: refetchPs    } = useFetch<PaginatedPayslips>(
     `${API.payroll.cyclePayslips(id)}?page_size=500`,
   );
 
   const canDownloadEcr = !!cycle && ECR_ELIGIBLE_STATUSES.includes(cycle.status);
+  const canImportPayroll = !!cycle && IMPORT_ELIGIBLE_STATUSES.includes(cycle.status);
 
   const payslips = psData?.results ?? [];
   const payslipsTruncated = psData != null && psData.count > payslips.length;
@@ -189,9 +192,6 @@ export default function PayrollRunDetailPage({ params }: { params: Promise<{ id:
     return (
       <div style={{ padding: "40px 20px", textAlign: "center" }}>
         <div style={{ fontSize: 15, color: "var(--error)" }}>{t("Payroll run not found.")}</div>
-        <button className="btn btn-ghost" style={{ marginTop: 12 }} onClick={() => router.back()}>
-          <i className="ti ti-arrow-left" /> {t("Back")}
-        </button>
       </div>
     );
   }
@@ -200,15 +200,7 @@ export default function PayrollRunDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <div>
-      {/* ── Back + Header ─────────────────────────────────────────────────── */}
-      <button
-        className="btn btn-ghost"
-        style={{ marginBottom: 16, fontSize: 13 }}
-        onClick={() => router.push("/dashboard/payroll")}
-      >
-        <i className="ti ti-arrow-left" /> {t("Payroll")}
-      </button>
-
+      {/* ── Header (Back is the layout's) ─────────────────────────────────── */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -228,6 +220,16 @@ export default function PayrollRunDetailPage({ params }: { params: Promise<{ id:
         </div>
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {canImportPayroll && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setShowImport(true)}
+              style={{ display: "flex", alignItems: "center", gap: 6 }}
+            >
+              <i className="ti ti-file-import" /> {t("Import Payroll Sheet")}
+            </button>
+          )}
           {canDownloadEcr && (
             <>
               <button
@@ -266,6 +268,12 @@ export default function PayrollRunDetailPage({ params }: { params: Promise<{ id:
           )}
         </div>
       </div>
+
+      {importMsg && (
+        <div className="alert alert-success" style={{ marginBottom: 16 }}>
+          <i className="ti ti-circle-check" /> {importMsg}
+        </div>
+      )}
 
       {dlError && (
         <div className="alert alert-error" style={{ marginBottom: 16 }}>
@@ -374,6 +382,25 @@ export default function PayrollRunDetailPage({ params }: { params: Promise<{ id:
           </div>
         )}
       </div>
+
+      {showImport && (
+        <PayrollImportModal
+          title={t("Import Monthly / Prior Payroll Sheet")}
+          subtitle={t("Upload an Excel or CSV payroll sheet for {period}. Preview runs first; finalized or paid cycles are always protected.", { period: period(cycle) })}
+          templateUrl={API.payroll.cycleImportTemplate(id)}
+          templateFilename={`Payroll_Import_${cyclePeriodLabel(cycle, "short").replace(" ", "_")}.xlsx`}
+          importUrl={API.payroll.cycleBulkImport(id)}
+          mode="payslips"
+          onClose={() => setShowImport(false)}
+          onImported={msg => {
+            setShowImport(false);
+            setImportMsg(msg);
+            refetchCycle();
+            refetchPs();
+            setTimeout(() => setImportMsg(null), 5000);
+          }}
+        />
+      )}
     </div>
   );
 }

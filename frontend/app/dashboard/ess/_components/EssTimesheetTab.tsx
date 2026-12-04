@@ -7,6 +7,7 @@ import { useTimesheetWeek } from "@/hooks/useTimesheetWeek";
 import { useT } from "@/hooks/useI18n";
 import TimesheetEditor from "../../timesheet/_components/TimesheetEditor";
 import TimesheetHeader from "../../timesheet/_components/TimesheetHeader";
+import { usePageBack } from "@/hooks/usePageBack";
 
 interface Props {
   /** The Monday of the week being shown (YYYY-MM-DD). */
@@ -19,13 +20,12 @@ interface Props {
 
 export default function EssTimesheetTab({ week, isReadOnly, onGoToWeek, onBack }: Props) {
   const t = useT();
+  // The layout's Back (the page's only one) returns to the Attendance tab while the timesheet is open.
+  usePageBack(onBack);
   const { view, loading, error, refetch, save, submit, isSaving, isSubmitting, problems } = useTimesheetWeek(week);
 
   return (
     <div className="ess-card">
-      <button type="button" className="rvbtn ghost" style={{ marginBottom: 8 }} onClick={onBack}>
-        <i className="ti ti-arrow-left" aria-hidden="true" /> {t("Back to Attendance")}
-      </button>
       {loading && <p>{t("Loading…")}</p>}
       {!loading && !view && (
         <div role="alert">

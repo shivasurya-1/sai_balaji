@@ -375,6 +375,11 @@ CELERY_BEAT_SCHEDULE = {
         'task':     'apps.attendance.tasks.purge_expired_biometric_data',
         'schedule': crontab(hour=3, minute=30),
     },
+    # Daily 07:30 IST - open a probation review a week before each probation ends and alert Admin (performance Review Cases).
+    'review-automation': {
+        'task':     'apps.performance.tasks.run_review_automation',
+        'schedule': crontab(hour=7, minute=30),
+    },
     # Daily 02:05 IST - leave held back during probation is credited once probation ends (LeaveRuleSettings).
     'credit-leave-after-probation': {
         'task':     'apps.hrms.tasks.credit_leave_after_probation',
@@ -383,6 +388,11 @@ CELERY_BEAT_SCHEDULE = {
     'credit-monthly-extra-casual-leave': {
         'task':     'apps.hrms.tasks.credit_monthly_extra_casual_leave',
         'schedule': crontab(hour=2, minute=15),
+    },
+    # Daily 02:45 IST - expire unused comp-off lots past their expiry date.
+    'expire-comp-off-lots': {
+        'task':     'apps.hrms.tasks.expire_comp_off_lots_daily',
+        'schedule': crontab(hour=2, minute=45),
     },
     # Runs daily at 02:10 IST — discards hire drafts nobody has touched for HIRE_DRAFT_EXPIRY_DAYS and releases their
     # reserved employee numbers. Drafts that merely look like an existing employee are NOT touched here (see the

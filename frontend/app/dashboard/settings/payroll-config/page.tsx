@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
-import { useRouter } from "next/navigation";
 import { useFetch } from "@/hooks/useFetch";
 import { usePermission } from "@/hooks/usePermission";
 import clientApi from "@/lib/clientApi";
@@ -14,20 +13,22 @@ import StatutoryConfigTab from "./_components/StatutoryConfigTab";
 import BranchConfigTab from "./_components/BranchConfigTab";
 import AllowanceCatalogueTab from "./_components/AllowanceCatalogueTab";
 import PayDaysSection from "./_components/PayDaysSection";
+import EpfStatutoryRatesSection from "./_components/EpfStatutoryRatesSection";
+import IncomeTaxConfigTab from "./_components/IncomeTaxConfigTab";
 
-type TabId = "run" | "structures" | "allowances" | "statutory" | "branch";
+type TabId = "run" | "structures" | "allowances" | "statutory" | "income_tax" | "branch";
 
 const TABS: { id: TabId; icon: string; label: string }[] = [
-  { id: "run",       icon: "ti-settings",     label: "Payroll Run Settings"  },
-  { id: "structures",icon: "ti-stack",         label: "Salary Structures"     },
-  { id: "allowances",icon: "ti-coin",          label: "Allowances"             },
-  { id: "statutory", icon: "ti-building-bank", label: "Statutory Config"      },
-  { id: "branch",    icon: "ti-building",      label: "Company Code Config"   },
+  { id: "run",        icon: "ti-settings",      label: "Payroll Run Settings"  },
+  { id: "structures", icon: "ti-stack",          label: "Salary Structures"     },
+  { id: "allowances", icon: "ti-coin",           label: "Allowances"            },
+  { id: "statutory",  icon: "ti-building-bank",  label: "Statutory Config"      },
+  { id: "income_tax", icon: "ti-receipt-tax",    label: "Income Tax (TDS)"      },
+  { id: "branch",     icon: "ti-building",       label: "Company Code Config"   },
 ];
 
 export default function PayrollConfigPage() {
   const t = useT();
-  const router  = useRouter();
   const [tab,   setTab]   = useState<TabId>("run");
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<{ text: string; isError: boolean } | null>(null);
@@ -74,12 +75,6 @@ export default function PayrollConfigPage() {
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>
-          <button
-            onClick={() => router.push("/dashboard/settings")}
-            className="flex items-center gap-1.5 text-[13px] text-[var(--on-variant)] hover:text-[var(--on-bg)] mb-2 transition-colors"
-          >
-            <i className="ti ti-arrow-left text-sm" /> {t("Settings")}
-          </button>
           <h1 className="text-[22px] font-bold leading-tight" style={{ color: "var(--on-bg)" }}>{t("Payroll Configuration")}</h1>
           <p className="text-[13px] mt-0.5" style={{ color: "var(--on-variant)" }}>
             {t("Salary structures, statutory rules, and payroll cycle settings")}
@@ -226,55 +221,7 @@ export default function PayrollConfigPage() {
 
               <PayDaysSection draft={draft} onChange={set} />
 
-              {/* EPF / Statutory Rates */}
-              <div className="px-5 py-5 border-b border-[var(--outline-v)]">
-                <div className="text-[12px] font-bold uppercase tracking-wider mb-1" style={{ color: "var(--on-variant)" }}>{t("EPF / EDLI Statutory Rates")}</div>
-                <div className="text-[11px] mb-3" style={{ color: "var(--outline)" }}>
-                  {t("EPFO-mandated rates. Update here when the law changes — no code change required.")}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                  <div>
-                    <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("EPS Rate (%)")}</label>
-                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Employer Pension Scheme contribution")}</div>
-                    <input
-                      type="number" step="0.01" min={0} max={100}
-                      value={draft.eps_rate ?? ""}
-                      onChange={e => set("eps_rate", e.target.value)}
-                      className="w-full rounded-lg border border-[var(--outline-v)] text-sm px-3 py-2 text-[var(--on-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-c)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("EDLI Rate (%)")}</label>
-                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Employees Deposit Linked Insurance")}</div>
-                    <input
-                      type="number" step="0.01" min={0} max={100}
-                      value={draft.edli_rate ?? ""}
-                      onChange={e => set("edli_rate", e.target.value)}
-                      className="w-full rounded-lg border border-[var(--outline-v)] text-sm px-3 py-2 text-[var(--on-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-c)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("EDLI Wage Ceiling (₹)")}</label>
-                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Monthly wage cap for EDLI computation")}</div>
-                    <input
-                      type="number" step="1" min={0}
-                      value={draft.edli_wage_ceiling ?? ""}
-                      onChange={e => set("edli_wage_ceiling", e.target.value)}
-                      className="w-full rounded-lg border border-[var(--outline-v)] text-sm px-3 py-2 text-[var(--on-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-c)]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("EPF Admin Rate (%)")}</label>
-                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Administrative / inspection charges")}</div>
-                    <input
-                      type="number" step="0.01" min={0} max={100}
-                      value={draft.epf_admin_rate ?? ""}
-                      onChange={e => set("epf_admin_rate", e.target.value)}
-                      className="w-full rounded-lg border border-[var(--outline-v)] text-sm px-3 py-2 text-[var(--on-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-c)]"
-                    />
-                  </div>
-                </div>
-              </div>
+              <EpfStatutoryRatesSection draft={draft} onChange={set} />
 
               {/* Basic Pay editor visibility */}
               <div className="px-5 py-5 border-b border-[var(--outline-v)]">
@@ -360,7 +307,8 @@ export default function PayrollConfigPage() {
 
       {tab === "structures" && <SalaryStructuresTab />}
       {tab === "allowances" && <AllowanceCatalogueTab />}
-      {tab === "statutory" && <StatutoryConfigTab />}
+      {tab === "statutory"  && <StatutoryConfigTab />}
+      {tab === "income_tax" && <IncomeTaxConfigTab />}
       {tab === "branch"     && <BranchConfigTab />}
     </>
   );

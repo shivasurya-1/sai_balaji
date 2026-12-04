@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import clientApi from "@/lib/clientApi";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { API } from "@/lib/api/endpoints";
@@ -73,7 +72,6 @@ function AnnouncementsPageInner() {
   const search = useDebouncedValue(searchText.trim(), 300);
   const filters: ListFilters = useMemo(() => ({ category, search, pinnedOnly, sort }), [category, search, pinnedOnly, sort]);
   const filtersActive = hasActiveFilters(filters) || searchText.trim() !== "";
-  const router = useRouter();
 
   // ── Modal ───────────────────────────────────────────────────────────────────
   const [showModal,  setShowModal]  = useState(false);
@@ -362,10 +360,6 @@ function AnnouncementsPageInner() {
 
   // ─── Stats from API meta ───────────────────────────────────────────────────
 
-  const goBack = () => {
-    if (window.history.length > 1) router.back();
-    else router.push("/dashboard");
-  };
   const changeSearch     = (text: string)       => { setSearchText(text);     setPage(1); };
   const changeCategory   = (value: string)      => { setCategory(value);      setPage(1); };
   const changeSort       = (value: SortKey)     => { setSort(value);          setPage(1); };
@@ -377,7 +371,7 @@ function AnnouncementsPageInner() {
   return (
     <>
       {/* ── Page header ──────────────────────────────────────────────────── */}
-      <AnnouncementsHeader onBack={goBack} />
+      <AnnouncementsHeader />
 
       <AnnouncementStats
         posts={meta?.count ?? 0} pinned={meta?.pinned_count ?? 0}

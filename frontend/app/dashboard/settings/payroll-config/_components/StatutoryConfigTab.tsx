@@ -5,10 +5,12 @@ import { useT } from "@/hooks/useI18n";
 import { useFetch } from "@/hooks/useFetch";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
-import type { StatutoryConfig } from "@/types/payroll";
+import type { PtStatePreset, StatutoryConfig } from "@/types/payroll";
 import { Section, ToggleRow, MonthSelect, NumField } from "./statutoryFormFields";
 import PtSlabsEditor, { type PTSlab } from "./PtSlabsEditor";
 import NewStatutoryConfigModal from "./NewStatutoryConfigModal";
+import StatutoryRevisionModal from "./StatutoryRevisionModal";
+import StatutoryHistoryPanel from "./StatutoryHistoryPanel";
 
 // State model uses integer PK in the backend
 interface StateOption { id: number; name: string; code: string; is_active: boolean; }
@@ -17,10 +19,14 @@ export default function StatutoryConfigTab() {
   const t = useT();
   const { data: configs, loading, refetch } = useFetch<StatutoryConfig[]>(API.payroll.statutory);
   const { data: states } = useFetch<StateOption[]>(API.branches.states);
+  const { data: presets } = useFetch<PtStatePreset[]>(API.payroll.statutoryPresets);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [showNew, setShowNew] = useState(false);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [newStateId, setNewStateId] = useState("");
   const [draft, setDraft] = useState<Partial<StatutoryConfig>>({});
 
@@ -54,13 +60,17 @@ export default function StatutoryConfigTab() {
     setSlabs(currentSlabs.filter((_, i) => i !== index));
   }
 
-  function updateSlab(index: number, field: keyof PTSlab, raw: string) {
-    const updated = currentSlabs.map((slab, i) => {
-      if (i !== index) return slab;
-      if (field === "max") return { ...slab, max: raw === "" ? null : Number(raw) };
-      return { ...slab, [field]: Number(raw) };
-    });
-    setSlabs(updated);
+  function updateSlab(index: number, nextSlab: PTSlab) {
+    setSlabs(currentSlabs.map((slab, i) => (i === index ? nextSlab : slab)));
+  }
+
+  function applyPreset(preset: PtStatePreset) {
+    setDraft(prev => ({
+      ...prev,
+      pt_applicable: preset.pt_applicable,
+      pt_slabs: preset.pt_slabs.map(s => ({ ...s })),
+    }));
+    flash(t("Loaded {state} PT preset — review and click Save Changes to apply.", { state: preset.state_name }));
   }
 
   function validateDraft(): string | null {
@@ -75,6 +85,10 @@ export default function StatutoryConfigTab() {
       }
       const dailyLimit = Number(current.esi_daily_wage_exemption_threshold ?? 0);
       if (Number.isNaN(dailyLimit) || dailyLimit < 0) return t("Employee-exempt daily wage must be a non-negative number.");
+      if (current.esi_pwd_wage_ceiling !== undefined && current.esi_pwd_wage_ceiling !== null && current.esi_pwd_wage_ceiling !== "") {
+        const pwdCeiling = Number(current.esi_pwd_wage_ceiling);
+        if (Number.isNaN(pwdCeiling) || pwdCeiling < 0) return t("PwD ESI wage ceiling must be a non-negative number.");
+      }
     }
     if (current.lwf_applicable) {
       for (const [label, val] of [
@@ -85,31 +99,45 @@ export default function StatutoryConfigTab() {
       }
     }
     if (current.pt_applicable) {
-      let prevMin: number | null = null;
+      const prevMinByGender: Record<string, number> = {};
       for (let i = 0; i < currentSlabs.length; i++) {
         const slab = currentSlabs[i];
         if (slab.min < 0) return t("Slab {number}: min cannot be negative.", { number: i + 1 });
         if (slab.max !== null && slab.max <= slab.min) return t("Slab {number}: max must be greater than min.", { number: i + 1 });
         if (slab.amount < 0) return t("Slab {number}: PT amount cannot be negative.", { number: i + 1 });
-        if (prevMin !== null && slab.min < prevMin) return t("PT slabs must be ordered by ascending min.");
-        prevMin = slab.min;
+        const genderKey = slab.gender ?? "all";
+        if (prevMinByGender[genderKey] !== undefined && slab.min < prevMinByGender[genderKey]) {
+          return t("PT slabs must be ordered by ascending min.");
+        }
+        prevMinByGender[genderKey] = slab.min;
       }
     }
     return null;
   }
 
-  async function saveConfig() {
+  function openSaveRevision() {
     if (!selectedId) return;
     const validationErr = validateDraft();
     if (validationErr) { flash(validationErr, true); return; }
+    setShowSaveModal(true);
+  }
+
+  async function saveRevision(meta: { effective_from: string; source_citation: string; change_note: string }) {
+    if (!selectedId) return;
     setSaving(true);
     try {
-      await clientApi.put(API.payroll.statutoryDetail(selectedId), draft);
+      const res = await clientApi.post<{ data?: { applied_immediately?: boolean } }>(
+        API.payroll.statutoryRevisions(selectedId),
+        { ...draft, ...meta },
+      );
+      setShowSaveModal(false);
       setDraft({});
+      setHistoryRefreshKey(k => k + 1);
       refetch();
-      flash(t("Statutory config saved."));
+      const immediate = res.data?.data?.applied_immediately !== false;
+      flash(immediate ? t("Statutory revision saved and applied.") : t("Future statutory revision scheduled for {date}.", { date: meta.effective_from }));
     } catch {
-      flash(t("Failed to save."), true);
+      flash(t("Failed to save statutory revision."), true);
     } finally {
       setSaving(false);
     }
@@ -187,18 +215,30 @@ export default function StatutoryConfigTab() {
           <div className="bg-[var(--surface)] rounded-xl border border-[var(--outline-v)] overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--outline-v)]">
               <span className="font-semibold text-[var(--on-bg)]">{selected.state_name} — {t("Statutory Config")}</span>
-              {hasChanges && (
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={saveConfig}
-                  disabled={saving}
-                  className="btn btn-filled disabled:opacity-50"
+                  type="button"
+                  onClick={() => setShowHistory(v => !v)}
+                  className="btn btn-ghost btn-sm"
                 >
-                  {saving
-                    ? <><i className="ti ti-loader-2 animate-spin text-sm" /> {t("Saving…")}</>
-                    : <><i className="ti ti-device-floppy text-sm" /> {t("Save Changes")}</>}
+                  <i className="ti ti-history text-sm" /> {t("Rate History")}
                 </button>
-              )}
+                {hasChanges && (
+                  <button
+                    type="button"
+                    onClick={openSaveRevision}
+                    disabled={saving}
+                    className="btn btn-filled disabled:opacity-50"
+                  >
+                    {saving
+                      ? <><i className="ti ti-loader-2 animate-spin text-sm" /> {t("Saving…")}</>
+                      : <><i className="ti ti-device-floppy text-sm" /> {t("Save Changes")}</>}
+                  </button>
+                )}
+              </div>
             </div>
+
+            {showHistory && <StatutoryHistoryPanel configId={selected.id} refreshKey={historyRefreshKey} />}
 
             <div className="divide-y divide-[var(--outline-v)]">
               {/* Professional Tax */}
@@ -210,7 +250,15 @@ export default function StatutoryConfigTab() {
                 />
 
                 {current.pt_applicable && (
-                  <PtSlabsEditor slabs={currentSlabs} onAdd={addSlab} onRemove={removeSlab} onUpdate={updateSlab} />
+                  <PtSlabsEditor
+                    slabs={currentSlabs}
+                    stateCode={selected.state_code}
+                    presets={presets ?? []}
+                    onAdd={addSlab}
+                    onRemove={removeSlab}
+                    onUpdate={updateSlab}
+                    onApplyPreset={applyPreset}
+                  />
                 )}
               </Section>
 
@@ -244,6 +292,12 @@ export default function StatutoryConfigTab() {
                       label={t("Employee-Exempt Daily Wage (₹)")}
                       value={String(current.esi_daily_wage_exemption_threshold ?? "")}
                       onChange={v => setField("esi_daily_wage_exemption_threshold", v)}
+                    />
+                    <NumField
+                      label={t("PwD Wage Ceiling (₹)")}
+                      placeholder={t("Same as standard")}
+                      value={String(current.esi_pwd_wage_ceiling ?? "")}
+                      onChange={v => setField("esi_pwd_wage_ceiling", v === "" ? null : v)}
                     />
                   </div>
                 )}
@@ -325,6 +379,15 @@ export default function StatutoryConfigTab() {
           </div>
         )}
       </div>
+
+      {showSaveModal && selected && (
+        <StatutoryRevisionModal
+          stateName={selected.state_name}
+          saving={saving}
+          onClose={() => setShowSaveModal(false)}
+          onConfirm={saveRevision}
+        />
+      )}
 
       {/* New state modal */}
       {showNew && (

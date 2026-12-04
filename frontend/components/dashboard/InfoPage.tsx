@@ -1,7 +1,7 @@
 "use client";
 
-// A plain information page for the footer links (Privacy & retention, Security): a header with Back on the right, then titled sections
-// of short facts. It states how the system works; it is not a legal document.
+// A plain information page for the footer links (Privacy & retention, Security): a header (Back is the layout's, as on every
+// page), then titled sections of short facts. It states how the system works; it is not a legal document.
 
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -29,11 +29,6 @@ export default function InfoPage({ icon, title, subtitle, sections, footnote, le
         <div>
           <div className="page-title">{t(title)}</div>
           <div className="page-sub">{t(subtitle)}</div>
-        </div>
-        <div className="page-actions">
-          <button className="btn btn-ghost" onClick={() => router.back()}>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
         </div>
       </div>
 

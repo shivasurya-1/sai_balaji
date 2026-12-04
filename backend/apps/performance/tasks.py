@@ -36,3 +36,16 @@ def close_expired_review_cycles(self):
     except Exception as exc:
         logger.error('close_expired_review_cycles error: %s', exc, exc_info=True)
         raise self.retry(exc=exc)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def run_review_automation(self):
+    """Daily: open a probation review before each probation ends and alert Admin, then send due / overdue reminders (Review
+    Cases, see docs/PERFORMANCE_REVIEW_PLAN.md). Idempotent: one open probation review per person, one reminder a day."""
+    from apps.performance.services_case_probation import run_probation_rule
+    from apps.performance.services_case_reminders import run_reminders
+    try:
+        return {**run_probation_rule(), 'reminders': run_reminders()}
+    except Exception as exc:
+        logger.error('run_review_automation error: %s', exc, exc_info=True)
+        raise self.retry(exc=exc)

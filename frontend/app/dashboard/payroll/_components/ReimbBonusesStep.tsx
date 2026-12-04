@@ -11,6 +11,7 @@ import type {
 } from "@/types/payroll";
 import ReimbEditModal from "./ReimbEditModal";
 import BonusEditModal from "./BonusEditModal";
+import BackButton from "@/components/shared/BackButton";
 
 interface Props {
   cycleId: string;
@@ -213,7 +214,7 @@ export default function ReimbBonusesStep({
       )}
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-        <button className="btn btn-ghost" onClick={onBack}><i className="ti ti-arrow-left" /> {t("Back")}</button>
+        <BackButton onClick={onBack} />
         <button className="btn btn-filled" onClick={onNext}>{t("Continue")} <i className="ti ti-arrow-right" /></button>
       </div>
 

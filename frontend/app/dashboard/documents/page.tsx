@@ -19,6 +19,7 @@ import DateInput from "@/components/shared/DateInput";
 import { confirmDialog } from "@/components/DialogProvider";
 import { tr } from "@/lib/i18n/tr";
 import { useT } from "@/hooks/useI18n";
+import PageTitle from "@/components/shared/PageTitle";
 
 // ─── Filter tabs ──────────────────────────────────────────────────────────────
 
@@ -285,10 +286,7 @@ export default function DocumentCenterPage() {
 
       {/* Page header */}
       <div className="page-header" style={{ flexWrap: "wrap", gap: 10 }}>
-        <div>
-          <div className="page-title">{t("Document Center")}</div>
-          <div className="page-sub">{t("Policies, forms, and templates — all in one place")}</div>
-        </div>
+        <PageTitle icon="documents" title={t("Document Center")} sub={t("Policies, forms, and templates — all in one place")} />
         {canUpload && (
           <div className="page-actions">
             <button className="btn btn-filled" onClick={() => setShowUpload(true)} suppressHydrationWarning>

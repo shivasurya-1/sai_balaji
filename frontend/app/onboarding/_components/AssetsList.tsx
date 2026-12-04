@@ -107,7 +107,7 @@ export default function AssetsList({ entries, onAdd, onFieldChange, onRemove, er
           {(!showIssueToggle || entry.issue_when === "now") && (
             <div className="field-group" style={{ marginBottom: 12, maxWidth: 260 }}>
               <label className="field-label">{t("Tag / Serial number")}</label>
-              <input className="field-input" value={entry.tag_number} onChange={e => onFieldChange(entry.id, "tag_number", e.target.value)} placeholder={t("e.g. AIRA-LT-1042")} />
+              <input className="field-input" value={entry.tag_number} onChange={e => onFieldChange(entry.id, "tag_number", e.target.value)} placeholder={t("e.g. SB-LT-1042")} />
             </div>
           )}
 

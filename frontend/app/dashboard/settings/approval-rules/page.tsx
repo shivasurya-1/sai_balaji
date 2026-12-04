@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useT } from "@/hooks/useI18n";
 import { useApprovalRules } from "@/hooks/useApprovalRules";
 import ApprovalRulesList from "./_components/ApprovalRulesList";
 import { BRAND, summarise, tint } from "./_components/approvalFlowView";
 
 export default function ApprovalRulesPage() {
-  const router = useRouter();
   const t = useT();
   const approval = useApprovalRules();
   const { rules, loading, error, lastChange } = approval;
@@ -23,9 +21,6 @@ export default function ApprovalRulesPage() {
         </div>
         <div className="page-actions">
           <Link href="/dashboard/settings/audit?module=settings" className="btn btn-ghost"><i className="ti ti-history" /> {t("Change history")}</Link>
-          <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")}>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
         </div>
       </div>
 

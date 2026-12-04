@@ -62,14 +62,10 @@ export default function CandidateReviewPage() {
     }
   }
 
-  const goBack = () => {
-    if (window.history.length > 1) router.back();
-    else router.push("/dashboard");
-  };
 
   return (
     <div className="cand-page">
-      <ApprovalsHeader onBack={goBack} onRefresh={queue.reload} isLoading={queue.isLoading} />
+      <ApprovalsHeader onRefresh={queue.reload} isLoading={queue.isLoading} />
       <ApprovalStatCards counts={queue.counts} activeStatus={queue.status} onSelect={queue.setStatus} />
       <ApprovalToolbar
         search={queue.searchText} onSearch={queue.setSearch} status={queue.status} onStatus={queue.setStatus}
