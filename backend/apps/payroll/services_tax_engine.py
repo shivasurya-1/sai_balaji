@@ -67,6 +67,8 @@ def compute_annual_tax(annual_taxable_income: Decimal, regime_code: str, financi
     taxable_after_std = max(Decimal('0'), annual_taxable_income - config.standard_deduction)
     tax = _tax_from_slabs(taxable_after_std, config.slabs)
     tax = _apply_87a_rebate(tax, taxable_after_std, config.rebate_threshold)
+    from apps.payroll.services_income_tax import _apply_surcharge
+    tax = _apply_surcharge(tax, taxable_after_std, getattr(config, 'surcharge_slabs', None))
     tax_with_cess = tax + (tax * config.cess_rate)
     return _round(tax_with_cess)
 

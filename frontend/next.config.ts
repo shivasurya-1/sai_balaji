@@ -28,6 +28,11 @@ const nextConfig: NextConfig = {
   // rewrite runs. Without this, Django's APPEND_SLASH raises a RuntimeError on
   // POST because it cannot redirect and preserve the request body.
   skipTrailingSlashRedirect: true,
+  // Performance now starts in the new Reviews module (owner decision 4 Dec 2026). Redirects run before proxy.ts, so the old
+  // hub's route guard never blocks the way in. Not permanent: easy to undo while the old hub still exists.
+  async redirects() {
+    return [{ source: "/dashboard/performance", destination: "/dashboard/reviews", permanent: false }];
+  },
   async rewrites() {
     return [
       {

@@ -4,7 +4,7 @@
 
 import { useT } from "@/hooks/useI18n";
 import type { GSTRegistration } from "@/types/company";
-import { OTHER_CITY, type BranchForm, type CityObj, type StateObj } from "./_data";
+import { OTHER_CITY, type BranchForm, type CityObj, type RegionObj, type StateObj } from "./_data";
 import { Field, FormSection } from "./BranchFormUi";
 import { SECTION_COPY } from "./branchFormCopy";
 
@@ -22,6 +22,7 @@ interface Props {
   errors: Record<string, string>;
   states: StateObj[];
   cities: CityObj[];
+  regions?: RegionObj[];
   citiesLoading: boolean;
   newCityName: string;
   setNewCityName: (value: string) => void;
@@ -30,8 +31,9 @@ interface Props {
 
 const registrationLabel = (registration: GSTRegistration) => `${registration.gstin}${registration.place_of_business ? ` — ${registration.place_of_business}` : ""}`;
 
-export default function BranchLocationSection({ form, onChange, clearErrors, errors, states, cities, citiesLoading, newCityName, setNewCityName, gst }: Props) {
+export default function BranchLocationSection({ form, onChange, clearErrors, errors, states, cities, regions = [], citiesLoading, newCityName, setNewCityName, gst }: Props) {
   const t = useT();
+  const activeRegions = regions.filter(r => r.is_active || String(r.id) === (form.region ?? ""));
   return (
     <FormSection id="bf-location" title={t(SECTION_COPY.location.title)} subtitle={t(SECTION_COPY.location.hint)}>
       <div className="form-row cols-2">
@@ -76,6 +78,25 @@ export default function BranchLocationSection({ form, onChange, clearErrors, err
           )}
         </Field>
       </div>
+
+      {activeRegions.length > 0 && (
+        <Field label={t("Region (optional)")} error={errors.region} htmlFor="bf-region">
+          <select
+            id="bf-region"
+            className="field-input field-select"
+            value={form.region ?? ""}
+            onChange={event => {
+              clearErrors("region");
+              onChange({ region: event.target.value });
+            }}
+          >
+            <option value="">{t("— None (Head Office / Standalone) —")}</option>
+            {activeRegions.map(r => (
+              <option key={r.id} value={r.id}>{r.name} ({r.code})</option>
+            ))}
+          </select>
+        </Field>
+      )}
 
       {gst.missing && (
         <div className="alert alert-warn" style={{ alignItems: "flex-start", marginTop: 4 }}>

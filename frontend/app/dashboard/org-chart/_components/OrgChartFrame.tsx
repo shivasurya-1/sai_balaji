@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useDragScroll } from "@/hooks/useDragScroll";
 import { useT } from "@/hooks/useI18n";
 import { CHART_CSS } from "./orgChartStyles";
@@ -8,6 +8,8 @@ import { CHART_CSS } from "./orgChartStyles";
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.5;
 const ZOOM_STEP = 0.15;
+// How fast a pinch / Ctrl + wheel zooms the chart: zoom is multiplied by e^(-deltaY x rate) per wheel event.
+const WHEEL_ZOOM_RATE = 0.01;
 // Room kept free around a fitted chart: the scroll area's own padding (20px each side, 28px top / 40px bottom) plus a little air.
 const FIT_SPARE_WIDTH_PX = 48;
 const FIT_SPARE_HEIGHT_PX = 76;
@@ -71,6 +73,39 @@ export default function OrgChartFrame({ query, onQueryChange, searchPlaceholder,
     return () => observer.disconnect();
   }, [isAutoFit, isEmpty, fitToScreen, scrollRef]);
 
+  // A touchpad pinch (and Ctrl + mouse wheel) reaches the page as a wheel event with ctrlKey set. Left alone, the browser zooms
+  // the WHOLE page, and the details panel (fixed to the screen) grows off its right edge. Over the chart it zooms the chart
+  // instead, keeping the point under the pointer where it is. The listener must be non-passive to be allowed to preventDefault.
+  const anchorRef = useRef<{ x: number; y: number; contentX: number; contentY: number } | null>(null);
+  useEffect(() => {
+    const area = scrollRef.current;
+    if (!area) return undefined;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const rect = area.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const current = zoomRef.current;
+      const next = clampZoom(current * Math.exp(-event.deltaY * WHEEL_ZOOM_RATE));
+      if (next === current) return;
+      anchorRef.current = { x, y, contentX: (area.scrollLeft + x) / current, contentY: (area.scrollTop + y) / current };
+      setIsAutoFit(false);
+      setZoom(next);
+    };
+    area.addEventListener("wheel", onWheel, { passive: false });
+    return () => area.removeEventListener("wheel", onWheel);
+  }, [scrollRef]);
+
+  // After a pinch re-draws the chart at the new zoom, scroll so the point that was under the pointer is under it again.
+  useLayoutEffect(() => {
+    const area = scrollRef.current;
+    const anchor = anchorRef.current;
+    if (!area || !anchor) return;
+    anchorRef.current = null;
+    area.scrollTo({ left: anchor.contentX * zoom - anchor.x, top: anchor.contentY * zoom - anchor.y });
+  }, [zoom, scrollRef]);
+
   function zoomBy(step: number) {
     setIsAutoFit(false);
     setZoom(clampZoom(zoom + step));
@@ -102,7 +137,7 @@ export default function OrgChartFrame({ query, onQueryChange, searchPlaceholder,
           ? <div className="oc-empty">{emptyText}</div>
           : <div className="oc" ref={chartRef} style={{ zoom }}>{children}</div>}
       </div>
-      <div style={{ fontSize: 11.5, color: "var(--on-variant)", marginTop: 6 }}>{t("Drag the chart to move around it.")}</div>
+      <div style={{ fontSize: 11.5, color: "var(--on-variant)", marginTop: 6 }}>{t("Drag the chart to move around it.")} {t("Pinch, or Ctrl + scroll, to zoom.")}</div>
       <style>{CHART_CSS}</style>
     </div>
   );

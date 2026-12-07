@@ -255,7 +255,8 @@ def submit_loan_request(employee, amount: Decimal, reason: str, requested_instal
 
 
 @transaction.atomic
-def approve_loan_request(loan_request, actor, *, monthly_installment: Decimal, disbursement_date, note=''):
+def approve_loan_request(loan_request, actor, *, monthly_installment: Decimal = None, disbursement_date,
+                         note='', loan_type=None, tenure_months=None):
     """Admin approves and sets the EMI: the loan is created and payroll starts recovering it."""
     from django.utils import timezone
     from apps.payroll.models import LoanRequest
@@ -265,9 +266,12 @@ def approve_loan_request(loan_request, actor, *, monthly_installment: Decimal, d
         raise LoanRequestError('This request has already been decided.')
     if loan_request.employee_id == actor.pk:
         raise LoanRequestError('You cannot approve your own request.')
-    loan = create_loan(employee=loan_request.employee, principal=loan_request.amount, disbursement_date=disbursement_date,
-                       approved_by=actor, monthly_installment=monthly_installment,
-                       notes=f'Requested by the employee: {loan_request.reason}'[:255])
+    loan = create_loan(
+        employee=loan_request.employee, principal=loan_request.amount, disbursement_date=disbursement_date,
+        approved_by=actor, loan_type=loan_type, tenure_months=tenure_months,
+        monthly_installment=monthly_installment,
+        notes=f'Requested by the employee: {loan_request.reason}'[:255],
+    )
     loan_request.status = LoanRequest.STATUS_APPROVED
     loan_request.decided_by = actor
     loan_request.decided_at = timezone.now()

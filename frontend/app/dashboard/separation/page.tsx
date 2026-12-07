@@ -17,6 +17,7 @@ import SeparationTable from "./_components/SeparationTable";
 import SeparationFormModal from "./_components/SeparationFormModal";
 import ConfirmModal from "./_components/ConfirmModal";
 import DecisionModal from "./_components/DecisionModal";
+import PageTitle from "@/components/shared/PageTitle";
 
 export default function SeparationPage() {
   const router = useRouter();
@@ -86,12 +87,8 @@ export default function SeparationPage() {
   return (
     <div>
       <div className="page-header">
-        <div>
-          <div className="page-title">{t("Separation & Exit")}</div>
-          <div className="page-sub">
-            {scope === "team" ? t("Requests you can act on") : t("Your separation requests")}
-          </div>
-        </div>
+        <PageTitle icon="separation" title={t("Separation & Exit")}
+          sub={scope === "team" ? t("Requests you can act on") : t("Your separation requests")} />
         <div className="page-actions">
           <button className="btn btn-filled" onClick={() => setShowCreate(true)} suppressHydrationWarning>
             <i className="ti ti-plus" /> {t("Request Separation")}

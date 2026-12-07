@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import AuditLog, User
 from apps.payroll.models import EmployeeLoan, LoanEmiSchedule, LoanType
 from apps.payroll.serializers_loans import (
-    EmployeeLoanDetailSerializer, EmployeeLoanSerializer, LoanCreateSerializer, LoanTypeSerializer,
+    EmployeeLoanDetailSerializer, EmployeeLoanSerializer, LoanCreateSerializer, LoanTypeSerializer, LoanTypeWriteSerializer,
 )
 from apps.payroll.services_loans import LoanRequestError, create_loan, foreclose_loan, postpone_emi, salary_advance_type
 from apps.payroll.views.shared import _is_admin, _resolve_user_branch
@@ -130,12 +130,28 @@ class LoanEmiPostponeView(APIView):
 
 
 class LoanTypeListView(APIView):
-    """GET /payroll/loan-types/ — active loan types; the interest-free salary advance always exists."""
+    """GET /payroll/loan-types/ — loan types (active by default; ?include_inactive=1 for all). POST creates a type."""
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         if not has_perm(request.user, 'payroll.view'):
             return error('Access denied.', http_status=403)
         salary_advance_type()
-        types = LoanType.objects.filter(is_active=True).order_by('name')
-        return success('Loan types retrieved.', LoanTypeSerializer(types, many=True).data)
+        include_inactive = request.query_params.get('include_inactive') in ('1', 'true', 'yes')
+        types = LoanType.objects.all() if include_inactive else LoanType.objects.filter(is_active=True)
+        return success('Loan types retrieved.', LoanTypeSerializer(types.order_by('name'), many=True).data)
+
+    def post(self, request):
+        if not has_perm(request.user, 'payroll.edit'):
+            return error('Only payroll editors can manage loan types.', http_status=403)
+        serializer = LoanTypeWriteSerializer(data=request.data)
+        if not serializer.is_valid():
+            return error(first_error(serializer.errors))
+        loan_type = serializer.save()
+        AuditLog.objects.create(
+            user=request.user, action='loan_type_created', module='payroll', object_id=str(loan_type.id),
+            changes={'code': loan_type.code, 'name': loan_type.name, 'interest_type': loan_type.interest_type,
+                     'interest_rate': str(loan_type.interest_rate), 'max_tenure_months': loan_type.max_tenure_months},
+            branch=request.user.branch or '', ip_address=get_client_ip(request),
+        )
+        return success('Loan type created.', LoanTypeSerializer(loan_type).data, http_status=201)

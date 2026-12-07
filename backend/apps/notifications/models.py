@@ -33,6 +33,8 @@ NOTIFICATION_TYPE_CHOICES = [
     ('timesheet_approved',       'Timesheet Approved'),
     ('timesheet_reminder',       'Timesheet Reminder'),
     ('hr_help_request',          'HR Help Request'),
+    ('review_request',           'Review input requested'),
+    ('review_update',            'Review update'),
 ]
 
 MODULE_CHOICES = [
@@ -53,6 +55,7 @@ MODULE_CHOICES = [
     ('system',         'System'),
     ('facial_recognition', 'Facial Recognition'),
     ('timesheet',      'Timesheet'),
+    ('performance',    'Performance'),
 ]
 
 

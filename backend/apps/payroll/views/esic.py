@@ -195,3 +195,80 @@ class CycleESICDownloadView(APIView):
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         logger.info('ESIC Challan downloaded for cycle %s by %s', cycle_pk, request.user.email)
         return response
+
+
+def _build_esic_portal_xlsx(rows: list) -> bytes:
+    """Official 6-column ESIC Unified Portal Monthly Contribution upload workbook."""
+    import openpyxl
+    from openpyxl.styles import Font
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = 'ESIC Upload'
+    headers = [
+        'IP Number (10 Digits)',
+        'IP Name',
+        'No of Days for which wages paid/payable during the month',
+        'Total Monthly Wages',
+        'Reason Code for Zero workings days(numeric only; provide 0 for all other reasons)',
+        'Last Working Day (Format DD/MM/YYYY or DD-MM-YYYY)',
+    ]
+    ws.append(headers)
+    bold = Font(bold=True)
+    for col_idx in range(1, len(headers) + 1):
+        ws.cell(row=1, column=col_idx).font = bold
+
+    for row in rows:
+        reason_code = 1 if row['days_paid'] == 0 else 0  # 1 = On Leave / Zero working days
+        ws.append([
+            row['esi_number'],
+            row['employee_name'],
+            row['days_paid'],
+            max(0, row['earn_basic']),
+            reason_code,
+            '',
+        ])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+class CycleESICPortalDownloadView(APIView):
+    """GET /payroll/cycles/<pk>/esic/portal/ — Official 6-column ESIC Unified Portal upload Excel."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, cycle_pk):
+        cycle, err = _get_authorized_cycle(request, cycle_pk, resource_label='ESIC Portal upload file')
+        if err:
+            return err
+
+        rows = _compute_esic_rows(cycle)
+        if not rows:
+            return error('No ESI-eligible employees found for this cycle.', http_status=404)
+
+        missing_esi = [
+            {'employee_name': r['employee_name'], 'employee_code': r['employee_code']}
+            for r in rows if not r['esi_number']
+        ]
+        if missing_esi:
+            names = ', '.join(m['employee_name'] for m in missing_esi)
+            return error(
+                f'{len(missing_esi)} ESI-eligible employee(s) have no ESI number on file — '
+                f'add it before filing: {names}',
+                data={'missing_esi_number': missing_esi},
+                http_status=400,
+            )
+
+        xlsx_bytes = _build_esic_portal_xlsx(rows)
+        period = cycle.cycle_start.strftime('%m_%Y') if cycle.cycle_start else 'cycle'
+        filename = f'ESIC_Portal_Upload_{period}.xlsx'
+
+        response = HttpResponse(
+            xlsx_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        logger.info('ESIC Portal upload downloaded for cycle %s by %s', cycle_pk, request.user.email)
+        return response

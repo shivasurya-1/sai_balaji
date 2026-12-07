@@ -366,6 +366,9 @@ class User(AbstractBaseUser, PermissionsMixin):
                                   default=EMPLOYMENT_STATUS_PROBATION,
                               )
     confirmation_date       = models.DateField(null=True, blank=True)
+    # Set only when Admin extends this person's probation in a probation review (performance.services_case_probation). While
+    # blank, probation ends joining date + the Leave Rules probation days, exactly as before (hrms.services_leave_rules).
+    probation_end_override  = models.DateField(null=True, blank=True)
     failed_login_attempts   = models.PositiveSmallIntegerField(default=0)
     locked_until            = models.DateTimeField(null=True, blank=True)
     last_login_ip           = models.GenericIPAddressField(null=True, blank=True)

@@ -29,6 +29,7 @@ class AccessProfile:
     can_manage_branch: bool = False
     exclude_from_payroll: bool = False
     exclude_from_headcount: bool = False
+    data_scope: str = ''   # '' keeps the seat's default (own branch / team); 'company' or 'region' like the real presets
 
     def save(self) -> None:  # tests written for Role call .save() after tweaking flags — nothing to persist here
         return None
@@ -45,6 +46,7 @@ def make_role(
     return AccessProfile(
         name=name, display_name=display_name or name.replace('_', ' ').title(),
         permission_codenames=list(permission_codenames or []), can_manage_team=can_manage_team,
+        data_scope=flags.get('data_scope', ''),
         **{flag: value for flag, value in flags.items() if flag in SEAT_FLAGS},
     )
 
@@ -60,6 +62,7 @@ def place_in_seat(user: User, profile: AccessProfile) -> Position:
     seat = Position.objects.create(
         org_unit=unit, title=profile.display_name, grade='L1',
         **{flag: getattr(profile, flag) for flag in SEAT_FLAGS},
+        **({'data_scope': profile.data_scope} if profile.data_scope else {}),
     )
     for codename in profile.permission_codenames:
         PositionPermission.objects.get_or_create(position=seat, permission=make_permission(codename))

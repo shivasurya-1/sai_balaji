@@ -162,7 +162,7 @@ describe("the Employee ID Ranges page", () => {
     expect(box("Permanent", "Next number").value).toBe("10000010");
   });
 
-  it("shows a placeholder while loading, an error, and goes back to Settings", () => {
+  it("shows a placeholder while loading, an error, and no Back of its own (the layout's is the only one)", () => {
     mock.rows = null;
     render(<EmployeeCodePage />);
     expect(screen.getAllByLabelText("Loading").length).toBeGreaterThan(0);
@@ -170,7 +170,6 @@ describe("the Employee ID Ranges page", () => {
     mock.error = "Could not load";
     render(<EmployeeCodePage />);
     expect(screen.getByRole("alert").textContent).toContain("Could not load");
-    fireEvent.click(screen.getByRole("button", { name: /Back/ }));
-    expect(push).toHaveBeenCalledWith("/dashboard/settings");
+    expect(screen.queryByRole("button", { name: /Back/ })).toBeNull();
   });
 });

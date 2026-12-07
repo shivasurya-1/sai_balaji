@@ -29,23 +29,28 @@ def _is_hr_or_admin(user):
     return _has_perm(user, 'employees.view')
 
 
+def _hr_dashboard_branches(user) -> list[str] | None:
+    """List of branch names in the viewer's dashboard scope, or None for company-wide."""
+    if not user or _has_perm(user, 'dashboard.view_company_wide'):
+        return None
+    from core.access import branch_names_in_scope
+    scoped = branch_names_in_scope(user)
+    if scoped is None:
+        return None
+    if scoped:
+        return sorted(scoped)
+    return [user.branch] if user.branch else None
+
+
 def _hr_dashboard_branch(user):
     """
     Branch to scope the HR dashboard's KPI/action-queue counts to, or None for
-    company-wide totals. Checks the dedicated 'dashboard.view_company_wide'
-    permission rather than 'settings.edit' — that permission has historically
-    also been granted to the HR role itself (see seed migration
-    0002_seed_roles_permissions), which would make company-wide totals leak
-    to branch HR users if used here. Seeded to system_admin only (migration
-    0173) — same effective behavior as before, but revocable/grantable per
-    role like every other permission in this codebase, not a hardcoded role
-    name.
+    company-wide totals.
     """
-    if not user:
+    branches = _hr_dashboard_branches(user)
+    if not branches:
         return None
-    if _has_perm(user, 'dashboard.view_company_wide'):
-        return None
-    return user.branch or None
+    return branches[0] if len(branches) == 1 else None
 
 
 def _todays_attendance(employee, today):
@@ -285,26 +290,32 @@ class HRKPIView(APIView):
         from apps.recruitment.models import Candidate
 
         today = timezone.localdate()
-        branch = _hr_dashboard_branch(request.user)
-        cache_scope = branch or 'all'
+        branches = _hr_dashboard_branches(request.user)
+        cache_scope = ','.join(branches) if branches else 'all'
 
         total_workforce = cache.get(f'dashboard:hr:kpis:workforce:{cache_scope}')
-        if total_workforce is None:
-            # Excludes employee_id='' — see SystemAdminKPIView.total_employees
-            # above for why (matches EmployeeListCreateView.get()'s own filter).
+        employees_on_probation = cache.get(f'dashboard:hr:kpis:probation:{cache_scope}')
+        if total_workforce is None or employees_on_probation is None:
+            from apps.hrms.services_leave_rules import on_probation, rules as leave_rules
             workforce_qs = current_workforce()
-            if branch:
-                workforce_qs = workforce_qs.filter(branch=branch)
+            if branches:
+                workforce_qs = workforce_qs.filter(branch__in=branches)
             total_workforce = workforce_qs.count()
+            rule_row = leave_rules()
+            employees_on_probation = sum(
+                1 for emp in workforce_qs.filter(date_of_joining__isnull=False).only('date_of_joining', 'probation_end_override')
+                if on_probation(emp, today, rule_row)
+            )
             cache.set(f'dashboard:hr:kpis:workforce:{cache_scope}', total_workforce, 5 * 60)
+            cache.set(f'dashboard:hr:kpis:probation:{cache_scope}', employees_on_probation, 5 * 60)
 
         active_interviews = cache.get(f'dashboard:hr:kpis:interviews:{cache_scope}')
         if active_interviews is None:
             interviews_qs = Candidate.objects.filter(
                 status__in=[Candidate.STATUS_INTERVIEW_SCHEDULED, Candidate.STATUS_INTERVIEW_DONE]
             )
-            if branch:
-                interviews_qs = interviews_qs.filter(branch__branch_name=branch)
+            if branches:
+                interviews_qs = interviews_qs.filter(branch__branch_name__in=branches)
             active_interviews = interviews_qs.count()
             cache.set(f'dashboard:hr:kpis:interviews:{cache_scope}', active_interviews, _TTL_FUNNEL)
 
@@ -313,11 +324,11 @@ class HRKPIView(APIView):
         expense_qs    = Expense.objects.filter(status='pending')
         onboarding_qs = User.objects.filter(onboarding_status=User.ONBOARDING_SUBMITTED, is_active=True)
         correction_qs = AttendanceCorrection.objects.filter(status=AttendanceCorrection.STATUS_PENDING)
-        if branch:
-            leave_qs      = leave_qs.filter(employee__branch=branch)
-            expense_qs    = expense_qs.filter(employee__branch=branch)
-            onboarding_qs = onboarding_qs.filter(branch=branch)
-            correction_qs = correction_qs.filter(employee__branch=branch)
+        if branches:
+            leave_qs      = leave_qs.filter(employee__branch__in=branches)
+            expense_qs    = expense_qs.filter(employee__branch__in=branches)
+            onboarding_qs = onboarding_qs.filter(branch__in=branches)
+            correction_qs = correction_qs.filter(employee__branch__in=branches)
         leave_pending      = leave_qs.count()
         expense_pending    = expense_qs.count()
         onboarding_pending = onboarding_qs.count()
@@ -331,7 +342,7 @@ class HRKPIView(APIView):
             'total_workforce':               total_workforce,
             'pending_actions':               pending_actions,
             'active_interviews':             active_interviews,
-            'employees_on_probation':        0,
+            'employees_on_probation':        employees_on_probation,
             'clocked_in':                    clocked_in,
             'today_attendance':              today_attendance,
             'attendance_correction_pending': correction_pending,

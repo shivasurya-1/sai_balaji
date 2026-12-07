@@ -8,6 +8,7 @@ import { API } from "@/lib/api/endpoints";
 import { formatDate } from "@/lib/formatDate";
 import ConfirmModal from "@/components/ConfirmModal";
 import type { EmployeePayslip, PayrollCycle } from "@/types/payroll";
+import BackButton from "@/components/shared/BackButton";
 
 interface Props {
   cycleId: string;
@@ -181,7 +182,7 @@ export default function PayslipsStep({ cycleId, onNext, onBack }: Props) {
         )}
 
         <div style={{ padding: "16px 20px", borderTop: "1px solid var(--outline-v)", display: "flex", justifyContent: "flex-end", gap: 10 }}>
-          <button className="btn btn-ghost" onClick={onBack}><i className="ti ti-arrow-left" /> {t("Back")}</button>
+          <BackButton onClick={onBack} />
           <button
             className="btn btn-filled"
             onClick={onNext}

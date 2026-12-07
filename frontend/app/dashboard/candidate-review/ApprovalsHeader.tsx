@@ -3,13 +3,12 @@
 import { useT } from "@/hooks/useI18n";
 
 interface ApprovalsHeaderProps {
-  onBack:    () => void
   onRefresh: () => void
   isLoading: boolean
 }
 
-/** Title, a way back, and a refresh. */
-export default function ApprovalsHeader({ onBack, onRefresh, isLoading }: ApprovalsHeaderProps) {
+/** Title and a refresh. (The page's Back is the layout's, see hooks/usePageBack.tsx.) */
+export default function ApprovalsHeader({ onRefresh, isLoading }: ApprovalsHeaderProps) {
   const t = useT();
   return (
     <div className="page-header">
@@ -20,9 +19,6 @@ export default function ApprovalsHeader({ onBack, onRefresh, isLoading }: Approv
       <div className="page-actions">
         <button type="button" className="btn btn-ghost" onClick={onRefresh} disabled={isLoading} suppressHydrationWarning>
           <i className={`ti ti-refresh${isLoading ? " spin" : ""}`} /> {t("Refresh")}
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={onBack}>
-          <i className="ti ti-arrow-left" /> {t("Back")}
         </button>
       </div>
     </div>

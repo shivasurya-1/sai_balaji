@@ -89,8 +89,9 @@ def ingest_punch_records(records: list[dict]) -> PunchIngestResult:
 
         employee = User.objects.filter(employee_id=code).first()
         # An IN/OUT is always set; if the employee is unknown, push_punches rejects the row before the type is used.
-        # Toggle on today's date, matching the punched_at the punch is stored with (device_time is kept only for skew).
-        punch_type = _next_punch_type(employee, timezone.localdate()) if employee else 'IN'
+        # Toggle on the punch's own local date: punches are stored at the device's time, so a backlog synced later still
+        # pairs IN/OUT within the day it happened.
+        punch_type = _next_punch_type(employee, timezone.localtime(device_time).date()) if employee else 'IN'
 
         outcome = push_punches(device, [{
             'device_punch_id': f'{mac}:{record.get("u")}:{code}',  # device sends no id; this is stable per punch

@@ -21,7 +21,8 @@ Code: `backend/apps/payroll/services_income_tax.py` (constants); seeded as data 
 
 New regime slabs: 0-4L 0% · 4-8L 5% · 8-12L 10% · 12-16L 15% · 16-20L 20% · 20-24L 25% · above 24L 30%.
 Old regime slabs: 0-2.5L 0% · 2.5-5L 5% · 5-10L 20% · above 10L 30%.
-Not in code today (gap): surcharge, marginal relief beyond the 87A rebate cap. Confirm before any employee earns above Rs 50 lakh.
+Surcharge: `TaxYearConfig.surcharge_slabs` (editable in Payroll Config > Income Tax; empty by default, so none is charged). The marginal relief in `services_income_tax.py` caps the surcharge at the income above the threshold, not the total extra tax: it overcharges above Rs 50 lakh. Fix and verify before any employee earns that much.
+Slabs, rebate, standard deduction and cess are now database rows per financial year (`TaxYearConfig`, `TaxSection` caps for 80C / 80D / 80CCD(1B)); the constants above are only the seed.
 
 ## PF / EPS / EDLI / admin charges
 Code: `BranchPayrollConfig` per branch; otherwise `PayrollSettings.pf_default_rate` / `pf_default_wage_ceiling` (read through `engine/legacy.py` `pf_fallbacks()`; `_PF_DEFAULT_RATE` / `_PF_DEFAULT_CEILING` there are used only before a settings row exists); seeded by `seed_statutory_schemes`.
@@ -33,7 +34,8 @@ Code: `BranchPayrollConfig` per branch; otherwise `PayrollSettings.pf_default_ra
 | PF wage ceiling | Rs 25,000 / month from 17 Sep 2026 per the Sai Balaji requirements (was Rs 15,000); `PayrollSettings.pf_default_wage_ceiling` default | TO VERIFY |
 | EPS (employer share to pension) | 8.33% | TO VERIFY |
 | EDLI | 0.50%, wage ceiling Rs 15,000 | TO VERIFY |
-| EPF admin charges | 0.50% | TO VERIFY |
+| EPF admin charges | 0.50%, minimum Rs 500 (`epf_admin_min_amount`, payroll migration 0052) | TO VERIFY |
+| EPS wage ceiling / age limit | `eps_wage_ceiling`, `eps_age_limit` = 58 (migration 0052). Stored but not yet used by any calculation | TO VERIFY |
 
 ## ESI
 Code: `backend/apps/payroll/models.py` (`esi_*` defaults, overridable per state config).
@@ -43,6 +45,7 @@ Code: `backend/apps/payroll/models.py` (`esi_*` defaults, overridable per state 
 | Employee | 0.75% of gross | TO VERIFY |
 | Employer | 3.25% of gross | TO VERIFY |
 | Coverage: monthly gross up to | Rs 21,000 | TO VERIFY |
+| Coverage for persons with disability | `esi_pwd_wage_ceiling` per state config (migration 0052) | TO VERIFY |
 
 ## Professional tax, LWF (state-specific)
 Code: per-state `StatutoryConfig` rows: `pt_applicable`, `pt_slabs` (JSON), `lwf_applicable`, `lwf_employee_amount`, `lwf_employer_amount`.
@@ -51,6 +54,18 @@ There are no defaults in code: each state's slabs and amounts are configuration.
 | State | PT slabs | LWF employee / employer, frequency | Legal source / effective date |
 |---|---|---|---|
 | (fill per configured state) | | | |
+
+One-click presets HR can apply: `backend/apps/payroll/statutory_presets.py` (`PT_STATE_PRESETS`), added 4 Dec 2026. Applying one copies its slabs into the state's config; dated changes are kept as `StatutoryRate` revisions (`services_statutory.py`).
+
+| Preset | Status |
+|---|---|
+| Telangana, Andhra Pradesh | TO VERIFY |
+| Karnataka | matches the verified row below |
+| Maharashtra (by gender, Rs 300 in February) | TO VERIFY |
+| Gujarat, West Bengal, Odisha | TO VERIFY |
+| Tamil Nadu | WRONG? Lower slabs look like the old half-yearly rates, top slab the revised one. Marked NOT VERIFIED in the preset |
+| Madhya Pradesh | WRONG? Real PT is graduated; the preset charges Rs 208 on everything above Rs 18,750. Marked NOT VERIFIED |
+| No PT group (Delhi, Haryana, UP, Rajasthan, Punjab, Uttarakhand, HP, Chandigarh, J&K) | Punjab's State Development Tax not handled. Marked NOT VERIFIED |
 
 ## Gratuity and bonus
 | Item | Value / where | Legal source / effective date |

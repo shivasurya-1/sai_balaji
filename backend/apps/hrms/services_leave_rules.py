@@ -26,7 +26,11 @@ def rules() -> LeaveRuleSettings:
 
 # ── Probation ─────────────────────────────────────────────────────────────────
 def probation_end(employee, settings_row: LeaveRuleSettings | None = None) -> date | None:
-    """Last day of the employee's probation, or None when the joining date is unknown."""
+    """Last day of the employee's probation, or None when the joining date is unknown. A probation Admin extended in a
+    probation review (User.probation_end_override) ends on that date instead."""
+    extended_to = getattr(employee, 'probation_end_override', None)
+    if extended_to:
+        return extended_to
     joined = getattr(employee, 'date_of_joining', None)
     if not joined:
         return None
@@ -62,7 +66,7 @@ def emergency_leaves_in_month(employee, day: date, exclude_id=None) -> int:
 
     requests = LeaveRequest.objects.filter(
         employee=employee, is_emergency=True, start_date__year=day.year, start_date__month=day.month,
-        status__in=('pending', 'approved'),
+        status__in=('pending', 'l2_pending', 'approved'),
     )
     if exclude_id:
         requests = requests.exclude(pk=exclude_id)

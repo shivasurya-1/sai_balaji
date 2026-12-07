@@ -14,6 +14,7 @@ import LopBadge from "./LopBadge";
 import LeaveRequestDetailModal from "./LeaveRequestDetailModal";
 import { notifyLeaveChanged, useOnLeaveChanged } from "@/hooks/useLeaveRefresh";
 import { tr } from "@/lib/i18n/tr";
+import EmptyState from "@/components/EmptyState";
 
 // Short pill text for this card only — "PENDING"/"APPROVED" rather than
 // StatusCell's longer "Pending Manager Approval" wording used elsewhere.
@@ -163,9 +164,7 @@ export default function LeaveDashboard() {
             <i className="ti ti-loader-2" style={{ fontSize: 24, color: "var(--outline-v)" }} />
           </div>
         ) : recentRequests.length === 0 ? (
-          <div style={{ padding: "40px 20px", textAlign: "center", color: "var(--on-variant)", fontSize: 13 }}>
-            {tr("No leave requests yet.")}
-          </div>
+          <EmptyState icon="ti-beach" title={tr("No leave requests yet.")} />
         ) : (
           recentRequests.map(r => {
             const dateLabel = r.start_date === r.end_date

@@ -39,6 +39,23 @@ class DevicePushResult:
 # does not exist or belongs to another branch, so a device cannot probe who works where.
 REJECT_UNKNOWN_EMPLOYEE = 'unknown_employee'
 REJECT_NOT_ELIGIBLE = 'not_eligible'
+REJECT_BAD_CLOCK = 'bad_clock'
+# Devices store punches while offline and send them later, so the device's own time is used; but a clock that reset or
+# runs ahead must not write attendance into the future or into a pay period whose attendance is already signed off.
+# Such rows are kept as rejected log entries for HR to see (and enter by hand if genuine).
+MAX_CLOCK_AHEAD_SECONDS = 10 * 60
+
+
+def _in_signed_off_pay_period(employee, punch_date) -> bool:
+    """True if a payroll cycle covering `punch_date` for this employee's branch (or all branches) is past attendance
+    approval: approved, processing, payslips out, paid or closed."""
+    from django.db.models import Q
+
+    from apps.payroll.models import PayrollCycle
+    signed_off = [PayrollCycle.STATUS_ATTENDANCE_APPROVED, PayrollCycle.STATUS_PROCESSING, PayrollCycle.STATUS_PAYSLIPS_GENERATED,
+                  PayrollCycle.STATUS_QUERY_WINDOW_OPEN, PayrollCycle.STATUS_PAID, PayrollCycle.STATUS_CLOSED]
+    return (PayrollCycle.objects.filter(cycle_start__lte=punch_date, cycle_end__gte=punch_date, status__in=signed_off)
+            .filter(Q(branch__isnull=True) | Q(branch_id=employee.branch_fk_id)).exists())
 
 
 def device_serves(employee, device, on_date) -> bool:
@@ -94,6 +111,9 @@ def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:
         device_time = row['device_time']
         skew_seconds = int((received_at - device_time).total_seconds())
 
+        if skew_seconds < -MAX_CLOCK_AHEAD_SECONDS:
+            results.append(_reject(device, row, device_time, skew_seconds, internal='clock_ahead', told=REJECT_BAD_CLOCK))
+            continue
         if employee is None:
             results.append(_reject(device, row, device_time, skew_seconds, internal='unknown_employee', told=REJECT_UNKNOWN_EMPLOYEE))
             continue
@@ -113,16 +133,28 @@ def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:
             internal = {STAGE_PRE_JOINING: 'pre_joining', STAGE_TERMINATED: 'terminated'}.get(stage, 'no_joining_date')
             results.append(_reject(device, row, device_time, skew_seconds, internal=internal, told=REJECT_NOT_ELIGIBLE))
             continue
+        if _in_signed_off_pay_period(employee, punch_date):
+            results.append(_reject(device, row, device_time, skew_seconds, internal='pay_period_signed_off', told=REJECT_BAD_CLOCK))
+            continue
 
         with transaction.atomic():
             punch = AttendancePunch.objects.create(
                 employee=employee, branch=device.branch, punch_type=row['punch_type'],
-                punched_at=received_at, device_time=device_time, source='biometric',
+                punched_at=device_time, device_time=device_time, source='biometric',
                 device_id=device.code, device_name=device.name,
             )
             DevicePunchLog.objects.create(
                 device=device, device_punch_id=device_punch_id, employee_code_raw=row['employee_code'],
                 punch=punch, status='accepted', device_time=device_time, clock_skew_seconds=skew_seconds,
+            )
+        try:
+            from apps.attendance.services_attendance import AttendanceProcessorService
+            AttendanceProcessorService.process_day(employee, punch_date)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception(
+                'Device push: AttendanceProcessorService.process_day failed for %s on %s',
+                employee.pk, punch_date,
             )
         device.last_seen_at = received_at
         device.save(update_fields=['last_seen_at'])

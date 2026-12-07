@@ -108,6 +108,12 @@ CODE_DEFINED_PERMISSIONS = [
         'Add and edit regions and choose which region each branch belongs to.',
         False,
     ),
+    (
+        'performance.admin', 'performance', 'admin',
+        'Run performance and probation reviews: start or close a review, choose whose input to ask, what each person may see '
+        'and by when, read every input, and make the final decision (Admin / SuperAdmin only).',
+        True,
+    ),
 ]
 
 
@@ -142,7 +148,9 @@ DEFAULT_PERMISSION_TEMPLATES = [
             'org_structure.edit', 'audit.view', 'dashboard.view_company_wide', 'reports.view', 'reports.export',
             'payroll.view', 'payroll.create', 'payroll.edit', 'payroll.export', 'leave.view', 'leave.approve',
             'attendance.view', 'attendance.export', 'projects.view', 'projects.manage', 'announcements.view',
-            'announcements.create', 'announcements.edit', 'documents.verify_admin',
+            'announcements.create', 'announcements.edit', 'documents.verify_admin', 'performance.admin',
+            # Raises the pay change / promotion Admin decides in a review; a second person approves it on its route.
+            'employees.raise_action',
         ],
     },
     {

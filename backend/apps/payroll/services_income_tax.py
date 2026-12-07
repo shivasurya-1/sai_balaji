@@ -131,26 +131,80 @@ def _apply_87a_rebate(tax: Decimal, taxable: Decimal, threshold: Decimal) -> Dec
     return min(tax, marginal_cap) if marginal_cap < tax else tax
 
 
-def estimate_annual_tax(annual_taxable_income: Decimal, regime: str) -> Decimal:
-    """Real slab + 87A rebate + 4% cess computation for FY2026-27.
+def _apply_surcharge(tax: Decimal, taxable: Decimal, surcharge_slabs: list | None) -> Decimal:
+    """Apply optional Indian surcharge slabs with marginal relief at each threshold."""
+    if not surcharge_slabs or tax <= 0:
+        return tax
+    parsed = []
+    for row in surcharge_slabs:
+        s_min = Decimal(str(row['min']))
+        s_max = Decimal(str(row['max'])) if row.get('max') is not None else None
+        s_rate = Decimal(str(row['rate']))
+        parsed.append((s_min, s_max, s_rate))
+    parsed.sort(key=lambda r: r[0])
 
-    `annual_taxable_income` is gross annual salary income with any
-    regime-specific declared-investment deductions (80C/80D/80CCD(1B)/HRA)
-    ALREADY subtracted by the caller for the old regime (the new regime
-    doesn't allow those deductions under 115BAC, so callers pass gross
-    salary through unchanged for it). The standard deduction (Rs 75,000 new
-    / Rs 50,000 old) is applied here, before slabs.
+    matched_rate = Decimal('0')
+    matched_min = None
+    for s_min, s_max, s_rate in parsed:
+        if taxable > s_min and (s_max is None or taxable <= s_max):
+            matched_rate = s_rate
+            matched_min = s_min
+            break
+    if matched_rate <= 0 or matched_min is None:
+        return tax
+
+    surcharge = tax * matched_rate
+    total_with_surcharge = tax + surcharge
+    # Marginal relief: extra tax + surcharge over threshold cannot exceed income above threshold.
+    excess_income = taxable - matched_min
+    if surcharge > excess_income:
+        return tax + excess_income
+    return total_with_surcharge
+
+
+def _parse_config_slabs(raw_slabs: list) -> list:
+    return [
+        (
+            Decimal(str(row['start'])),
+            Decimal(str(row['end'])) if row.get('end') is not None else None,
+            Decimal(str(row['rate'])),
+        )
+        for row in raw_slabs
+    ]
+
+
+def estimate_annual_tax(
+    annual_taxable_income: Decimal,
+    regime: str,
+    *,
+    tax_config=None,
+) -> Decimal:
+    """Real slab + 87A rebate + optional surcharge + cess computation.
+
+    Uses `tax_config` (a TaxYearConfig row or dict-like config) when provided so
+    HR-edited Budget changes take effect immediately; falls back to FY2026-27
+    statutory defaults when `tax_config` is None.
     """
     annual_taxable_income = max(Decimal('0'), Decimal(annual_taxable_income))
     is_old = regime == 'old'
-    std_deduction = STANDARD_DEDUCTION_OLD if is_old else STANDARD_DEDUCTION_NEW
-    slabs = _OLD_REGIME_SLABS if is_old else _NEW_REGIME_SLABS
-    rebate_threshold = REBATE_THRESHOLD_OLD if is_old else REBATE_THRESHOLD_NEW
+    if tax_config is not None:
+        std_deduction = Decimal(str(tax_config.standard_deduction))
+        slabs = _parse_config_slabs(tax_config.slabs)
+        rebate_threshold = Decimal(str(tax_config.rebate_threshold))
+        cess_rate = Decimal(str(tax_config.cess_rate))
+        surcharge_slabs = getattr(tax_config, 'surcharge_slabs', None) or []
+    else:
+        std_deduction = STANDARD_DEDUCTION_OLD if is_old else STANDARD_DEDUCTION_NEW
+        slabs = _OLD_REGIME_SLABS if is_old else _NEW_REGIME_SLABS
+        rebate_threshold = REBATE_THRESHOLD_OLD if is_old else REBATE_THRESHOLD_NEW
+        cess_rate = CESS_RATE
+        surcharge_slabs = []
 
     taxable_after_std = max(Decimal('0'), annual_taxable_income - std_deduction)
     tax = _tax_from_slabs(taxable_after_std, slabs)
     tax = _apply_87a_rebate(tax, taxable_after_std, rebate_threshold)
-    tax_with_cess = tax + (tax * CESS_RATE)
+    tax = _apply_surcharge(tax, taxable_after_std, surcharge_slabs)
+    tax_with_cess = tax + (tax * cess_rate)
     return _round(tax_with_cess)
 
 
@@ -178,28 +232,34 @@ def deduction_breakdown(
     declared_investments: dict | None,
     monthly_basic: Decimal | None = None,
     monthly_hra: Decimal | None = None,
+    *,
+    section_caps: dict[str, Decimal | None] | None = None,
 ) -> dict[str, Decimal]:
-    """Old-regime deduction the declaration actually earns per head, after the
-    statutory caps — an employee declaring Rs 5,00,000 under 80C still only
-    reduces taxable income by Rs 1,50,000, never the full declared figure."""
+    """Old-regime deduction the declaration actually earns per head, after statutory caps."""
     declared = declared_investments or {}
     details = declared.get(DETAILS_KEY) or {}
+    caps = section_caps or {}
 
-    sec_80c = min(_amount(declared, '80C') + sum((_amount(declared, key) for key in KEYS_80C), Decimal('0')), CAP_80C)
-    sec_80ccd_1b = min(_amount(declared, '80CCD1B'), FIELD_CAPS['80CCD1B'])
-    self_family_cap = CAP_80D_SENIOR if details.get('senior_self_family') else CAP_80D_STANDARD
-    parents_cap = CAP_80D_SENIOR if details.get('senior_parents') else CAP_80D_STANDARD
+    cap_80c = caps['80C'] if caps.get('80C') is not None else CAP_80C
+    cap_80ccd_1b = caps['80CCD1B'] if caps.get('80CCD1B') is not None else FIELD_CAPS['80CCD1B']
+    cap_80d_std = caps['80D'] if caps.get('80D') is not None else CAP_80D_STANDARD
+    cap_24b = caps['24B'] if caps.get('24B') is not None else FIELD_CAPS['24B']
+
+    sec_80c = min(_amount(declared, '80C') + sum((_amount(declared, key) for key in KEYS_80C), Decimal('0')), cap_80c)
+    sec_80ccd_1b = min(_amount(declared, '80CCD1B'), cap_80ccd_1b)
+    self_family_cap = CAP_80D_SENIOR if details.get('senior_self_family') else cap_80d_std
+    parents_cap = CAP_80D_SENIOR if details.get('senior_parents') else cap_80d_std
     sec_80d = min(
         min(_amount(declared, '80D_SELF_FAMILY'), self_family_cap)
         + min(_amount(declared, '80D_PARENTS'), parents_cap)
-        + min(_amount(declared, '80D'), CAP_80D_STANDARD),
-        CAP_80D_TOTAL,
+        + min(_amount(declared, '80D'), cap_80d_std),
+        max(CAP_80D_TOTAL, cap_80d_std),
     )
     return {
         '80C': sec_80c,
         '80CCD1B': sec_80ccd_1b,
         '80D': sec_80d,
-        '24B': min(_amount(declared, '24B'), FIELD_CAPS['24B']),
+        '24B': min(_amount(declared, '24B'), cap_24b),
         '80E': _amount(declared, '80E'),
         '80G': _amount(declared, '80G'),
         'HRA': _hra_exemption(details, declared, monthly_basic, monthly_hra),
@@ -210,45 +270,61 @@ def _capped_old_regime_deductions(
     declared_investments: dict,
     monthly_basic: Decimal | None = None,
     monthly_hra: Decimal | None = None,
+    *,
+    section_caps: dict[str, Decimal | None] | None = None,
 ) -> Decimal:
-    return sum(deduction_breakdown(declared_investments, monthly_basic, monthly_hra).values(), Decimal('0'))
+    return sum(
+        deduction_breakdown(declared_investments, monthly_basic, monthly_hra, section_caps=section_caps).values(),
+        Decimal('0'),
+    )
+
+
+def load_tax_config_for_fy(regime: str, financial_year_start: int):
+    """Best-effort DB lookup for TaxYearConfig at or before financial_year_start; returns None if unseeded."""
+    from apps.payroll.models_tax_year import TaxYearConfig
+    return (
+        TaxYearConfig.objects
+        .filter(regime__code=regime, financial_year_start__lte=financial_year_start)
+        .order_by('-financial_year_start')
+        .first()
+    )
+
+
+def load_active_section_caps() -> dict[str, Decimal | None]:
+    """Load editable Old-Regime TaxSection caps once per payroll cycle."""
+    from apps.payroll.models_tax_year import TaxSection
+    return {
+        s.code: s.cap_amount
+        for s in TaxSection.objects.filter(is_active=True)
+        if s.cap_amount is not None
+    }
 
 
 def estimate_monthly_tds(
     monthly_gross_earnings: Decimal, regime: str, declared_investments: dict | None = None,
     monthly_basic: Decimal | None = None, monthly_hra: Decimal | None = None,
+    *, financial_year_start: int | None = None, tax_config=None, section_caps: dict[str, Decimal | None] | None = None,
 ) -> Decimal:
-    """The one real entry point both the live payroll-cycle computation
-    (_compute_employee_payslip, which doesn't have a persisted EmployeePayslip
-    to read from yet) and monthly_tds_for_payslip() below funnel through, so
-    the annualization/regime/deduction logic is defined exactly once.
-
-    `monthly_basic`/`monthly_hra` let the HRA exemption be worked out from the
-    employee's declared rent; they are optional so older callers still work.
-
-    See this module's docstring for why annual income is projected as
-    monthly_gross_earnings x 12 rather than a running per-FY reconciliation.
-    """
+    """Compute monthly TDS using TaxYearConfig/TaxSection data when available, falling back to FY2026-27 defaults."""
     monthly_gross_earnings = Decimal(monthly_gross_earnings)
     annual_gross = monthly_gross_earnings * 12
 
+    if tax_config is None and financial_year_start is not None:
+        tax_config = load_tax_config_for_fy(regime, financial_year_start)
+
     if regime == 'old':
-        taxable = annual_gross - _capped_old_regime_deductions(declared_investments, monthly_basic, monthly_hra)
+        taxable = annual_gross - _capped_old_regime_deductions(
+            declared_investments, monthly_basic, monthly_hra, section_caps=section_caps,
+        )
     else:
         taxable = annual_gross
 
-    annual_tax = estimate_annual_tax(max(Decimal('0'), taxable), regime)
+    annual_tax = estimate_annual_tax(max(Decimal('0'), taxable), regime, tax_config=tax_config)
     return _round(annual_tax / 12)
 
 
 def monthly_tds_for_payslip(payslip) -> Decimal:
-    """Resolves the employee's real EmployeeTaxDeclaration for the payslip's
-    financial year (India's FY runs Apr-Mar) and computes their monthly TDS
-    off this payslip's actual gross_earnings. Falls back to the new regime
-    with no declared investments when the employee never submitted a
-    declaration for that FY — the same default EmployeeTaxDeclaration.tax_regime
-    already uses.
-    """
+    """Resolves the employee's real EmployeeTaxDeclaration + TaxYearConfig for the payslip's financial year."""
     from apps.payroll.models import EmployeeTaxDeclaration
 
     cycle_start = payslip.cycle.cycle_start
@@ -262,4 +338,6 @@ def monthly_tds_for_payslip(payslip) -> Decimal:
 
     return estimate_monthly_tds(
         payslip.gross_earnings, regime, declared_investments, payslip.basic, payslip.hra,
+        financial_year_start=fy_start,
+        section_caps=load_active_section_caps(),
     )

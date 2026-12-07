@@ -54,26 +54,41 @@ def _pf_applies(salary_config, branch_config) -> bool:
     pf_mode = getattr(salary_config, 'pf_mode', EmployeeSalaryConfig.PF_MODE_BRANCH) or EmployeeSalaryConfig.PF_MODE_BRANCH
     if pf_mode == EmployeeSalaryConfig.PF_MODE_NOT_APPLICABLE:
         return False
-    if pf_mode in (EmployeeSalaryConfig.PF_MODE_CAPPED, EmployeeSalaryConfig.PF_MODE_EMPLOYEE_ACTUAL):
+    if pf_mode in (
+        EmployeeSalaryConfig.PF_MODE_CAPPED,
+        EmployeeSalaryConfig.PF_MODE_EMPLOYEE_ACTUAL,
+        EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL,
+    ):
         return True
     return branch_config.pf_applicable if branch_config is not None else True
 
 
-def _ctc_pay_basis(monthly_ctc, salary_config, branch_config, statutory, pf_fallback, structure) -> Decimal:
+def _ctc_pay_basis(monthly_ctc, salary_config, branch_config, statutory, pf_fallback, structure, is_disabled=False) -> Decimal:
     """Gross for a structure whose CTC includes employer contributions (requirements 4.6): CTC less Employer PF
-    (rate x min(CTC, ceiling)) and, when the structure says so and the employee is ESI-covered, less employer ESI."""
+    (rate x min(CTC, ceiling), or uncapped under both_actual) and, when the structure says so and the employee is
+    ESI-covered, less employer ESI."""
     basis = monthly_ctc
+    pf_mode = getattr(salary_config, 'pf_mode', EmployeeSalaryConfig.PF_MODE_BRANCH) or EmployeeSalaryConfig.PF_MODE_BRANCH
     if _pf_applies(salary_config, branch_config):
         ceiling = branch_config.pf_wage_ceiling if branch_config else pf_fallback[1]
         rate = branch_config.pf_employer_rate if branch_config else pf_fallback[0]
-        basis -= min(monthly_ctc, ceiling) * rate / 100
+        pf_base = monthly_ctc if pf_mode == EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL else min(monthly_ctc, ceiling)
+        basis -= pf_base * rate / 100
     esi_mode = getattr(salary_config, 'esi_mode', EmployeeSalaryConfig.ESI_MODE_STATE) or EmployeeSalaryConfig.ESI_MODE_STATE
     if (getattr(structure, 'employer_esi_in_ctc', False) and esi_mode != EmployeeSalaryConfig.ESI_MODE_NOT_APPLICABLE
             and statutory and statutory.esi_applicable):
+        esi_ceiling = _effective_esi_ceiling(statutory, is_disabled)
         without_esi = basis / (1 + Decimal(statutory.esi_employer_rate) / 100)
-        if without_esi <= statutory.esi_wage_ceiling:
+        if without_esi <= esi_ceiling:
             basis = without_esi
     return basis
+
+
+def _effective_esi_ceiling(statutory, is_disabled: bool) -> Decimal:
+    pwd_ceiling = getattr(statutory, 'esi_pwd_wage_ceiling', None)
+    if is_disabled and pwd_ceiling is not None:
+        return Decimal(pwd_ceiling)
+    return Decimal(statutory.esi_wage_ceiling)
 
 
 def _round_rupee(amount: Decimal, mode: str) -> Decimal:
@@ -154,6 +169,7 @@ def _compute_employee_payslip(
     is_metro=False, tax_regime='new', declared_investments=None, statutory_on_earned_pay=False,
     deduct_income_tax=True, loan_recovery=Decimal('0'), pf_fallback=(_PF_DEFAULT_RATE, _PF_DEFAULT_CEILING),
     performance_hold_percent=Decimal('0'), contribution_rounding='none', net_pay_rounding='none',
+    is_disabled=False, employee_gender=None, tax_config=None, section_caps=None,
 ) -> dict:
     """
     Pure calculation for one employee — byte-identical formulas to the
@@ -180,7 +196,10 @@ def _compute_employee_payslip(
     monthly_ctc = salary_config.monthly_ctc
     # The amount the components split: the CTC itself, or Gross when the structure takes employer PF out of the CTC first.
     ctc_mode = bool(getattr(structure, 'ctc_includes_employer_pf', False))
-    pay_basis = _ctc_pay_basis(monthly_ctc, salary_config, branch_config, statutory, pf_fallback, structure) if ctc_mode else monthly_ctc
+    pay_basis = (
+        _ctc_pay_basis(monthly_ctc, salary_config, branch_config, statutory, pf_fallback, structure, is_disabled=is_disabled)
+        if ctc_mode else monthly_ctc
+    )
     basic = Decimal('0')
     da_amount = Decimal('0')
     hra = Decimal('0')
@@ -308,11 +327,18 @@ def _compute_employee_payslip(
             uncapped_pf_wage = basic
         uncapped_pf_wage = uncapped_pf_wage * earned_ratio
         pf_wage_base = min(uncapped_pf_wage, pf_ceiling)
-        # Per-employee option: the employee may contribute on the actual wage while the employer share stays capped.
-        employee_pf_wage = uncapped_pf_wage if pf_mode == EmployeeSalaryConfig.PF_MODE_EMPLOYEE_ACTUAL else pf_wage_base
+        # Per-employee option: employee_actual uncaps only the employee share; both_actual uncaps both shares.
+        employee_pf_wage = (
+            uncapped_pf_wage
+            if pf_mode in (EmployeeSalaryConfig.PF_MODE_EMPLOYEE_ACTUAL, EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL)
+            else pf_wage_base
+        )
         pf_employee = _round_rupee(employee_pf_wage * pf_emp_rate / 100, contribution_rounding)
-        # Employer PF is on the CTC (capped) when the structure takes it out of the CTC; otherwise on the PF wage.
-        employer_pf_wage = min(monthly_ctc * proration_factor * earned_ratio, pf_ceiling) if ctc_mode else pf_wage_base
+        # Employer PF is on CTC when the structure takes it out of CTC; otherwise on the PF wage.
+        if pf_mode == EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL:
+            employer_pf_wage = (monthly_ctc * proration_factor * earned_ratio) if ctc_mode else uncapped_pf_wage
+        else:
+            employer_pf_wage = min(monthly_ctc * proration_factor * earned_ratio, pf_ceiling) if ctc_mode else pf_wage_base
         pf_employer = _round_rupee(employer_pf_wage * pf_er_rate / 100, contribution_rounding)
 
     # ESI, PT, LWF: from the branch's state statutory config
@@ -325,7 +351,7 @@ def _compute_employee_payslip(
     # caller against prior payslips this period (see _run_payroll_processing).
     esi_mode = getattr(salary_config, 'esi_mode', EmployeeSalaryConfig.ESI_MODE_STATE) or EmployeeSalaryConfig.ESI_MODE_STATE
     if esi_mode != EmployeeSalaryConfig.ESI_MODE_NOT_APPLICABLE and statutory and statutory.esi_applicable and (
-        gross <= statutory.esi_wage_ceiling or esi_covered_earlier_this_period
+        gross <= _effective_esi_ceiling(statutory, is_disabled) or esi_covered_earlier_this_period
     ):
         esi_employer = _round_rupee(earned_gross * statutory.esi_employer_rate / 100, contribution_rounding)
         # An employee averaging at or below statutory.esi_daily_wage_exemption_threshold (176 rupees a day unless an admin changed
@@ -336,8 +362,13 @@ def _compute_employee_payslip(
         if daily_wage > statutory.esi_daily_wage_exemption_threshold:
             esi_employee = _round_rupee(earned_gross * statutory.esi_employee_rate / 100, contribution_rounding)
 
-    # PT
-    pt = Decimal(str(statutory.compute_pt(earned_gross))) if statutory else Decimal('0')
+    # PT — supports optional month overrides (e.g. Feb Rs.300) and gender slabs while keeping 1-arg mocks working.
+    if not statutory:
+        pt = Decimal('0')
+    elif hasattr(statutory, 'compute_pt_for_cycle'):
+        pt = Decimal(str(statutory.compute_pt_for_cycle(earned_gross, cycle_month=cycle_month, gender=employee_gender)))
+    else:
+        pt = Decimal(str(statutory.compute_pt(earned_gross)))
 
     # LWF — only charged in the state's configured due cycle(s); see _lwf_due_this_cycle().
     lwf_due = _lwf_due_this_cycle(statutory, cycle_month)
@@ -353,7 +384,14 @@ def _compute_employee_payslip(
         Decimal('0'),
     )
 
-    income_tax = estimate_monthly_tds(gross, tax_regime, declared_investments) if deduct_income_tax else Decimal('0')
+    income_tax = (
+        estimate_monthly_tds(
+            gross, tax_regime, declared_investments,
+            monthly_basic=basic, monthly_hra=hra,
+            tax_config=tax_config, section_caps=section_caps,
+        )
+        if deduct_income_tax else Decimal('0')
+    )
 
     # Loan and salary-advance instalments due this cycle (services_loans.due_emis_for_cycle), shown as their own line.
     if loan_recovery:
@@ -679,7 +717,7 @@ def _run_payroll_processing(cycle: PayrollCycle, selected_employee_codes=None) -
     contribution_rounding = payroll_settings.contribution_rounding if payroll_settings else PayrollSettings.ROUNDING_NONE
     net_pay_rounding = payroll_settings.net_pay_rounding if payroll_settings else PayrollSettings.ROUNDING_NONE
 
-    employees_qs = _eligible_employees_qs(cycle)
+    employees_qs = _eligible_employees_qs(cycle).select_related('profile')
     if selected_employee_codes is not None:
         employees_qs = employees_qs.filter(employee_id__in=selected_employee_codes)
 
@@ -833,8 +871,17 @@ def _run_payroll_processing(cycle: PayrollCycle, selected_employee_codes=None) -
         if state is None:
             return None
         if state.id not in statutory_cache:
-            statutory_cache[state.id] = StatutoryConfig.objects.filter(state=state).first()
+            from apps.payroll.services_statutory import resolve_effective_statutory
+            base = StatutoryConfig.objects.filter(state=state).first()
+            statutory_cache[state.id] = resolve_effective_statutory(base, cycle.cycle_end)
         return statutory_cache[state.id]
+
+    from apps.payroll.services_income_tax import load_active_section_caps, load_tax_config_for_fy
+    tax_config_by_regime = {
+        EmployeeTaxDeclaration.REGIME_NEW: load_tax_config_for_fy(EmployeeTaxDeclaration.REGIME_NEW, fy_start),
+        EmployeeTaxDeclaration.REGIME_OLD: load_tax_config_for_fy(EmployeeTaxDeclaration.REGIME_OLD, fy_start),
+    } if deduct_income_tax else {}
+    section_caps = load_active_section_caps() if deduct_income_tax else None
 
     computed = {}   # employee_id -> payslip fields dict
     skipped = []
@@ -879,6 +926,7 @@ def _run_payroll_processing(cycle: PayrollCycle, selected_employee_codes=None) -
             # Use actual working days from attendance records; fall back to settings default if no records
             emp_working_days = working_days_by_emp.get(employee.id) or default_working_days
         tax_declaration = tax_declaration_by_employee.get(employee.id)
+        profile = getattr(employee, 'profile', None)
         computed[employee.id] = _compute_employee_payslip(
             salary_config, components, branch_config, statutory, adjustments, structure,
             lop_days=emp_lop,
@@ -895,6 +943,12 @@ def _run_payroll_processing(cycle: PayrollCycle, selected_employee_codes=None) -
             pf_fallback=pf_fallback,
             performance_hold_percent=hold_percent if getattr(salary_config, 'performance_hold', False) else Decimal('0'),
             contribution_rounding=contribution_rounding, net_pay_rounding=net_pay_rounding,
+            is_disabled=bool(getattr(profile, 'is_disabled', False)),
+            employee_gender=getattr(profile, 'gender', None) if profile else None,
+            tax_config=tax_config_by_regime.get(
+                tax_declaration.tax_regime if tax_declaration else EmployeeTaxDeclaration.REGIME_NEW
+            ),
+            section_caps=section_caps,
         )
 
     # ── Write phase: bulk_create + bulk_update instead of update_or_create per employee ──

@@ -457,9 +457,14 @@ def _notify_next_approvers(req: PAR) -> None:
     if step['key'] == STEP_MANAGER and req.employee.reporting_manager_id:
         candidates = [req.employee.reporting_manager]
     else:
+        from django.db.models import Q
+
+        from core.access import users_with_permission
         codename = 'employees.approve' if step['key'] in (STEP_HR, STEP_ADMIN) else 'payroll.edit'
-        candidates = [u for u in User.objects.filter(is_active=True)
-                      if has_perm(u, codename) and can_decide_step(u, req, step)][:25]
+        # Narrow to people who could hold the permission in one query (superusers pass every check), then apply the exact
+        # checks. Checking every active user one by one cost three queries each (about 900 for this company).
+        pool = User.objects.filter(users_with_permission(codename) | Q(is_superuser=True), is_active=True).distinct()
+        candidates = [u for u in pool if has_perm(u, codename) and can_decide_step(u, req, step)][:25]
     label = req.get_action_type_display()
     for approver in candidates:
         _notify(approver, f'{label} awaiting your approval',

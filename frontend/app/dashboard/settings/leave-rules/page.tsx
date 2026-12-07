@@ -62,11 +62,12 @@ export default function LeaveRulesPage() {
   }
 
   return (
-    <div className="plain-stack" style={{ maxWidth: 860 }}>
-      <div className="pagehead">
+    // Same header as the other settings pages: title and description on the left, Back on the right, one row.
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <div className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <h1>{t("Leave rules")}</h1>
-          <p className="lede">{t("Company rules for probation, emergency leave, extra casual leave, the leave year, Sunday working and biometric data.")}</p>
+          <div className="page-title">{t("Leave rules")}</div>
+          <div className="page-sub">{t("Company rules for probation, emergency leave, extra casual leave, the leave year, Sunday working and biometric data.")}</div>
         </div>
       </div>
       {message && <div className={`alert ${message.isError ? "alert-error" : "alert-success"}`}>{message.text}</div>}

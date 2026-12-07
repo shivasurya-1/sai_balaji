@@ -18,6 +18,12 @@ const ROUTE_PERMISSIONS: Record<string, string | string[]> = {
   // (same self-service reasoning as /dashboard/separation below). The page
   // itself picks admin management vs. EmployeeMyAssessments based on
   // permission (see app/dashboard/assessments/page.tsx's isAdminView check).
+  // /dashboard/reviews intentionally absent too — anyone Admin asks for input on a review opens it from My tasks, the bell or
+  // the email link. The API decides what each person sees (apps/performance/services_case_inputs.visible_inputs): Admin
+  // (performance.admin) the whole review; anyone else only their own step and what Admin shared with them.
+  // Its Admin-only sub-pages are guarded (longest prefix wins, so /dashboard/reviews/<id> stays open):
+  "/dashboard/reviews/cycles": "performance.admin",
+  "/dashboard/reviews/settings": "performance.admin",
   // Client-side redirects straight to /dashboard/candidate-review?tab=onboarding
   // — this route's own guard must accept the exact same permissions as that
   // real destination, or the redirect never gets a chance to fire.
@@ -140,16 +146,12 @@ function getIsSuperuser(request: NextRequest): boolean {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // API routes — attach the access token as an Authorization header so the
-  // Django backend can authenticate all HTTP methods (GET, POST, PUT, PATCH, DELETE).
-  // The rewrite in next.config.ts handles forwarding to the backend.
+  // API routes — pass straight through; the rewrite in next.config.ts forwards them to the backend.
+  // Do NOT copy the access-token cookie into an Authorization header here: the cookie already reaches
+  // Django (CookieJWTAuthentication reads it first), and the copy doubled the token in every request.
+  // An admin's token carries every permission (~4 KB), so cookies + copy passed Daphne's 16 KB total
+  // header limit and every API call failed with an empty 400 before reaching Django.
   if (pathname.startsWith("/api/")) {
-    const token = request.cookies.get(ACCESS_COOKIE)?.value;
-    if (token) {
-      const headers = new Headers(request.headers);
-      headers.set("Authorization", `Bearer ${token}`);
-      return NextResponse.next({ request: { headers } });
-    }
     return NextResponse.next();
   }
 

@@ -190,6 +190,22 @@ class GeofencingService:
 
 # ── Mode validators ────────────────────────────────────────────────────────────
 
+def _current_geofenced_project(employee):
+    """Return the employee's active Project on today's date if it has geofencing enabled with coordinates."""
+    from django.utils import timezone
+    from apps.hrms.services_project_sites import current_project
+
+    project = current_project(employee, timezone.localdate())
+    if (
+        project is not None
+        and project.geofencing_enabled
+        and project.latitude is not None
+        and project.longitude is not None
+    ):
+        return project
+    return None
+
+
 def _validate_office(
     employee,
     employee_lat: Optional[float],
@@ -197,20 +213,45 @@ def _validate_office(
     employee_accuracy: Optional[float] = None,
 ) -> GeofenceResult:
     """
-    Office mode: validate GPS against the employee's allowed branch geofences.
-
-    Decision tree:
-    1. Resolve allowed branches (EmployeeBranchAccess if present, else User.branch).
-    2. No branches resolved → allow punch (unassigned, log warning).
-    3. None of the branches have geofencing enabled + coordinates → allow.
-    4. Employee sent no GPS → reject (coordinates required).
-    5. Check Haversine distance against every geofenced branch, with the
-       branch radius widened by the device's reported GPS accuracy (capped
-       at _MAX_ACCURACY_TOLERANCE_M) so a genuinely uncertain-but-plausibly-
-       inside reading isn't hard-rejected. Allow if within ANY one of them;
-       reject if outside all.
+    Office / Site mode: validate GPS against the employee's assigned geofenced project site
+    first (requirements 3.2/3.4), falling back to allowed branch geofences when unassigned
+    or when project geofencing is disabled.
     """
     tolerance_m = min(employee_accuracy, _MAX_ACCURACY_TOLERANCE_M) if employee_accuracy else 0
+    project = _current_geofenced_project(employee)
+    if project is not None:
+        if employee_lat is None or employee_lon is None:
+            return GeofenceResult(
+                is_allowed=False,
+                is_inside_geofence=False,
+                calculated_distance=None,
+                branch=project.branch,
+                rejection_message=GPS_REQUIRED_MESSAGE,
+            )
+        employee_coord = GpsCoordinate(latitude=float(employee_lat), longitude=float(employee_lon))
+        site_coord = GpsCoordinate(latitude=float(project.latitude), longitude=float(project.longitude))
+        distance_m = haversine_distance(employee_coord, site_coord)
+        if distance_m <= project.geofence_radius_meters + tolerance_m:
+            return GeofenceResult(
+                is_allowed=True,
+                is_inside_geofence=True,
+                calculated_distance=round(distance_m, 2),
+                branch=project.branch,
+                rejection_message=None,
+            )
+        logger.warning(
+            'Project geofence reject: employee %s at (%.6f, %.6f) is %.1fm from site "%s" (radius %sm + %.1fm).',
+            employee.pk, employee_coord.latitude, employee_coord.longitude, distance_m,
+            project.name, project.geofence_radius_meters, tolerance_m,
+        )
+        return GeofenceResult(
+            is_allowed=False,
+            is_inside_geofence=False,
+            calculated_distance=round(distance_m, 2),
+            branch=project.branch,
+            rejection_message=f'You are outside your assigned project site ({project.name}). Punch In is not permitted.',
+        )
+
     allowed_branches = _resolve_all_allowed_branches(employee)
 
     if not allowed_branches:

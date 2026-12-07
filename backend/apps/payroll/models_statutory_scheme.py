@@ -17,6 +17,7 @@ StatutoryConfig/BranchPayrollConfig/PayrollSettings directly, unchanged.
 """
 import uuid
 
+from django.conf import settings
 from django.db import models
 
 
@@ -81,6 +82,17 @@ class StatutoryRate(models.Model):
     effective_from = models.DateField(null=True, blank=True)
     effective_to = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
+    verified_on = models.DateField(
+        null=True, blank=True,
+        help_text='Date an admin verified this rate against a government gazette/notification.',
+    )
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+    )
+    change_note = models.CharField(
+        max_length=255, blank=True, default='',
+        help_text='Short note describing the government revision or source.',
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

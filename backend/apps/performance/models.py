@@ -257,3 +257,9 @@ from apps.performance.models_v2 import (  # noqa: E402,F401
 from apps.performance.models_v2b import (  # noqa: E402,F401
     FeedbackNote, PeerNomination, PeerFeedback, GoalAlignment, PerformanceOutcomeAction,
 )
+
+# Review Cases (docs/PERFORMANCE_REVIEW_PLAN.md): one review per person on one page, directed by Admin (additive).
+from apps.performance.models_cases import (  # noqa: E402,F401
+    Questionnaire, ReviewCase, InputRequest, InputShare, InputView, CaseDecision, CaseEvent,
+)
+from apps.performance.models_cycles import CaseCycle, CycleScopeRule, ReviewSettings  # noqa: E402,F401

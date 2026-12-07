@@ -9,6 +9,7 @@ import { useFetch } from "@/hooks/useFetch";
 import { API } from "@/lib/api/endpoints";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { tr } from "@/lib/i18n/tr";
+import EmptyState from "@/components/EmptyState";
 
 interface ApiHoliday {
   id:       string;
@@ -72,9 +73,7 @@ export default function UpcomingHolidaysCard() {
             <i className="ti ti-loader-2" style={{ fontSize: 24, color: "var(--outline-v)" }} />
           </div>
         ) : upcoming.length === 0 ? (
-          <div style={{ padding: "40px 20px", textAlign: "center", color: "var(--on-variant)", fontSize: 13 }}>
-            {tr("No upcoming holidays scheduled.")}
-          </div>
+          <EmptyState icon="ti-calendar-event" title={tr("No upcoming holidays scheduled.")} />
         ) : (
           upcoming.map(h => {
             const when = daysUntil(h.date);

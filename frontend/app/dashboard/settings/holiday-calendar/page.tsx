@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
-import { useRouter } from "next/navigation";
 import { useT } from "@/hooks/useI18n";
 import { useFetch } from "@/hooks/useFetch";
 import { API } from "@/lib/api/endpoints";
@@ -30,7 +29,6 @@ const PAGE_SIZE   = 10;
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function HolidayCalendarPage() {
-  const router = useRouter();
   const t = useT();
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -184,9 +182,6 @@ export default function HolidayCalendarPage() {
           <div className="page-sub">{t("Manage national, regional, and company holidays")}</div>
         </div>
         <div className="page-actions">
-          <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")}>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
           <button className="btn btn-ghost" onClick={downloadTemplate}>
             <i className="ti ti-download" /> {t("Download Template")}
           </button>

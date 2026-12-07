@@ -56,6 +56,7 @@ class HolidayListCreateView(APIView):
         htype    = request.query_params.get('type')       # national | regional | company
         optional = request.query_params.get('optional')  # "true" → is_optional=True tab
         branch   = request.query_params.get('branch')
+        state_id = request.query_params.get('state')
 
         if year:
             try:
@@ -84,6 +85,13 @@ class HolidayListCreateView(APIView):
 
         if optional and optional.lower() == 'true':
             holidays = [h for h in holidays if h.is_optional]
+
+        if state_id:
+            try:
+                state_int = int(state_id)
+            except (TypeError, ValueError):
+                return error('Invalid state parameter.')
+            holidays = [h for h in holidays if h.state_id == state_int]
 
         if branch:
             holidays = _for_branch(holidays, branch)

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import ToggleSwitch from "@/components/ToggleSwitch";
@@ -42,7 +41,6 @@ const CATEGORIES: { field: keyof NotificationSettingsForm; icon: string; label: 
 ];
 
 export default function NotificationsConfigPage() {
-  const router  = useRouter();
   const t = useT();
   const canEdit = usePermission("settings.edit");
 
@@ -103,11 +101,6 @@ export default function NotificationsConfigPage() {
         <div>
           <div className="page-title">{t("Notification Settings")}</div>
           <div className="page-sub">{t("Manage which HRMS notifications users receive.")}</div>
-        </div>
-        <div className="page-actions">
-          <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")} suppressHydrationWarning>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
         </div>
       </div>
 

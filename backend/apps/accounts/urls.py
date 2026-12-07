@@ -179,6 +179,7 @@ from apps.accounts.views_employee_photo import EmployeePhotoView
 from apps.accounts.views_pincode import PincodeLookupView, PincodesInDistrictView
 from apps.accounts.views_location import CountryListView, DistrictListView, StateListView
 from apps.accounts.views_ifsc import IfscLookupView
+from apps.accounts.views.designations import DesignationDetailView, DesignationListCreateView
 
 urlpatterns = [
     # Auth
@@ -361,6 +362,8 @@ urlpatterns = [
     path('org-structure/placements/<uuid:pk>/',           PlacementDetailView.as_view(),          name='placement-detail'),
     path('org-structure/job-templates/',           JobTemplateListCreateView.as_view(), name='job-template-list'),
     path('org-structure/job-templates/<uuid:pk>/', JobTemplateDetailView.as_view(),     name='job-template-detail'),
+    path('org-structure/designations/',            DesignationListCreateView.as_view(), name='designation-list'),
+    path('org-structure/designations/<uuid:pk>/',  DesignationDetailView.as_view(),     name='designation-detail'),
 
     # Roles
 

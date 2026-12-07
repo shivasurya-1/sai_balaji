@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PageBackButton from "./PageBackButton";
+import { PageBackProvider, usePageBack } from "@/hooks/usePageBack";
 
 const back = vi.fn();
 const push = vi.fn();
@@ -28,12 +29,33 @@ describe("PageBackButton", () => {
     expect(push).toHaveBeenCalledWith("/dashboard/reports");
   });
 
-  it("renders nothing on the dashboard home or on a page with its own Back", () => {
+  it("renders nothing on the landing pages, and is there on every other page (pages never draw their own)", () => {
     pathname = "/dashboard";
     const { container, rerender } = render(<PageBackButton />);
     expect(container.firstChild).toBeNull();
-    pathname = "/dashboard/org-chart";
+    pathname = "/dashboard/employees";
     rerender(<PageBackButton />);
     expect(container.firstChild).toBeNull();
+    pathname = "/dashboard/org-chart";
+    rerender(<PageBackButton />);
+    expect(screen.getByRole("button", { name: "Go back" })).toBeTruthy();
+  });
+
+  it("runs the page's own action when the page registered one with usePageBack, even on a landing page", () => {
+    pathname = "/dashboard/ess";
+    const onBack = vi.fn();
+    function PageWithItsOwnBack() { usePageBack(onBack); return null; }
+    render(<PageBackProvider><PageBackButton /><PageWithItsOwnBack /></PageBackProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it("draws the one shared Back look: the arrow in its gradient circle and the word Back", () => {
+    render(<PageBackButton />);
+    const button = screen.getByRole("button", { name: "Go back" });
+    expect(button.className).toBe("page-back");
+    expect(button.querySelector(".page-back-arrow")).toBeTruthy();
+    expect(button.textContent).toContain("Back");
   });
 });

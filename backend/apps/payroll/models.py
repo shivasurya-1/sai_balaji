@@ -115,6 +115,14 @@ class PayrollSettings(models.Model):
         max_digits=5, decimal_places=2, default=8.33,
         help_text='Employer EPS contribution % (EPFO-mandated; update when law changes)',
     )
+    eps_wage_ceiling = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text='Monthly wage ceiling for EPS (8.33%). Leave blank to follow the PF wage ceiling.',
+    )
+    eps_age_limit = models.PositiveSmallIntegerField(
+        default=58,
+        help_text='Age at which an employee stops contributing to EPS (full employer share goes to EPF).',
+    )
     edli_rate = models.DecimalField(
         max_digits=5, decimal_places=2, default=0.50,
         help_text='EDLI contribution % on wages up to edli_wage_ceiling',
@@ -126,6 +134,10 @@ class PayrollSettings(models.Model):
     epf_admin_rate = models.DecimalField(
         max_digits=5, decimal_places=2, default=0.50,
         help_text='EPF administrative / inspection charges %',
+    )
+    epf_admin_min_amount = models.DecimalField(
+        max_digits=8, decimal_places=2, default=500.00,
+        help_text='Minimum monthly EPF Account 2 administrative charge in rupees.',
     )
     # Gratuity provisioning is not otherwise computed anywhere in payroll
     # today (the only existing gratuity figure, SeparationSettlement.gratuity_amount,
@@ -179,6 +191,10 @@ class StatutoryConfig(models.Model):
         max_digits=10, decimal_places=2, default=21000.00,
         help_text='Monthly gross above this exempts employee from ESI',
     )
+    esi_pwd_wage_ceiling = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text='Optional higher ESI monthly gross ceiling for Persons with Disabilities (e.g. 25000). Blank uses the standard ceiling.',
+    )
     esi_employee_rate = models.DecimalField(
         max_digits=5, decimal_places=2, default=0.75,
         help_text='Employee contribution %',
@@ -227,18 +243,33 @@ class StatutoryConfig(models.Model):
 
     def compute_pt(self, monthly_gross):
         """Return PT amount for a given monthly gross salary using the slab table."""
+        return self.compute_pt_for_cycle(monthly_gross)
+
+    def compute_pt_for_cycle(self, monthly_gross, cycle_month=None, gender=None):
+        """Return PT amount honoring optional per-slab gender ('all'|'male'|'female') and month_overrides (e.g. Feb Rs.300)."""
         if not self.pt_applicable:
             return 0
         gross = float(monthly_gross)
-        for slab in self.pt_slabs:
+        norm_gender = (gender or '').strip().lower()
+        slabs = self.pt_slabs or []
+
+        # Prefer gender-specific slabs when configured for this employee's gender; else fall back to 'all' slabs.
+        specific = [s for s in slabs if (s.get('gender') or 'all').lower() == norm_gender] if norm_gender in ('male', 'female') else []
+        candidates = specific if specific else [s for s in slabs if (s.get('gender') or 'all').lower() == 'all']
+        month_key = str(int(cycle_month)) if cycle_month else None
+
+        for slab in candidates:
             min_val = slab.get('min', 0)
             max_val = slab.get('max')
-            amount = slab.get('amount', 0)
             if max_val is None:
-                if gross >= min_val:
-                    return amount
-            elif min_val <= gross <= max_val:
-                return amount
+                matched = gross >= min_val
+            else:
+                matched = min_val <= gross <= max_val
+            if matched:
+                overrides = slab.get('month_overrides') or {}
+                if month_key and month_key in overrides:
+                    return overrides[month_key]
+                return slab.get('amount', 0)
         return 0
 
 
@@ -463,8 +494,9 @@ class EmployeeSalaryConfig(models.Model):
     PF_MODE_BRANCH = 'branch'                    # follow the branch's PF settings (the default, unchanged behaviour)
     PF_MODE_CAPPED = 'capped'                    # both shares on the PF wage up to the ceiling
     PF_MODE_EMPLOYEE_ACTUAL = 'employee_actual'  # employee share on the actual PF wage; employer share stays capped
+    PF_MODE_BOTH_ACTUAL = 'both_actual'          # both employee and employer shares on the actual PF wage (uncapped)
     PF_MODE_NOT_APPLICABLE = 'not_applicable'    # no PF for this employee
-    PF_MODES = (PF_MODE_BRANCH, PF_MODE_CAPPED, PF_MODE_EMPLOYEE_ACTUAL, PF_MODE_NOT_APPLICABLE)
+    PF_MODES = (PF_MODE_BRANCH, PF_MODE_CAPPED, PF_MODE_EMPLOYEE_ACTUAL, PF_MODE_BOTH_ACTUAL, PF_MODE_NOT_APPLICABLE)
     ESI_MODE_STATE = 'state'                    # follow the state's ESI rules (the default, unchanged behaviour)
     ESI_MODE_NOT_APPLICABLE = 'not_applicable'  # no ESI for this employee (e.g. consultants paid without deductions)
     ESI_MODES = (ESI_MODE_STATE, ESI_MODE_NOT_APPLICABLE)

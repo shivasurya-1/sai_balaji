@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useFetch } from "@/hooks/useFetch";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
@@ -126,7 +125,6 @@ function RuleForm({
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function ReferralRulesSettingsPage() {
-  const router = useRouter();
   const t = useT();
 
   const [editing,  setEditing]  = useState<number | "new" | null>(null);
@@ -199,9 +197,6 @@ export default function ReferralRulesSettingsPage() {
           <div className="page-sub">{t("Rules shown to employees on the Referral page. Changes take effect immediately.")}</div>
         </div>
         <div className="page-actions">
-          <button className="btn btn-ghost" onClick={() => router.back()} suppressHydrationWarning>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
           <button className="btn btn-filled" onClick={startAdd} disabled={isBusy} suppressHydrationWarning>
             <i className="ti ti-plus" /> {t("Add Rule")}
           </button>

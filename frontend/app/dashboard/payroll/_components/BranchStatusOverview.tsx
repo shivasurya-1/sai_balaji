@@ -197,7 +197,7 @@ export default function BranchStatusOverview({ onRunBranch, onResumeBranch }: Pr
                           {STATUS_LABEL[branch.status] ? t(STATUS_LABEL[branch.status]) : branch.status}
                         </span>
                       ) : (
-                        <span style={{ fontSize: 12, color: "var(--on-variant)" }}>{t("Not started")}</span>
+                        <span className="badge badge-neutral">{t("Not started")}</span>
                       )}
                     </td>
                     <td style={{ padding: "12px 16px" }}>

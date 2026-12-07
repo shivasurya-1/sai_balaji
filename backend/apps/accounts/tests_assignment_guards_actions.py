@@ -55,7 +55,9 @@ class _ActionFixtures(TestCase):
         self.admin_manager = self._user('ga_admin_mgr@test.com', 'GA003', raise_keys + ['settings.edit'], team=True)
         self.weak_hr = self._user('ga_weak_hr@test.com', 'GA004', hr_keys)
         self.strong_hr = self._user('ga_strong_hr@test.com', 'GA005', hr_keys + SENSITIVE_PAYROLL)
-        self.admin_hr = self._user('ga_admin_hr@test.com', 'GA006', hr_keys + ['settings.edit'])
+        # payroll.edit: approving a promotion needs it (Admin step); payroll.view is left out so the seat check still
+        # passes only through settings.edit.
+        self.admin_hr = self._user('ga_admin_hr@test.com', 'GA006', hr_keys + ['settings.edit', 'payroll.edit'])
 
     def _user(self, email: str, employee_id: str, keys: list[str], team: bool = False, **extra) -> User:
         return make_user(email, role=make_role(f'role_{employee_id}', permission_codenames=keys, can_manage_team=team), employee_id=employee_id, branch=BRANCH, **extra)
@@ -78,7 +80,8 @@ class PersonnelActionPositionTests(_ActionFixtures):
         employee = self._employee(1, self.weak_manager)
         raised = self._raise(self.weak_manager, employee, self.ordinary)
         self.assertEqual(raised.status_code, 201, raised.json())
-        approved = self._approve(self.weak_hr, raised.json()['data']['id'])
+        # Sai Balaji: a promotion has one step, Admin/SuperAdmin (approve + employee-edit + payroll-edit rights).
+        approved = self._approve(self.strong_hr, raised.json()['data']['id'])
         self.assertEqual(approved.status_code, 200, approved.json())
         self.assertEqual(PAR.objects.get(pk=raised.json()['data']['id']).status, PAR.STATUS_APPLIED)
         self.assertTrue(Placement.objects.filter(employee=employee, position=self.ordinary).exists())
@@ -113,7 +116,7 @@ class PersonnelActionPositionTests(_ActionFixtures):
         request = PAR.objects.get(pk=self._raise(self.strong_manager, employee, self.payroll_seat).json()['data']['id'])
         steps = list(request.steps)
         for step in steps:
-            step.update(status='approved', decided_by_id=str(self.weak_hr.id) if step['key'] == 'hr' else step.get('decided_by_id'))
+            step.update(status='approved', decided_by_id=str(self.weak_hr.id) if step['key'] in ('hr', 'admin') else step.get('decided_by_id'))
         request.steps, request.current_step = steps, len(steps)
         request.save()
         _apply(request)  # what decide() calls after the last approval
@@ -183,6 +186,9 @@ class EveryAssignmentCallSiteIsGuardedTests(TestCase):
         ('accounts/services_employee_import_commit.py', '_create_one'): (
             'the seat was already checked when the row was accepted: services_employee_import_seats allocate() refuses any seat the '
             'importer may not assign (assignment_refusal) and any full-access seat, and only returns an Allocation for a seat that passed'),
+        ('accounts/demo_saibalaji_branches.py', 'ensure_person'): (
+            'demo seeding only: called solely by the seed_saibalaji_branches management command (no request, no actor) to place '
+            'synthetic @example.com people; never reachable from an API'),
     }
     SKIPPED_PARTS = {'migrations', 'management', 'tests'}
 

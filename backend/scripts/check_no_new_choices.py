@@ -147,6 +147,45 @@ ALLOWED_CHOICES_FIELDS = {
     'hrms.WFHSavedLocation.location_source', 'hrms.WorkFromHomeRequest.location_source',
     'platform_core.PositionAssignment.scope_type',
     'recruitment.InterviewFeedback.rating', 'recruitment.InterviewFeedback.recommendation',
+    # Review Cases workflow states (models_cases.py / models_cycles.py): allow-listed by explicit user decision on
+    # 2026-12-07 - internal states with code attached to every value, not lists HR would extend.
+    'performance.CaseCycle.status', 'performance.CaseDecision.outcome', 'performance.CycleScopeRule.kind',
+    'performance.InputRequest.role', 'performance.InputRequest.status', 'performance.ReviewCase.case_type',
+    'performance.ReviewCase.status',
+    # Already in the code before 2026-12-07 but never checked: they sit in split-out models_*.py files, which the scan
+    # only started reading on that date. Listed as found so the wider scan catches NEW fields from now on.
+    'accounts.ActionType.category', 'accounts.Address.type', 'accounts.Asset.status', 'accounts.AssetRequest.status',
+    'accounts.BankAccount.routing_code_type', 'accounts.BankAccount.split_type', 'accounts.BankAccount.status',
+    'accounts.ContactMethod.type', 'accounts.EmployeeImportInvite.status', 'accounts.EmployeeImportJob.status',
+    'accounts.EmployeeRelationship.source', 'accounts.EmploymentAction.status',
+    'accounts.IdentityDocument.verification_status', 'accounts.IdentityDocumentType.normalisation',
+    'accounts.IdentityDocumentType.unique_scope', 'accounts.OnboardingEvent.event',
+    'accounts.PersonnelActionRequest.action_type', 'accounts.PersonnelActionRequest.status',
+    'accounts.PolicyDocumentVersion.status', 'assessments.Course.course_type', 'assessments.Enrolment.status',
+    'assessments.ManualGradingTask.status', 'assessments.ProctoringFlag.flag_type',
+    'assessments.Question.question_type', 'attendance.AttendanceDevice.protocol', 'attendance.AttendanceDevice.type',
+    'attendance.DeviceEnrollment.status', 'attendance.DevicePunchLog.status', 'attendance.Geofence.type',
+    'attendance.Shift.overtime_start_rule', 'attendance.Timesheet.status', 'attendance.TimesheetEvent.event_type',
+    'hrms.ChecklistInstance.status', 'hrms.ChecklistTaskInstance.status',
+    'hrms.ChecklistTaskTemplate.assignee_resolver', 'hrms.ChecklistTaskTemplate.completion_rule',
+    'hrms.ChecklistTaskTemplate.due_anchor', 'hrms.ChecklistTemplate.checklist_type',
+    'hrms.ExpenseCategory.out_of_policy_behavior', 'hrms.ExpenseCategory.tax_treatment', 'hrms.ExpenseClaim.status',
+    'hrms.ExpenseLine.policy_result', 'hrms.ExpenseLine.status', 'hrms.HolidayCalendarEntry.holiday_type',
+    'hrms.LeaveTransaction.txn_type', 'hrms.LeaveType.unit', 'hrms.ModuleV2Entitlement.module_code',
+    'hrms.TicketSatisfactionRating.rating', 'hrms.TravelRequest.status', 'payroll.ArrearsRequest.status',
+    'payroll.ArrearsRequest.trigger', 'payroll.BankFileTemplate.file_format',
+    'payroll.EmployeeCompensation.pay_frequency', 'payroll.EmployeeLoan.status', 'payroll.LoanEmiSchedule.status',
+    'payroll.LoanType.interest_type', 'payroll.PayComponent.calculation_method', 'payroll.PayComponent.category',
+    'payroll.PayComponent.proration', 'payroll.PayComponent.rounding_mode', 'payroll.PayComponent.status',
+    'payroll.PayStructure.status', 'payroll.PaymentInstruction.payment_mode', 'payroll.PaymentInstruction.status',
+    'payroll.PayrollCalendar.frequency', 'payroll.PayrollCalendar.pay_date_adjustment_rule',
+    'payroll.PayrollCheck.severity', 'payroll.PayrollRun.run_type', 'payroll.StatutoryFileTemplate.scheme',
+    'payroll.TaxProofSubmission.status', 'payroll.TaxRegime.code', 'performance.CalibrationSession.status',
+    'performance.FeedbackNote.note_type', 'performance.FeedbackNote.visibility', 'performance.PeerNomination.status',
+    'performance.PerformanceImprovementPlan.status', 'recruitment.BGVCheck.check_type', 'recruitment.BGVCheck.status',
+    'recruitment.CandidateProfile.source', 'recruitment.InterviewRound.status', 'recruitment.JobOpening.status',
+    'recruitment.JobRequisition.reason', 'recruitment.JobRequisition.status', 'recruitment.Offer.status',
+    'recruitment.PipelineStage.stage_category', 'recruitment.Scorecard.overall_recommendation',
 }
 
 _CLASS_RE = re.compile(r'^class (\w+)\(')
@@ -192,7 +231,8 @@ def find_choices_fields(models_file: Path, app_label: str) -> set[str]:
 
 def main() -> int:
     all_found: set[str] = set()
-    for models_file in APPS_DIR.glob('*/models.py'):
+    # models.py and the split-out models_*.py files (models_cases.py, models_loan.py ...): both hold models.
+    for models_file in [*APPS_DIR.glob('*/models.py'), *APPS_DIR.glob('*/models_*.py')]:
         app_label = models_file.parent.name
         all_found |= find_choices_fields(models_file, app_label)
     for models_dir in APPS_DIR.glob('*/models'):

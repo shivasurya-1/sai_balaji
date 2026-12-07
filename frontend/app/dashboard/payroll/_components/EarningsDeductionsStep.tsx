@@ -7,6 +7,7 @@ import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import ConfirmModal from "@/components/ConfirmModal";
 import type { EligibleEmployee, EmployeePayslip, ProcessPayrollResult } from "@/types/payroll";
+import BackButton from "@/components/shared/BackButton";
 
 interface Props {
   cycleId: string;
@@ -356,7 +357,7 @@ export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Prop
             )}
 
             <div style={{ padding: "14px 20px", borderTop: "1px solid var(--outline-v)", display: "flex", justifyContent: "flex-end", gap: 10 }}>
-              <button className="btn btn-ghost" onClick={onBack}><i className="ti ti-arrow-left" /> {t("Back")}</button>
+              <BackButton onClick={onBack} />
               <button className="btn btn-filled" onClick={onNext} disabled={payslips.length === 0}>
                 {t("Continue")} <i className="ti ti-arrow-right" />
               </button>
@@ -367,7 +368,7 @@ export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Prop
 
       {!showResults && (
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 4 }}>
-          <button className="btn btn-ghost" onClick={onBack}><i className="ti ti-arrow-left" /> {t("Back")}</button>
+          <BackButton onClick={onBack} />
         </div>
       )}
 

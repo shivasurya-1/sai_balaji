@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useFetch } from "@/hooks/useFetch";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
@@ -49,7 +48,6 @@ function fmtDate(iso: string) {
 }
 
 export default function AssessmentConfigPage() {
-  const router = useRouter();
   const t = useT();
   const { data, loading, error, refetch } = useFetch<AssessmentConfig>(API.settings.assessmentConfig);
 
@@ -105,11 +103,6 @@ export default function AssessmentConfigPage() {
         <div>
           <div className="page-title">{t("Assessment Config")}</div>
           <div className="page-sub">{t("Global defaults for all assessments — override per-assessment in the assessment form.")}</div>
-        </div>
-        <div className="page-actions">
-          <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")}>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
         </div>
       </div>
 

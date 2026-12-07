@@ -6,6 +6,7 @@ import { useT } from "@/hooks/useI18n";
 import { tr } from "@/lib/i18n/tr";
 import { API } from "@/lib/api/endpoints";
 import type { EmployeePayslip } from "@/types/payroll";
+import BackButton from "@/components/shared/BackButton";
 
 interface Props { cycleId: string; onNext: () => void; onBack: () => void; }
 interface PagedResponse<T> { results: T[]; count: number; }
@@ -194,7 +195,7 @@ export default function ValidationStep({ cycleId, onNext, onBack }: Props) {
       </div>
 
       <div style={{ padding: "16px 20px", borderTop: "1px solid var(--outline-v)", display: "flex", justifyContent: "flex-end", gap: 10 }}>
-        <button className="btn btn-ghost" onClick={onBack}><i className="ti ti-arrow-left" /> {t("Back")}</button>
+        <BackButton onClick={onBack} />
         <button className="btn btn-filled" onClick={onNext} disabled={!canContinue}>
           {t("Continue")} <i className="ti ti-arrow-right" />
         </button>

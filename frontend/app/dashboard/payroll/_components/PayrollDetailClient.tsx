@@ -14,6 +14,8 @@ import PayrollAdjustments from "./PayrollAdjustments";
 import LoansTab from "./LoansTab";
 import HeldPayTab from "./HeldPayTab";
 import PayslipRequestsTab from "./PayslipRequestsTab";
+import PageTitle from "@/components/shared/PageTitle";
+import { usePageBack } from "@/hooks/usePageBack";
 
 type TabId = "dashboard" | "salary_setup" | "adjustments" | "loans" | "held_pay" | "payslip_requests" | "reports" | "analytics";
 
@@ -33,6 +35,8 @@ interface BranchWizardState { branchId?: string; branchName?: string; }
 
 export default function PayrollDetailClient({ initialTab, onBack }: { initialTab?: TabId; onBack?: () => void }) {
   const t = useT();
+  // The layout's Back (the page's only one) returns to the overview while this view is open.
+  usePageBack(onBack);
   const canCreate = usePermission("payroll.create");
   const user      = useCurrentUser();
 
@@ -95,32 +99,24 @@ export default function PayrollDetailClient({ initialTab, onBack }: { initialTab
   return (
     <div>
       <div className="page-header">
-        <div>
-          <div className="page-title">{t("Payroll Management")}</div>
-          <div className="page-sub">
-            {t("Process, approve and disburse salaries —")}{" "}
-            {(runWizard && resume?.cycleStart
-              ? new Date(resume.cycleStart)
-              : new Date()
-            ).toLocaleString("en-IN", { month: "long", year: "numeric" })}
-            {!isAdmin && userBranch && (
-              <span style={{ marginLeft: 10, fontSize: 12, color: "var(--primary)", fontWeight: 600 }}>
-                <i className="ti ti-building" style={{ marginRight: 4 }} />{userBranch}
-              </span>
-            )}
-          </div>
-        </div>
-        {(!runWizard || onBack) && (
+        <PageTitle icon="payroll" title={t("Payroll Management")} sub={<>
+          {t("Process, approve and disburse salaries —")}{" "}
+          {(runWizard && resume?.cycleStart
+            ? new Date(resume.cycleStart)
+            : new Date()
+          ).toLocaleString("en-IN", { month: "long", year: "numeric" })}
+          {!isAdmin && userBranch && (
+            <span style={{ marginLeft: 10, fontSize: 12, color: "var(--primary)", fontWeight: 600 }}>
+              <i className="ti ti-building" style={{ marginRight: 4 }} />{userBranch}
+            </span>
+          )}
+        </>} />
+        {!runWizard && (
           <div className="page-actions">
             {!runWizard && canCreate && (
               <button className="btn btn-filled btn-sm" onClick={() => openFresh()}>
                 <i className="ti ti-player-play" />
                 {isAdmin ? t("Run Payroll") : t("Run Payroll — {branch}", { branch: userBranch })}
-              </button>
-            )}
-            {onBack && (
-              <button className="btn btn-ghost btn-sm" onClick={onBack}>
-                <i className="ti ti-arrow-left" /> {t("Back to overview")}
               </button>
             )}
           </div>

@@ -47,6 +47,10 @@ def save_device(actor, values: dict, device: AttendanceDevice | None = None) -> 
         setattr(device, field, value)
     with transaction.atomic():
         device.save()
+        if not is_new and before.get('is_active') == 'True' and not device.is_active:
+            DeviceEnrollment.objects.filter(
+                device=device, status__in=DeviceEnrollment.LIVE_STATUSES,
+            ).update(status=DeviceEnrollment.STATUS_REMOVED, removed_at=timezone.now())
         after = _snapshot(device)
         changed = {k: {'from': before.get(k), 'to': v} for k, v in after.items() if before.get(k) != v}
         _audit(actor, 'device_create' if is_new else 'device_update', device.pk, changed)

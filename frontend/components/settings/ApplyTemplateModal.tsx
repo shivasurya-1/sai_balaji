@@ -14,6 +14,7 @@ import { useFetch } from "@/hooks/useFetch";
 import Modal from "@/components/Modal";
 import type { Position } from "@/types/orgStructure";
 import type { PermissionTemplate } from "./permissionTemplateTypes";
+import BackButton from "@/components/shared/BackButton";
 
 interface Props {
   template:  PermissionTemplate;
@@ -93,9 +94,7 @@ export default function ApplyTemplateModal({ template, onClose, onApplied }: Pro
         scrollBody
         footer={
           <>
-            <button className="btn btn-ghost" type="button" onClick={() => setStep("select")} disabled={isApplying}>
-              <i className="ti ti-arrow-left" /> {t("Back")}
-            </button>
+            <BackButton onClick={() => setStep("select")} disabled={isApplying} />
             <button className="btn btn-filled" type="button" style={{ background: "var(--error)" }} onClick={apply} disabled={isApplying}>
               <i className={`ti ${isApplying ? "ti-loader-2 animate-spin" : "ti-alert-triangle"}`} />
               {isApplying ? t("Applying…") : selected.size === 1 ? t("Yes, apply to {count} position", { count: selected.size }) : t("Yes, apply to {count} positions", { count: selected.size })}

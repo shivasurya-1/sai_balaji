@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
 import { tr } from "@/lib/i18n/tr";
-import { OTHER_CITY, isLeaderActive, type ApiEmployeeOption, type BranchAdminSeat, type BranchForm, type CityObj, type CurrentBranchAdmin, type LeaderForm, type StateObj } from "./_data";
+import { OTHER_CITY, isLeaderActive, type ApiEmployeeOption, type BranchAdminSeat, type BranchForm, type CityObj, type CurrentBranchAdmin, type LeaderForm, type RegionObj, type StateObj } from "./_data";
 import BranchDetailsSection from "./BranchDetailsSection";
 import { CollapsibleSection } from "./BranchFormUi";
 import BranchFormSummary from "./BranchFormSummary";
@@ -35,6 +35,7 @@ interface Props {
   errors: Record<string, string>;
   states: StateObj[];
   cities: CityObj[];
+  regions?: RegionObj[];
   citiesLoading: boolean;
   codeLoading: boolean;
   newCityName: string;
@@ -50,7 +51,7 @@ function adminSummary(admin: BranchAdminProps): string {
   return admin.currentAdmin ? tr("Current admin: {name}", { name: admin.currentAdmin.employee.full_name }) : tr("Not assigned");
 }
 
-export default function BranchFormBody({ form, onChange, clearErrors, errors, states, cities, citiesLoading, codeLoading, newCityName, setNewCityName, gst, admin }: Props) {
+export default function BranchFormBody({ form, onChange, clearErrors, errors, states, cities, regions, citiesLoading, codeLoading, newCityName, setNewCityName, gst, admin }: Props) {
   const t = useT();
   // Folded unless something is already set. The form is only mounted once an edit's saved details have loaded.
   const [adminOpen, setAdminOpen] = useState(() => isLeaderActive(admin.form) || admin.currentAdmin !== null);
@@ -66,7 +67,7 @@ export default function BranchFormBody({ form, onChange, clearErrors, errors, st
     <>
       <BranchFormSummary form={form} placeLabel={placeLabel} codeLoading={codeLoading} />
       <BranchLocationSection
-        form={form} onChange={onChange} clearErrors={clearErrors} errors={errors} states={states} cities={cities}
+        form={form} onChange={onChange} clearErrors={clearErrors} errors={errors} states={states} cities={cities} regions={regions}
         citiesLoading={citiesLoading} newCityName={newCityName} setNewCityName={setNewCityName} gst={gst}
       />
       <BranchDetailsSection form={form} onChange={onChange} clearErrors={clearErrors} errors={errors} codeLoading={codeLoading} />

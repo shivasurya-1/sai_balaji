@@ -112,23 +112,36 @@ def _employees(user, params: dict) -> ReportData:
 
 
 def _attendance(user, params: dict) -> ReportData:
+    from apps.accounts.models import User
     from apps.attendance.services_hr_ops import export_attendance_csv
     from apps.attendance.views.hr_attendance_shared import _branch_scope, _manager_scope_employee_ids
+    from core.access import SCOPE_REGION, data_scope, employees_in_scope
 
+    employee_ids = _manager_scope_employee_ids(user)
+    branch = _branch_scope(user, '')
+    if employee_ids is None and data_scope(user) == SCOPE_REGION:
+        employee_ids = list(User.objects.filter(employees_in_scope(user)).values_list('id', flat=True))
+        branch = ''
     filters = {
-        'date': params.get('date') or datetime.date.today(), 'branch': _branch_scope(user, ''), 'department': '',
+        'date': params.get('date') or datetime.date.today(), 'branch': branch, 'department': '',
         'status': params.get('status') or '', 'search': '', 'sort_by': 'name', 'sort_dir': 'asc',
-        'employee_ids': _manager_scope_employee_ids(user),
+        'employee_ids': employee_ids,
     }
     parsed = list(csv.reader(io.StringIO(export_attendance_csv(filters).lstrip('﻿'))))
     return ReportData(parsed[0] if parsed else [], parsed[1:MAX_ROWS + 1])
 
 
 def _leave(user, params: dict) -> ReportData:
+    from apps.accounts.models import User
     from apps.hrms.models import LeaveRequest
     from apps.hrms.views.leave_shared import _approval_scope_filter
+    from core.access import employees_in_scope
 
-    queryset = LeaveRequest.objects.select_related('employee', 'l1_approver', 'l2_approver').filter(_approval_scope_filter(user))
+    if has_perm(user, 'leave.approve'):
+        queryset = LeaveRequest.objects.select_related('employee', 'l1_approver', 'l2_approver').filter(_approval_scope_filter(user))
+    else:
+        scoped_ids = User.objects.filter(employees_in_scope(user)).values_list('id', flat=True)
+        queryset = LeaveRequest.objects.select_related('employee', 'l1_approver', 'l2_approver').filter(employee_id__in=scoped_ids)
     if params.get('status'):
         queryset = queryset.filter(status=params['status'])
     if params.get('year'):
@@ -274,9 +287,30 @@ def get_report(key: str) -> ReportSpec | None:
     return _BY_KEY.get(key)
 
 
+_VIEW_ONLY_REPORT_PERMS = {
+    'employees': 'employees.view',
+    'leave': 'leave.view',
+    'leave_balances': 'leave.view',
+}
+
+
+def can_access_report(user, spec: ReportSpec) -> bool:
+    """True when the user holds the report's primary permission OR is a read-only report viewer (Management / Regional Admin)
+    within their own data scope. Payroll reports (pay, LOP, PF/ESI, loans) need payroll.view itself: no other permission
+    opens them (user decision 7 Dec 2026)."""
+    if has_perm(user, spec.permission):
+        return True
+    if not has_perm(user, 'reports.view'):
+        return False
+    view_perm = _VIEW_ONLY_REPORT_PERMS.get(spec.key)
+    if view_perm and has_perm(user, view_perm):
+        return True
+    return False
+
+
 def reports_for(user) -> list[ReportSpec]:
-    """The reports this person may run: the ones whose underlying permission they hold."""
-    return [spec for spec in REPORTS if has_perm(user, spec.permission)]
+    """The reports this person may run within their role and data scope."""
+    return [spec for spec in REPORTS if can_access_report(user, spec)]
 
 
 def clean_params(spec: ReportSpec, raw: dict) -> dict:

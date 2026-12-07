@@ -17,8 +17,8 @@ export interface SalarySetupRecord {
   performance_hold: boolean;
 }
 
-/** How PF is worked out for one employee: follow the branch, capped at the ceiling, employee share on the actual wage, or none. */
-export type PfMode = "branch" | "capped" | "employee_actual" | "not_applicable";
+/** How PF is worked out for one employee: follow the branch, capped at the ceiling, employee or both shares on actual wage, or none. */
+export type PfMode = "branch" | "capped" | "employee_actual" | "both_actual" | "not_applicable";
 export type EsiMode = "state" | "not_applicable";
 
 export interface SalarySetupRow {

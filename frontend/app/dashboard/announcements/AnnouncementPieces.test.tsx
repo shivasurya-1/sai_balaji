@@ -10,15 +10,13 @@ import AnnouncementSkeleton from "./AnnouncementSkeleton"
 afterEach(cleanup)
 
 describe("AnnouncementsHeader", () => {
-  it("offers a Back button and calls it", () => {
-    const onBack = vi.fn()
-    render(<AnnouncementsHeader onBack={onBack} />)
-    fireEvent.click(screen.getByRole("button", { name: /Back/ }))
-    expect(onBack).toHaveBeenCalledTimes(1)
+  it("draws no Back of its own: the layout's Back is the page's only one", () => {
+    render(<AnnouncementsHeader />)
+    expect(screen.queryByRole("button", { name: /Back/ })).toBeNull()
   })
 
   it("shows the title and has no Post Announcement button", () => {
-    render(<AnnouncementsHeader onBack={vi.fn()} />)
+    render(<AnnouncementsHeader />)
     expect(screen.getByText("Announcements")).toBeTruthy()
     expect(screen.queryByRole("button", { name: /Post Announcement/ })).toBeNull()
   })

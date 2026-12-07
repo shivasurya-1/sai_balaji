@@ -6,6 +6,7 @@ import { API } from "@/lib/api/endpoints";
 import { formatDateTime } from "@/lib/formatDate";
 import type { PayrollCycle, PayrollSettings, ManagerApprovalStatus } from "@/types/payroll";
 import { formatDate } from "@/lib/formatDate";
+import BackButton from "@/components/shared/BackButton";
 
 interface Props {
   cycleId: string;
@@ -288,7 +289,7 @@ export default function ApprovalStep({ cycleId, settings, onNext, onBack }: Prop
           )}
         </div>
         <div style={{ display: "flex", gap: 10 }}>
-          <button className="btn btn-ghost" onClick={onBack}><i className="ti ti-arrow-left" /> {t("Back")}</button>
+          <BackButton onClick={onBack} />
           <button
             className="btn btn-filled"
             onClick={onNext}

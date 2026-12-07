@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
 import RequestWfhForm from "./_components/RequestWfhForm";
 import MyWfhRequestsList from "./_components/MyWfhRequestsList";
+import PageTitle from "@/components/shared/PageTitle";
 
 type TabId = "request" | "my-requests";
 
@@ -22,10 +23,7 @@ export default function WorkFromHomeClient() {
   return (
     <div>
       <div className="page-header">
-        <div>
-          <div className="page-title">{t("Work From Home")}</div>
-          <div className="page-sub">{t("Request a date range to work remotely and track your requests")}</div>
-        </div>
+        <PageTitle icon="wfh" title={t("Work From Home")} sub={t("Request a date range to work remotely and track your requests")} />
       </div>
 
       <div className="tabs">

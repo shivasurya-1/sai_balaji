@@ -70,7 +70,13 @@ export function MonthSelect({
   );
 }
 
-export function NumField({ label, value, onChange, step }: { label: string; value: string; onChange: (v: string) => void; step?: string }) {
+export function NumField({ label, value, onChange, step, placeholder }: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  step?: string;
+  placeholder?: string;
+}) {
   return (
     <div>
       <label className="block text-[12px] font-semibold text-[var(--on-bg)] mb-1">{label}</label>
@@ -78,6 +84,7 @@ export function NumField({ label, value, onChange, step }: { label: string; valu
         type="number"
         step={step ?? "1"}
         min={0}
+        placeholder={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
         className="w-full rounded-lg border border-[var(--outline-v)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--info)]"

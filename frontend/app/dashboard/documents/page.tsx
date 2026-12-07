@@ -19,6 +19,7 @@ import DateInput from "@/components/shared/DateInput";
 import { confirmDialog } from "@/components/DialogProvider";
 import { tr } from "@/lib/i18n/tr";
 import { useT } from "@/hooks/useI18n";
+import PageTitle from "@/components/shared/PageTitle";
 
 // ─── Filter tabs ──────────────────────────────────────────────────────────────
 
@@ -285,10 +286,7 @@ export default function DocumentCenterPage() {
 
       {/* Page header */}
       <div className="page-header" style={{ flexWrap: "wrap", gap: 10 }}>
-        <div>
-          <div className="page-title">{t("Document Center")}</div>
-          <div className="page-sub">{t("Policies, forms, and templates — all in one place")}</div>
-        </div>
+        <PageTitle icon="documents" title={t("Document Center")} sub={t("Policies, forms, and templates — all in one place")} />
         {canUpload && (
           <div className="page-actions">
             <button className="btn btn-filled" onClick={() => setShowUpload(true)} suppressHydrationWarning>
@@ -325,16 +323,17 @@ export default function DocumentCenterPage() {
         ))}
       </div>
 
-      {/* Filter tabs + search */}
-      <div className="dc-toolbar" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
+      {/* One panel: filter tabs, sort, layout and search on top; the documents (or the empty state) below. */}
+      <section className="dx-panel">
+      <div className="dc-toolbar dx-toolbar">
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {FILTERS.map(f => (
             <button key={f} type="button" suppressHydrationWarning
               onClick={() => setFilter(f)}
               style={{
-                padding: "7px 16px", borderRadius: 20, border: "1.5px solid",
+                height: 36, padding: "0 16px", borderRadius: 20, border: "1px solid",
                 borderColor: filter === f ? "var(--primary)" : "var(--outline-v)",
-                background:  filter === f ? "var(--primary)" : "#fff",
+                background:  filter === f ? "var(--primary)" : "var(--surface)",
                 color:       filter === f ? "#fff" : "var(--on-variant)",
                 fontSize: 13, fontWeight: filter === f ? 600 : 400,
                 cursor: "pointer", fontFamily: "inherit", transition: "all 0.15s",
@@ -389,7 +388,7 @@ export default function DocumentCenterPage() {
           <b>{t("No documents found")}</b>
           <p>{search || filter !== "All Documents" ? t("Try a different filter or search term.") : t("Policies, forms and templates your company shares will appear here.")}</p>
           {canUpload && !search && filter === "All Documents" && (
-            <button type="button" className="btn btn-filled btn-sm" style={{ marginTop: 14 }} onClick={() => setShowUpload(true)} suppressHydrationWarning>
+            <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 14 }} onClick={() => setShowUpload(true)} suppressHydrationWarning>
               <i className="ti ti-upload" /> {t("Upload the first document")}
             </button>
           )}
@@ -412,6 +411,7 @@ export default function DocumentCenterPage() {
           </div>
         )
       )}
+      </section>
 
       {/* ── Document detail modal ── */}
       {selected && (

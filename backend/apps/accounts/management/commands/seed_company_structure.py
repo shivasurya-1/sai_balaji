@@ -2,7 +2,7 @@
 Management command: seed_company_structure
 
 Sets up the company, its branches ("Company Codes" in the UI) and its service / department structure from a JSON file
-(default: apps/accounts/seed_data/sri_infotech_setup.json). It goes through the app's own serializers, so every value is
+(default: apps/accounts/seed_data/saibalaji_setup.json). It goes through the app's own serializers, so every value is
 validated by the same rules as the Company Settings, Branches and Org Structure screens, and branch codes come from the
 same generator.
 
@@ -31,7 +31,7 @@ from apps.branch.models import Branch, City, State
 from apps.branch.serializers import BranchSerializer
 from core.responses import first_error
 
-DEFAULT_FILE = Path(__file__).resolve().parents[2] / 'seed_data' / 'sri_infotech_setup.json'
+DEFAULT_FILE = Path(__file__).resolve().parents[2] / 'seed_data' / 'saibalaji_setup.json'
 
 
 @dataclass
@@ -45,7 +45,7 @@ class Command(BaseCommand):
     help = 'Create the company, branches and service/department structure from a JSON file (idempotent).'
 
     def add_arguments(self, parser):
-        parser.add_argument('--file', default=str(DEFAULT_FILE), help='JSON file to read (default: the Sri Infotech setup).')
+        parser.add_argument('--file', default=str(DEFAULT_FILE), help='JSON file to read (default: the Sai Balaji setup).')
         parser.add_argument('--actor-email', default='', help='Existing user to record in the audit log.')
         parser.add_argument('--dry-run', action='store_true', help='Show what would be created; write nothing.')
 

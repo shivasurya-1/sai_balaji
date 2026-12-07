@@ -65,6 +65,7 @@ import {
 } from "./_wizardData";
 import { useT } from "@/hooks/useI18n";
 import { tr } from "@/lib/i18n/tr";
+import BackButton from "@/components/shared/BackButton";
 
 const APPROVER_FIELDS = ["reporting_manager_id", "l1_approver_id", "hr_id"] as const;
 
@@ -836,7 +837,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
             <button type="button" onClick={draftActions.saveDraft} disabled={draftActions.isSaving} className="hw-link"><i className="ti ti-device-floppy" /> {t("Save draft")}</button>
             <button type="button" onClick={() => setShowScanFill(true)} className="hw-link"><i className="ti ti-scan" /> {t("Scan & fill")}</button>
             <span className="hw-sep" aria-hidden="true" />
-            {tab > 0 && <button type="button" onClick={() => goToStep(Math.max(0, tab - 1))} className="btn btn-ghost hw-btn"><i className="ti ti-arrow-left" /> {t("Back")}</button>}
+            {tab > 0 && <BackButton onClick={() => goToStep(Math.max(0, tab - 1))} />}
             <button type="button" onClick={handleNext} disabled={isNavigating} className="btn btn-filled hw-btn">
               {isNavigating ? <><i className="ti ti-loader-2 spin" /> {t("Saving…")}</> : <>{t("Next")} <i className="ti ti-arrow-right" /></>}
             </button>

@@ -14,13 +14,11 @@ const cycle = (over: Partial<ApiCycle> = {}): ApiCycle => ({
 const today = new Date(2026, 10, 10)
 
 describe("the hub's header and tabs", () => {
-  const props = { tab: "overview" as const, onTab: vi.fn(), onBack: vi.fn(), needsHrCount: 3, cycleCount: 2 }
+  const props = { tab: "overview" as const, onTab: vi.fn(), needsHrCount: 3, cycleCount: 2 }
 
-  it("offers a Back button and calls it", () => {
-    const onBack = vi.fn()
-    render(<PerformanceHeader {...props} onBack={onBack} />)
-    fireEvent.click(screen.getByRole("button", { name: /Back/ }))
-    expect(onBack).toHaveBeenCalledTimes(1)
+  it("draws no Back of its own: the layout's Back is the page's only one", () => {
+    render(<PerformanceHeader {...props} />)
+    expect(screen.queryByRole("button", { name: /Back/ })).toBeNull()
   })
 
   it("has no New review cycle button at the top", () => {

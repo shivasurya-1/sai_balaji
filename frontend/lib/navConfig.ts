@@ -36,13 +36,10 @@ export const ALL_NAV: NavEntry[] = [
   { section: "Workforce" },
   { id: "employees", icon: "ti-id-badge", label: "Employees", path: "/dashboard/employees", permission: "employees.view" },
   { id: "org-chart", icon: "ti-sitemap", label: "Organization Management", path: "/dashboard/org-chart", permission: "org_chart.view", topNavLabel: "Organization" },
-  // Performance nav item removed for now (admin-side review-cycle management
-  // page) — the ESS "Growth"/"Appraisals" self-service tabs still use the
-  // same apps.performance backend and are unaffected; only this top-level
-  // admin entry point is hidden.
-  // Reporting Managers only (performance.review_team): the appraisal review workspace.
-  // HR's cycle-management view stays reachable by URL but is deliberately not in the nav.
-  { id: "performance", icon: "ti-star", label: "Performance", path: "/dashboard/performance", permission: "performance.review_team" },
+  // Performance opens the new Review Cases module (docs/PERFORMANCE_REVIEW_PLAN.md; owner decision 4 Dec 2026). Admin starts,
+  // directs and decides reviews; a Reporting Manager sees the reviews they were asked on. The old hub at /dashboard/performance
+  // now redirects here (next.config.ts).
+  { id: "performance", icon: "ti-star", label: "Performance", path: "/dashboard/reviews", permission: ["performance.admin", "performance.review_team"] },
   { id: "branches", icon: "ti-building-skyscraper", label: "Company Codes", path: "/dashboard/branches", permission: "branches.view" },
   { id: "projects", icon: "ti-building-factory-2", label: "Projects", path: "/dashboard/projects", permission: ["projects.view", "projects.manage"] },
 

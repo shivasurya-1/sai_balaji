@@ -79,11 +79,10 @@ describe("Security", () => {
 });
 
 describe("both pages", () => {
-  it.each([["Privacy", PrivacyPage], ["Security", SecurityPage]])("%s has Back on the right and a Contact HR link", (_name, Page) => {
+  it.each([["Privacy", PrivacyPage], ["Security", SecurityPage]])("%s draws no Back of its own (the layout's is the only one) and has a Contact HR link", (_name, Page) => {
     render(<Page />);
-    const actions = document.querySelector(".page-actions") as HTMLElement;
-    fireEvent.click(within(actions).getByRole("button", { name: /Back/ }));
-    expect(back).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /Back/ })).toBeNull();
+    expect(back).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Contact HR" }));
     expect(push).toHaveBeenCalledWith("/dashboard/ess?tab=hrHelp");
   });

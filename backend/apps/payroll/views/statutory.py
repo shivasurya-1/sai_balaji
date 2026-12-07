@@ -57,6 +57,18 @@ class StatutoryConfigDetailView(APIView):
         if not serializer.is_valid():
             return error(first_error(serializer.errors))
 
+        from datetime import date
+
+        from apps.payroll.models_statutory_scheme import StatutoryRate
+        from apps.payroll.services_statutory import record_statutory_revision
+        if StatutoryRate.objects.filter(state=config.state, is_active=True).exists():
+            # Payroll reads the dated revisions once any exist, so a plain save here would be ignored: record the change
+            # as a revision from today instead (it also updates this config), so what HR saves is what payroll uses.
+            record_statutory_revision(config, serializer.validated_data, date.today(),
+                                      change_note='Edited on the Statutory Config screen', user=request.user)
+            config.refresh_from_db()
+            logger.info('StatutoryConfig for %s revised from today by %s', config.state.name, request.user.email)
+            return success('Statutory config updated (recorded as a revision from today).', StatutoryConfigSerializer(config).data)
         serializer.save()
         logger.info('StatutoryConfig for %s updated by %s', config.state.name, request.user.email)
         return success('Statutory config updated.', serializer.data)

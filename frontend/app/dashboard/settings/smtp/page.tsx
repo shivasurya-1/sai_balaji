@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import clientApi from "@/lib/clientApi";
 import { formatDateTime } from "@/lib/formatDate";
 import Modal from "@/components/Modal";
@@ -17,7 +16,6 @@ import { confirmDialog } from "@/components/DialogProvider";
 import { useT } from "@/hooks/useI18n";
 
 export default function SmtpSettingsPage() {
-  const router = useRouter();
   const t = useT();
 
   const [entries,     setEntries]     = useState<ApiSmtpEntry[]>([]);
@@ -198,9 +196,6 @@ export default function SmtpSettingsPage() {
           <div className="page-sub">{t("Configure outgoing mail servers for transactional emails")}</div>
         </div>
         <div className="page-actions">
-          <button className="btn btn-ghost" onClick={() => router.push("/dashboard/settings")} suppressHydrationWarning>
-            <i className="ti ti-arrow-left" /> {t("Back")}
-          </button>
           <button className="btn btn-filled btn-sm" onClick={() => setEditing("add")} style={{ gap: 6 }} suppressHydrationWarning>
             <i className="ti ti-plus" /> {t("Add SMTP")}
           </button>

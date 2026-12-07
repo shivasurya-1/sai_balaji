@@ -6,18 +6,21 @@ import { useFetch } from "@/hooks/useFetch";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import ConfirmModal from "@/components/ConfirmModal";
-import type { BranchPayrollConfig, SalaryStructureListItem } from "@/types/payroll";
+import type { BranchPayrollConfig, PayrollSettings, SalaryStructureListItem } from "@/types/payroll";
 
 interface BranchOption { id: string; branch_name: string; branch_code: string; state_name: string; }
 interface PagedResponse<T> { results: T[]; count: number; }
-
-const PF_DEFAULTS = { rate: "12", ceiling: "15,000" };
 
 export default function BranchConfigTab() {
   const t = useT();
   const { data: configs, loading: configLoading, refetch } = useFetch<BranchPayrollConfig[]>(API.payroll.branchConfig);
   const { data: structures } = useFetch<SalaryStructureListItem[]>(API.payroll.structures);
   const { data: branchPage, loading: branchLoading } = useFetch<PagedResponse<BranchOption>>(API.branches.list);
+  const { data: payrollSettings } = useFetch<PayrollSettings>(API.payroll.settings);
+
+  const defaultPfRate = payrollSettings?.pf_default_rate ? String(Number(payrollSettings.pf_default_rate)) : "12";
+  const defaultPfCeilingNum = payrollSettings?.pf_default_wage_ceiling ? Number(payrollSettings.pf_default_wage_ceiling) : 25000;
+  const defaultPfCeilingFormatted = defaultPfCeilingNum.toLocaleString("en-IN");
 
   const branches = branchPage?.results ?? [];
   const loading = configLoading || branchLoading;
@@ -210,7 +213,7 @@ export default function BranchConfigTab() {
                 <div className="flex items-start gap-3 px-4 py-3 bg-emerald-50 border border-emerald-100 rounded-xl text-[12px] text-emerald-800">
                   <i className="ti ti-info-circle mt-0.5 shrink-0" />
                   <span>
-                    {t("This branch uses")} <strong>{t("system defaults")}</strong> {t("— PF at {employee}% employee / {employer}% employer on basic salary up to ₹{ceiling}.", { employee: PF_DEFAULTS.rate, employer: PF_DEFAULTS.rate, ceiling: PF_DEFAULTS.ceiling })}
+                    {t("This branch uses")} <strong>{t("system defaults")}</strong> {t("— PF at {employee}% employee / {employer}% employer on basic salary up to ₹{ceiling}.", { employee: defaultPfRate, employer: defaultPfRate, ceiling: defaultPfCeilingFormatted })}
                     {t("Override below only if this branch has non-standard PF rules (e.g. PF-exempt establishment).")}
                   </span>
                 </div>
@@ -256,25 +259,38 @@ export default function BranchConfigTab() {
                 </div>
 
                 {(current.pf_applicable ?? true) && (
-                  <div className="grid grid-cols-3 gap-3">
-                    <NumField
-                      label={t("Employee Rate (%)")}
-                      placeholder={t("Default: 12")}
-                      value={String(current.pf_employee_rate ?? "")}
-                      onChange={v => set("pf_employee_rate", v)}
-                    />
-                    <NumField
-                      label={t("Employer Rate (%)")}
-                      placeholder={t("Default: 12")}
-                      value={String(current.pf_employer_rate ?? "")}
-                      onChange={v => set("pf_employer_rate", v)}
-                    />
-                    <NumField
-                      label={t("Wage Ceiling (₹)")}
-                      placeholder={t("Default: 15000")}
-                      value={String(current.pf_wage_ceiling ?? "")}
-                      onChange={v => set("pf_wage_ceiling", v)}
-                    />
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-3 gap-3">
+                      <NumField
+                        label={t("Employee Rate (%)")}
+                        placeholder={t("Default: {rate}", { rate: defaultPfRate })}
+                        value={String(current.pf_employee_rate ?? "")}
+                        onChange={v => set("pf_employee_rate", v)}
+                      />
+                      <NumField
+                        label={t("Employer Rate (%)")}
+                        placeholder={t("Default: {rate}", { rate: defaultPfRate })}
+                        value={String(current.pf_employer_rate ?? "")}
+                        onChange={v => set("pf_employer_rate", v)}
+                      />
+                      <NumField
+                        label={t("Wage Ceiling (₹)")}
+                        placeholder={t("Default: {ceiling}", { ceiling: String(defaultPfCeilingNum) })}
+                        value={String(current.pf_wage_ceiling ?? "")}
+                        onChange={v => set("pf_wage_ceiling", v)}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-[var(--on-bg)] mb-1">{t("PF Wage Basis")}</label>
+                      <select
+                        value={current.pf_wage_basis ?? "basic_only"}
+                        onChange={e => set("pf_wage_basis", e.target.value as BranchPayrollConfig["pf_wage_basis"])}
+                        className="w-full max-w-md rounded-lg border border-[var(--outline-v)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--info)] field-select"
+                      >
+                        <option value="basic_only">{t("Basic salary only")}</option>
+                        <option value="basic_plus_allowances">{t("Basic + all allowances excluding HRA (SC 2019 rule)")}</option>
+                      </select>
+                    </div>
                   </div>
                 )}
               </div>
@@ -286,7 +302,7 @@ export default function BranchConfigTab() {
       {confirmRemove && selectedBranch && (
         <ConfirmModal
           title={t("Remove PF override?")}
-          body={t("This removes the custom PF configuration for {branch}. The branch will immediately fall back to system defaults ({employee}% employee / {employer}% employer on basic salary up to ₹{ceiling}) for any payroll processed after this. This cannot be undone.", { branch: selectedBranch.branch_name, employee: PF_DEFAULTS.rate, employer: PF_DEFAULTS.rate, ceiling: PF_DEFAULTS.ceiling })}
+          body={t("This removes the custom PF configuration for {branch}. The branch will immediately fall back to system defaults ({employee}% employee / {employer}% employer on basic salary up to ₹{ceiling}) for any payroll processed after this. This cannot be undone.", { branch: selectedBranch.branch_name, employee: defaultPfRate, employer: defaultPfRate, ceiling: defaultPfCeilingFormatted })}
           confirmLabel={t("Remove Override")}
           danger
           saving={saving}

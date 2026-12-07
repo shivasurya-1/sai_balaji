@@ -2,6 +2,12 @@ export type PayslipAccess = "direct" | "on_request";
 export type PayslipRequestStatus = "pending" | "issued" | "rejected";
 
 /** One month as an employee sees it when payslips are issued on request. */
+export interface EmployeeSalaryTemplate {
+  structure_name: string;
+  earnings: string[];
+  deductions: string[];
+}
+
 export interface PayslipSummary {
   id: string;
   cycle_start: string;

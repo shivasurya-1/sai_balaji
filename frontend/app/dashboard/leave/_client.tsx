@@ -15,6 +15,8 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { canSeeTeamCalendar } from "@/lib/dashboardHome";
 import { useAnyPermission } from "@/hooks/usePermission";
 import CompOffModal from "./_components/CompOffModal";
+import PageTitle from "@/components/shared/PageTitle";
+import { usePageBack } from "@/hooks/usePageBack";
 
 type DetailTab = "dashboard" | "apply" | "calendar" | "analytics";
 
@@ -35,6 +37,8 @@ interface Props {
 // fetches and functionality are unchanged) via modals opened from this page
 // rather than being gated behind tabs.
 export default function LeavePageClient({ onBack, initialTab = "dashboard" }: Props) {
+  // The layout's Back (the page's only one) returns to the overview while this view is open.
+  usePageBack(onBack);
   const [showApply,    setShowApply]    = useState(initialTab === "apply");
   const [showCalendar, setShowCalendar] = useState(initialTab === "calendar");
   const [showAnalytics, setShowAnalytics] = useState(initialTab === "analytics");
@@ -48,10 +52,7 @@ export default function LeavePageClient({ onBack, initialTab = "dashboard" }: Pr
     <div>
       <LeaveStyles />
       <div className="page-header">
-        <div>
-          <div className="page-title">{tr("Leave")}</div>
-          <div className="page-sub">{tr("Balances, requests, holidays and team coverage.")}</div>
-        </div>
+        <PageTitle icon="leave" title={tr("Leave")} sub={tr("Balances, requests, holidays and team coverage.")} />
         <div className="page-actions lv-actions">
           {showTeamViews && (
             <button className="btn btn-ghost" onClick={() => setShowCalendar(true)}>
@@ -69,11 +70,6 @@ export default function LeavePageClient({ onBack, initialTab = "dashboard" }: Pr
           <button className="btn btn-filled" onClick={() => setShowApply(true)} suppressHydrationWarning>
             {tr("Request leave")}
           </button>
-          {onBack && (
-            <button className="btn btn-ghost" onClick={onBack}>
-              <i className="ti ti-arrow-left" /> {tr("Back to overview")}
-            </button>
-          )}
         </div>
       </div>
 

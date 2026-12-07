@@ -51,9 +51,12 @@ class PayrollSettingsSerializer(serializers.ModelSerializer):
             'enable_bonuses',
             'basic_pay_visible_lines',
             'eps_rate',
+            'eps_wage_ceiling',
+            'eps_age_limit',
             'edli_rate',
             'edli_wage_ceiling',
             'epf_admin_rate',
+            'epf_admin_min_amount',
             # Exposed so the ESS payslip screen can show a real "Gratuity
             # provision" figure (basic * gratuity_rate / 100 — same formula
             # services_estimate.py already uses for the Hire wizard CTC
@@ -83,6 +86,21 @@ class PayrollSettingsSerializer(serializers.ModelSerializer):
     def validate_eps_rate(self, value):
         if value is not None and not (0 < value <= 100):
             raise serializers.ValidationError('EPS rate must be between 0.01 and 100.')
+        return value
+
+    def validate_eps_wage_ceiling(self, value):
+        if value is not None and value <= 0:
+            raise serializers.ValidationError('EPS wage ceiling must be greater than 0.')
+        return value
+
+    def validate_eps_age_limit(self, value):
+        if value is not None and not (18 <= value <= 100):
+            raise serializers.ValidationError('EPS age limit must be between 18 and 100.')
+        return value
+
+    def validate_epf_admin_min_amount(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('EPF minimum admin charge cannot be negative.')
         return value
 
     def validate_edli_rate(self, value):
@@ -125,6 +143,7 @@ class StatutoryConfigSerializer(serializers.ModelSerializer):
             'pt_slabs',
             'esi_applicable',
             'esi_wage_ceiling',
+            'esi_pwd_wage_ceiling',
             'esi_employee_rate',
             'esi_employer_rate',
             'esi_daily_wage_exemption_threshold',
@@ -153,6 +172,11 @@ class StatutoryConfigSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('ESI wage ceiling cannot be negative.')
         return value
 
+    def validate_esi_pwd_wage_ceiling(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError('ESI PwD wage ceiling cannot be negative.')
+        return value
+
     def validate_esi_employee_rate(self, value):
         if value is not None and not (0 <= value <= 100):
             raise serializers.ValidationError('ESI employee rate must be between 0 and 100.')
@@ -176,7 +200,7 @@ class StatutoryConfigSerializer(serializers.ModelSerializer):
     def validate_pt_slabs(self, value):
         if not isinstance(value, list):
             raise serializers.ValidationError('pt_slabs must be a list of slabs.')
-        prev_min = None
+        prev_min_by_gender: dict[str, float] = {}
         for i, slab in enumerate(value):
             if not isinstance(slab, dict):
                 raise serializers.ValidationError(f'Slab {i + 1} must be an object with min/max/amount.')
@@ -189,9 +213,22 @@ class StatutoryConfigSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(f'Slab {i + 1}: max must be greater than min.')
             if not isinstance(amount, (int, float)) or isinstance(amount, bool) or amount < 0:
                 raise serializers.ValidationError(f'Slab {i + 1}: PT amount must be a non-negative number.')
+            gender = (slab.get('gender') or 'all').strip().lower()
+            if gender not in ('all', 'male', 'female'):
+                raise serializers.ValidationError(f'Slab {i + 1}: gender must be all, male, or female.')
+            month_overrides = slab.get('month_overrides')
+            if month_overrides is not None:
+                if not isinstance(month_overrides, dict):
+                    raise serializers.ValidationError(f'Slab {i + 1}: month_overrides must be a map of month number to amount.')
+                for m_key, m_val in month_overrides.items():
+                    if str(m_key) not in {str(m) for m in range(1, 13)}:
+                        raise serializers.ValidationError(f'Slab {i + 1}: invalid month override key "{m_key}" (must be 1-12).')
+                    if not isinstance(m_val, (int, float)) or isinstance(m_val, bool) or m_val < 0:
+                        raise serializers.ValidationError(f'Slab {i + 1}: month override for month {m_key} must be a non-negative number.')
+            prev_min = prev_min_by_gender.get(gender)
             if prev_min is not None and slab_min < prev_min:
                 raise serializers.ValidationError('Slabs must be ordered by ascending min.')
-            prev_min = slab_min
+            prev_min_by_gender[gender] = slab_min
         return value
 
     def validate(self, data):
@@ -353,6 +390,7 @@ class BranchPayrollConfigSerializer(serializers.ModelSerializer):
             'pf_employee_rate',
             'pf_employer_rate',
             'pf_wage_ceiling',
+            'pf_wage_basis',
             'created_at',
             'updated_at',
         ]

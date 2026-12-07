@@ -24,7 +24,8 @@ export function useDepartmentOptions(isUnrestricted: boolean, effectiveBranch: s
 
   if (isUnrestricted) {
     const list = Array.isArray(globalData) ? globalData : (globalData?.results ?? []);
-    return list.filter(u => u.is_department_level).map(u => u.name);
+    // Unique names: several branches have a department of the same name (e.g. "Accounts & Audit"), and the filter is by name.
+    return Array.from(new Set(list.filter(u => u.is_department_level).map(u => u.name))).sort();
   }
 
   const names = new Set(

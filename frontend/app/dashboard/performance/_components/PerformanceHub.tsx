@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { confirmDialog } from "@/components/DialogProvider";
 import { useT } from "@/hooks/useI18n";
 import { usePerformanceHub } from "@/hooks/usePerformanceHub";
@@ -17,7 +16,6 @@ import ReviewActionModal from "./ReviewActionModal";
 /** Performance, as HR runs it: an overview, the review queue, and the cycles. */
 export default function PerformanceHub() {
   const t = useT();
-  const router = useRouter();
   const hub = usePerformanceHub();
   const [tab, setTab] = useState<HubTab>("overview");
   const [search, setSearch] = useState("");
@@ -30,10 +28,6 @@ export default function PerformanceHub() {
   const visible = useMemo(() => filterReviews(reviews, search, stage), [reviews, search, stage]);
   const needsHrCount = useMemo(() => reviews.filter(review => needsHr(reviewStage(review))).length, [reviews]);
 
-  const goBack = () => {
-    if (window.history.length > 1) router.back();
-    else router.push("/dashboard");
-  };
   const openQueue = (nextStage: StageFilter) => { setStage(nextStage); setSearch(""); setTab("queue"); };
   const closeCycle = async (id: string) => {
     if (await confirmDialog(t("Close this review cycle? Closed cycles cannot be reopened."))) hub.close(id);
@@ -41,7 +35,7 @@ export default function PerformanceHub() {
 
   return (
     <div className="cand-page">
-      <PerformanceHeader tab={tab} onTab={setTab} onBack={goBack} needsHrCount={needsHrCount} cycleCount={hub.cycles.length} />
+      <PerformanceHeader tab={tab} onTab={setTab} needsHrCount={needsHrCount} cycleCount={hub.cycles.length} />
 
       {hub.error && (
         <div className="alert alert-error"><i className="ti ti-alert-circle" /><div>{hub.error}</div>

@@ -165,7 +165,7 @@ describe("the Approval Rules page", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("shows placeholders while loading, an empty state, an error, and goes back", () => {
+  it("shows placeholders while loading, an empty state, an error, and no Back of its own (the layout's is the only one)", () => {
     mock.loading = true;
     render(<ApprovalRulesPage />);
     expect(list().getAllByLabelText("Loading")).toHaveLength(3);
@@ -177,7 +177,6 @@ describe("the Approval Rules page", () => {
     mock.error = "Could not load";
     render(<ApprovalRulesPage />);
     expect(screen.getByRole("alert").textContent).toContain("Could not load");
-    fireEvent.click(screen.getByRole("button", { name: /Back/ }));
-    expect(push).toHaveBeenCalledWith("/dashboard/settings");
+    expect(screen.queryByRole("button", { name: /Back/ })).toBeNull();
   });
 });

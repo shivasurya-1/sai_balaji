@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { usePermission } from "@/hooks/usePermission";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useFaceVerificationStatus } from "@/hooks/useFaceVerificationStatus";
@@ -18,7 +17,6 @@ import { useT } from "@/hooks/useI18n";
 const SEARCH_DELAY_MS = 300;
 
 export default function FaceIdRegistrationsPage() {
-  const router = useRouter();
   const t = useT();
   const canRegister = usePermission("facial_recognition.approve");
   const faceStatus = useFaceVerificationStatus();
@@ -45,10 +43,6 @@ export default function FaceIdRegistrationsPage() {
   }
 
   const state = faceStateOf(status?.status);
-  const goBack = () => {
-    if (window.history.length > 1) router.back();
-    else router.push("/dashboard");
-  };
 
   // Step 1 of the guide: bring the employee search into view and put the cursor in it.
   function startPicking() {
@@ -65,7 +59,7 @@ export default function FaceIdRegistrationsPage() {
 
   return (
     <div className="cand-page">
-      <FaceIdHeader note={faceStatus.hrNote} onBack={goBack} />
+      <FaceIdHeader note={faceStatus.hrNote} />
 
       <FaceCoverageCard counts={picker.counts} isLoading={picker.loading && picker.total === 0 && picker.counts.total === 0} filter={faceFilter} onFilter={changeFilter} />
 

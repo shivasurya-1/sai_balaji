@@ -10,6 +10,7 @@ import Modal from "@/components/Modal";
 import { formatDateTime } from "@/lib/formatDate";
 import { useT } from "@/hooks/useI18n";
 import { PRODUCT } from "@/lib/brand";
+import BackButton from "@/components/shared/BackButton";
 
 interface Props {
   entry:   ApiSmtpEntry | null;  // null = add mode
@@ -80,9 +81,7 @@ export default function SmtpModal({ entry, saving, onClose, onSave }: Props) {
           <button className="btn btn-ghost" onClick={onClose} disabled={saving} suppressHydrationWarning>{t("Cancel")}</button>
         ) : (
           <>
-            <button className="btn btn-ghost" onClick={() => setStep("provider")} disabled={saving} suppressHydrationWarning>
-              <i className="ti ti-arrow-left" /> {t("Back")}
-            </button>
+            <BackButton onClick={() => setStep("provider")} disabled={saving} />
             <button className="btn btn-ghost" onClick={onClose} disabled={saving} suppressHydrationWarning>{t("Cancel")}</button>
             <button className="btn btn-filled" onClick={handleSave} disabled={saving} suppressHydrationWarning>
               {saving
