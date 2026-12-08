@@ -11,7 +11,7 @@ const seat = (id: string, holder: string | null): BranchAdminSeat => ({
 });
 
 describe("findCurrentAdmin", () => {
-  it("returns the seat holder who works in this Company Code, with their seat", () => {
+  it("returns the seat holder who works in this Branch, with their seat", () => {
     const holders = [employee("u-1", "E001", "Pune"), employee("u-2", "E002")];
     expect(findCurrentAdmin([seat("p-1", "u-1"), seat("p-2", "u-2")], holders, "Sria")).toEqual({
       employee: holders[1], positionId: "p-2", positionTitle: "Branch Admin — Ops",
@@ -22,7 +22,7 @@ describe("findCurrentAdmin", () => {
     expect(findCurrentAdmin([seat("p-1", "E001")], [employee("u-1", "E001")], "Sria")).toBeNull();
   });
 
-  it("ignores a seat holder who works in another Company Code", () => {
+  it("ignores a seat holder who works in another Branch", () => {
     expect(findCurrentAdmin([seat("p-1", "u-1")], [employee("u-1", "E001", "Pune")], "Sria")).toBeNull();
   });
 

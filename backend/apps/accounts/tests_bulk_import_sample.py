@@ -4,7 +4,7 @@ Regression tests for the Employee Bulk Import sample template — QA report
 "Engineering" / "Software Engineer", "Human Resources" / "HR Manager")
 that only happened to work on whichever database the mockup was built
 against. On any other install, importing the sample as-is failed with
-"Company Code not found" / "No active position found" — the sample
+"Branch not found" / "No active position found" — the sample
 was never actually importable. The sample now pulls a real Branch, a
 real Position (with its Org Unit), and a real Role from the current
 database, so the row it ships is guaranteed to resolve.
@@ -50,7 +50,7 @@ class BulkImportSampleTests(TestCase):
         # Whichever real branch/org-unit/position the endpoint happened to
         # pick (seed data from migrations may already have some), every
         # referenced value must correspond to a real, existing record.
-        self.assertTrue(Branch.objects.filter(branch_code=sample['Company Code']).exists())
+        self.assertTrue(Branch.objects.filter(branch_code=sample['Branch']).exists())
         self.assertTrue(Position.objects.filter(
             org_unit__name=sample['Org Unit'], title=sample['Position'],
         ).exists())

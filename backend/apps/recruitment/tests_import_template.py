@@ -22,7 +22,7 @@ class ImportSampleXlsxTests(SimpleTestCase):
         self.assertEqual(workbook.active.title, svc.SHEET_NAME)
         self.assertEqual([cell.value for cell in workbook.active[1]], svc.HEADERS)
 
-    def test_position_company_code_and_mode_get_dropdowns_over_every_row_the_importer_accepts(self):
+    def test_position_branch_and_mode_get_dropdowns_over_every_row_the_importer_accepts(self):
         sheet = build(['Engineer', 'Recruiter'], ['Hyderabad']).active
         ranges = {str(validation.sqref): validation.formula1 for validation in sheet.data_validations.dataValidation}
         self.assertEqual(set(ranges), {f'D2:D{svc.DROPDOWN_LAST_ROW}', f'E2:E{svc.DROPDOWN_LAST_ROW}', f'G2:G{svc.DROPDOWN_LAST_ROW}'})
@@ -31,7 +31,7 @@ class ImportSampleXlsxTests(SimpleTestCase):
     def test_the_lists_sheet_holds_the_companys_own_values(self):
         lists = build(['Engineer', 'Recruiter'], ['Hyderabad', 'Pune'])[svc.LISTS_SHEET_NAME]
         self.assertEqual([lists[f'A{row}'].value for row in (1, 2, 3)], ['Positions', 'Engineer', 'Recruiter'])
-        self.assertEqual([lists[f'B{row}'].value for row in (1, 2, 3)], ['Company Codes', 'Hyderabad', 'Pune'])
+        self.assertEqual([lists[f'B{row}'].value for row in (1, 2, 3)], ['Branches', 'Hyderabad', 'Pune'])
         self.assertEqual([lists[f'C{row}'].value for row in (2, 3, 4)], ['In-Person', 'Video Call', 'Phone'])
 
     def test_a_typed_value_outside_the_list_only_warns_because_a_new_position_may_not_be_listed_yet(self):

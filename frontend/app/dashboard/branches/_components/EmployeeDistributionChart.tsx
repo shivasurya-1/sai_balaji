@@ -14,7 +14,7 @@ export default function EmployeeDistributionChart({ distribution }: { distributi
     <div className="card">
       <div className="card-header">
         <div className="card-title">
-          <i className="ti ti-chart-bar" /> {t("Employee Distribution by Company Code")}
+          <i className="ti ti-chart-bar" /> {t("Employee Distribution by Branch")}
         </div>
       </div>
       <div className="card-body">

@@ -65,7 +65,7 @@ def _lists_sheet(workbook, importer):
     positions = list(Position.objects.filter(is_active=True).exclude(pk__in=still_held).select_related('org_unit').order_by('org_unit__name', 'title'))
     units = sorted({p.org_unit.name for p in positions})
     lists = {
-        'Company Code': branches, 'Org Unit': units, 'Employment Type': list(VALID_EMPLOYMENT_TYPES),
+        'Branch': branches, 'Org Unit': units, 'Employment Type': list(VALID_EMPLOYMENT_TYPES),
         'Gender': ['Male', 'Female', 'Other'], 'Blood Group': [value for value, _l in EmployeeProfile.BLOOD_CHOICES],
     }
     positions_column = len(lists) + 2
@@ -100,7 +100,7 @@ def _instructions_sheet(workbook, importer) -> None:
         ('How to import employees', True),
         ('1. Fill in the Employees sheet, one employee per row. Columns marked * are required.', False),
         ('2. Write every date as YYYY-MM-DD, for example 2026-11-10. Format date cells as Text so Excel does not change them.', False),
-        ('3. Pick Company Code, Org Unit, Employment Type, Gender and Blood Group from the dropdowns. Position must be a title that exists in that org unit (see the Lists sheet).', False),
+        ('3. Pick Branch, Org Unit, Employment Type, Gender and Blood Group from the dropdowns. Position must be a title that exists in that org unit (see the Lists sheet).', False),
         ('4. Upload the file in Employees > Bulk Import. You will see a preview first. Nothing is created until you confirm.', False),
         ('5. If any row has an error, nothing is imported. Download the error file, fix the rows, and upload again.', False),
         ('6. After a successful import every employee gets an activation email to set their own password. Never put passwords in this file.', False),
@@ -134,7 +134,7 @@ def build_template(importer) -> bytes:
             cell.number_format = '@'
     _lists_sheet_obj, ranges = _lists_sheet(workbook, importer)
     by_key = {column.key: index for index, column in enumerate(COLUMNS, start=1)}
-    _add_dropdown(sheet, by_key['branch'], ranges['Company Code'], 'Choose one of the branches in the list.')
+    _add_dropdown(sheet, by_key['branch'], ranges['Branch'], 'Choose one of the branches in the list.')
     _add_dropdown(sheet, by_key['org_unit'], ranges['Org Unit'], 'Choose an org unit from the list.')
     _add_dropdown(sheet, by_key['employee_type'], ranges['Employment Type'], 'Choose an employment type from the list.')
     _add_dropdown(sheet, by_key['gender'], ranges['Gender'], 'Choose Male, Female or Other.')

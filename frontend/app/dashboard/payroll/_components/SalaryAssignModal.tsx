@@ -107,7 +107,7 @@ export default function SalaryAssignModal({ employee, structures, onClose, onSav
         <div className="field-group">
           <label className="field-label">{t("Salary Structure Override")}</label>
           <select className="field-input field-select" value={structure} onChange={event => setStructure(event.target.value)}>
-            <option value="">{t("— Use Company Code / company default —")}</option>
+            <option value="">{t("— Use Branch / company default —")}</option>
             {structures.filter(item => item.is_active).map(item => <option key={item.id} value={item.id}>{item.name}{item.is_default ? ` ${t("(Default)")}` : ""}</option>)}
           </select>
         </div>

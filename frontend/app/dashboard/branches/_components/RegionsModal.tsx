@@ -78,7 +78,7 @@ export default function RegionsModal({ regions, onClose, onChanged }: Props) {
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <p style={{ margin: 0, fontSize: 13, color: "var(--on-variant)" }}>
-          {t("Group Company Codes under regions (Head Office → Region → Branch) so Regional Admins see all branches in their region.")}
+          {t("Group Branches under regions (Head Office → Region → Branch) so Regional Admins see all branches in their region.")}
         </p>
 
         {err && <div className="alert alert-error" style={{ marginBottom: 0 }}><i className="ti ti-alert-circle" /><span>{err}</span></div>}

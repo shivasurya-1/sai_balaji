@@ -6,7 +6,7 @@
 // suggested, same as Hire), Employee number. Unlike Hire (which is
 // collecting a brand-new person's name), First/Middle/Last here are
 // strictly read-only — an employee must never be able to rename themselves
-// post-hire (see Role/Company Code's own equally-locked precedent) — only
+// post-hire (see Role/Branch's own equally-locked precedent) — only
 // Salutation and Display Name are actually editable.
 import { useEffect, useRef, useState } from "react";
 import clientApi from "@/lib/clientApi";

@@ -100,7 +100,7 @@ export default function ApprovalsTable(props: ApprovalsTableProps) {
             <thead>
               <tr>
                 <th>{t("Name")}</th><th className="col-hide-sm">{t("Designation")}</th>
-                {showBranch && <th className="col-hide-md">{t("Company Code")}</th>}
+                {showBranch && <th className="col-hide-md">{t("Branch")}</th>}
                 <th className="col-hide-md">{t("Joined")}</th><th>{t("Status")}</th><th>{t("Actions")}</th>
               </tr>
             </thead>

@@ -52,7 +52,7 @@ export default function InvalidPunchesTab({ onMutated }: Props) {
         <div className="table-wrap" style={{ marginTop: 14 }}>
           <table>
             <thead>
-              <tr><th>{t("Employee")}</th><th>{t("Device ID")}</th><th>{t("Raw Punch Time")}</th><th>{t("Card / Bio ID")}</th><th>{t("Issue")}</th><th>{t("Suggested Match")}</th><th>{t("Company Code")}</th><th>{t("Action")}</th></tr>
+              <tr><th>{t("Employee")}</th><th>{t("Device ID")}</th><th>{t("Raw Punch Time")}</th><th>{t("Card / Bio ID")}</th><th>{t("Issue")}</th><th>{t("Suggested Match")}</th><th>{t("Branch")}</th><th>{t("Action")}</th></tr>
             </thead>
             <tbody>
               <TableStates columns={8} loading={loading} empty={rows.length === 0} icon="ti-circle-check" title={t("No invalid punches found.")} hint={t("Every punch has been matched to an employee.")} />

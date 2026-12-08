@@ -6,7 +6,7 @@ An active employee is PAYROLL READY only when ALL of these hold:
   1. SALARY RECORD  - an active EmployeeSalaryConfig with annual_ctc > 0 whose effective date is today or earlier.
                       (A record that exists but starts in the future is "scheduled": it counts as configured, it is not
                       missing, but the employee is not payroll ready until it takes effect.)
-  2. SALARY STRUCTURE - one resolves: the record's own structure, else the Company Code's structure, else the company
+  2. SALARY STRUCTURE - one resolves: the record's own structure, else the Branch's structure, else the company
                       default structure (all of them active).
   3. BANK DETAILS   - account number AND IFSC code on the employee profile.
 
@@ -29,7 +29,7 @@ User = get_user_model()
 
 PAYROLL_READY_REQUIREMENTS = (
     'An active salary record with annual CTC above 0, effective today or earlier',
-    "A salary structure that resolves (the record's own, the Company Code's, or the company default)",
+    "A salary structure that resolves (the record's own, the Branch's, or the company default)",
     'Bank account number and IFSC code on the employee profile',
 )
 

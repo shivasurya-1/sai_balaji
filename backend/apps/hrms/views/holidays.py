@@ -162,7 +162,7 @@ class HolidayDetailView(APIView):
 
 # ─── Holiday Calendar — Bulk Import (CSV) ─────────────────────────────────────
 
-_IMPORT_HEADERS = ['Holiday Name', 'Date', 'Holiday Type', 'Optional', 'Company Code', 'Description']
+_IMPORT_HEADERS = ['Holiday Name', 'Date', 'Holiday Type', 'Optional', 'Branch', 'Description']
 
 
 
@@ -243,7 +243,7 @@ class HolidayBulkImportView(APIView):
                 branch_obj = branch_map.get(branch_raw.lower())
                 if branch_obj is None:
                     row_errors.append({'row': idx, 'field': 'branch',
-                                        'message': f'Company Code "{branch_raw}" not found.'})
+                                        'message': f'Branch "{branch_raw}" not found.'})
                     continue
 
             payload = {

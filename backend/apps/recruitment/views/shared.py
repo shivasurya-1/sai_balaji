@@ -85,13 +85,13 @@ def _scoped_candidate_branch(request, *, required: bool = True):
     user_branch = (getattr(request.user, 'branch', '') or '').strip()
     if not user_branch:
         if required:
-            return None, error('Your account is not assigned to a Company Code. Contact an administrator.')
+            return None, error('Your account is not assigned to a Branch. Contact an administrator.')
         return data, None
 
     from apps.branch.models import Branch
     branch_obj = Branch.objects.filter(branch_name__iexact=user_branch).first()
     if not branch_obj:
-        return None, error('Your assigned Company Code could not be found. Contact an administrator.')
+        return None, error('Your assigned Branch could not be found. Contact an administrator.')
     data['branch'] = branch_obj.id
     return data, None
 

@@ -382,7 +382,7 @@ class EmployeeListCreateView(APIView):
         if employee_type is None: errs['employee_type'] = invalid_employment_type_message()
         if not position_id:
             errs['position'] = 'Position is required.'
-        if not branch:          errs['branch']          = 'Company Code is required.'
+        if not branch:          errs['branch']          = 'Branch is required.'
         if not date_of_joining: errs['date_of_joining'] = 'Date of joining is required.'
 
         # Length guards
@@ -622,7 +622,7 @@ class EmployeeListCreateView(APIView):
 
 
 def _branch_filter_q(branch_name: str) -> Q:
-    """Employees of a Company Code: linked to it (branch_fk) OR carrying its name as text.
+    """Employees of a Branch: linked to it (branch_fk) OR carrying its name as text.
 
     User.branch is a deprecated text copy of the name and can be stale (a renamed branch whose employees were never
     updated), so matching on the text alone makes the real name return nobody. The link is the source of truth.
@@ -631,7 +631,7 @@ def _branch_filter_q(branch_name: str) -> Q:
 
 
 def _directory_branch_names(base_qs, include_all_active: bool) -> list[str]:
-    """Names for the Employee directory's Locations filter: real Company Code names, never a stale copy.
+    """Names for the Employee directory's Locations filter: real Branch names, never a stale copy.
 
     An employee linked to a branch contributes the branch's CURRENT name (not the text on the employee); one with no
     link contributes their text. An org-wide user also gets every active branch, including ones with no employees yet.
@@ -671,7 +671,7 @@ class EmployeeStatsView(APIView):
         # branch_names/department_names always come from base_qs (ignores the
         # branch filter below) so the branch dropdown never shrinks to just
         # the currently-selected branch once one is picked.
-        # An org-wide user (settings.edit) filters by ANY Company Code; scoped users keep seeing only their own.
+        # An org-wide user (settings.edit) filters by ANY Branch; scoped users keep seeing only their own.
         branch_names = _directory_branch_names(base_qs, include_all_active=sees_all_branches(request.user))
         # The legacy `department` string is blank for anyone hired onto a
         # real Position (assign_position() only back-fills it when the

@@ -377,7 +377,7 @@ export default function OrgDetail({
             />
           </div>
           <div className="field-group">
-            <label className="field-label">{t("Company Code")} <span style={{ fontWeight: 400, color: "var(--on-variant)" }}>{t("(optional — leave unset for a company-wide seat)")}</span></label>
+            <label className="field-label">{t("Branch")} <span style={{ fontWeight: 400, color: "var(--on-variant)" }}>{t("(optional — leave unset for a company-wide seat)")}</span></label>
             <SearchableSelect
               value={p.branch != null ? String(p.branch) : ""} disabled={!canEdit}
               onChange={v => onPositionField(p.id, "branch", v || null)}

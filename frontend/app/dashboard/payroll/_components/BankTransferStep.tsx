@@ -174,7 +174,7 @@ export default function BankTransferStep({ cycleId, onNext, onBack }: Props) {
               <tr>
                 <th>{t("Employee")}</th>
                 <th>{t("Org Unit")}</th>
-                <th>{t("Company Code")}</th>
+                <th>{t("Branch")}</th>
                 <th style={{ textAlign: "right", color: "var(--success)" }}>{t("Net Salary")}</th>
                 <th>{t("Status")}</th>
               </tr>

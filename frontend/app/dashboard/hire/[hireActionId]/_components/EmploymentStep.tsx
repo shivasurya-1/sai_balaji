@@ -242,11 +242,11 @@ export default function EmploymentStep({
       <div className="sechead">{t("WORK SETUP")}</div>
       <div className="g3">
         <div {...mark("branch")}>
-          <label>{t("Company code")} <span className="req">*</span></label>
+          <label>{t("Branch")} <span className="req">*</span></label>
           <SearchableSelect value={value.branch} onChange={v => set("branch", v)}
             placeholder={t("Select")} options={branches.map(b => ({ value: b.branch_name, label: b.branch_name }))} />
           <FieldError message={errors.branch} />
-          <div className="hint">{t("The work location is taken from the Company Code's address.")}</div>
+          <div className="hint">{t("The work location is taken from the Branch's address.")}</div>
         </div>
         <div className="f">
           <label>{t("Work mode")}</label>
@@ -284,7 +284,7 @@ export default function EmploymentStep({
         <div className="f">
           <label>{t("Leave balances")}</label>
           <div className="finput auto" style={{ display: "flex", alignItems: "center" }}>{t("Automatic")}</div>
-          <div className="hint">{t("Credited from the leave policy (Settings > Leave policy) by Company Code, gender and service period.")}</div>
+          <div className="hint">{t("Credited from the leave policy (Settings > Leave policy) by Branch, gender and service period.")}</div>
         </div>
       </div>
 

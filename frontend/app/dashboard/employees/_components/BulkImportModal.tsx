@@ -177,7 +177,7 @@ export default function BulkImportModal({ onClose, onSuccess }: Props) {
             </div>
             <ul style={{ margin: 0, paddingLeft: 16 }}>
               <li>{t("Accepted formats:")} <strong>.csv</strong>, <strong>.xlsx</strong> {t("(max 5 MB)")}</li>
-              <li>{t("Required columns: First Name, Last Name, Work Email, Org Unit, Position, Company Code, Date of Joining")}</li>
+              <li>{t("Required columns: First Name, Last Name, Work Email, Org Unit, Position, Branch, Date of Joining")}</li>
               <li>{t("Optional columns: Phone, Employee Type, Gender, DOB, Blood Group, Address")}</li>
             </ul>
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>

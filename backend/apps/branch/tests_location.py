@@ -1,5 +1,5 @@
 """Branch location: coordinate validation and warnings, the office geofence with corrected coordinates, the
-set_branch_location command, and the employee counts shown on Company Codes."""
+set_branch_location command, and the employee counts shown on Branches."""
 from __future__ import annotations
 
 from decimal import Decimal

@@ -1,6 +1,6 @@
 "use client";
 
-// Small presentational pieces shared by the Add / Edit Company Code form sections: a section card, a labelled field, a choice card
+// Small presentational pieces shared by the Add / Edit Branch form sections: a section card, a labelled field, a choice card
 // and the Active / Inactive switch. Styling uses the app's CSS variables only.
 
 import type { ReactNode } from "react";

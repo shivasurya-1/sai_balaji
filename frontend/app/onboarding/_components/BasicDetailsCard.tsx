@@ -14,7 +14,7 @@ import { useT } from "@/hooks/useI18n";
 // outside the separate Edit Employee screen.
 //
 // Read-only in self-service onboarding (an employee must never be able to
-// change their own Role or Company Code — a real privilege-escalation risk,
+// change their own Role or Branch — a real privilege-escalation risk,
 // not just a cosmetic one — so for consistency every field here is
 // view-only for them, not just those two). Fully editable in HR-assisted
 // onboarding, reusing the exact same PUT /employees/<id>/ request shape
@@ -177,7 +177,7 @@ export default function BasicDetailsCard({ employeeId, details, editable, onSave
           <Row label="Phone" value={form.phone} />
           <Row label="Employee Type" value={form.employee_type} />
           <Row label="Date of Joining" value={form.date_of_joining} />
-          <Row label="Company Code" value={form.branch} />
+          <Row label="Branch" value={form.branch} />
           <Row label="Org Unit" value={form.org_unit_name || form.department} />
           <Row label="Designation" value={form.designation} />
         </div>
@@ -207,7 +207,7 @@ export default function BasicDetailsCard({ employeeId, details, editable, onSave
               <DateInput className="field-input" value={form.date_of_joining} onChange={isoDate => set("date_of_joining", isoDate)} />
             </div>
             <div className="field-group">
-              <label className="field-label">{t("Company Code")}</label>
+              <label className="field-label">{t("Branch")}</label>
               <SearchableSelect
                 inputClassName="field-input"
                 value={form.branch}

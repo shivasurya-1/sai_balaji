@@ -1,4 +1,4 @@
-"""Keeps each state's City list complete for the Company Code form.
+"""Keeps each state's City list complete for the Branch form.
 
 The `branch_cities` table was filled once with a short list of well-known towns per state (13 for Telangana, which has 33 districts),
 so the City drop-down offered only those. The address screens already have every district of every state (the bundled PIN code

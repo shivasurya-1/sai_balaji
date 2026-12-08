@@ -3,7 +3,7 @@
 import { useT } from "@/hooks/useI18n";
 
 interface InterviewHeaderProps {
-  /** Name of the company code the list is narrowed to, if any. */
+  /** Name of the branch the list is narrowed to, if any. */
   branchName?:   string
   canCreate:     boolean
   onBulkImport:  () => void

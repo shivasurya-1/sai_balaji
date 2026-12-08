@@ -192,7 +192,7 @@ class BulkImportDoorTests(_GuardFixtures):
         self.import_payroll_2 = _seat(self.import_unit, 'Import Payroll Two', ['payroll.view', 'payroll.edit'])
 
     def _import(self, actor, position, email: str) -> dict:
-        header = 'First Name,Last Name,Work Email,Role,Org Unit,Position,Company Code,Date of Joining,Date of Birth\n'
+        header = 'First Name,Last Name,Work Email,Role,Org Unit,Position,Branch,Date of Joining,Date of Birth\n'
         row = f'Bulk,Person,{email},Employee,Import Unit,{position.title},GB01,2024-01-01,1994-01-01'
         upload = SimpleUploadedFile('import.csv', (header + row).encode('utf-8'), content_type='text/csv')
         response = _api(actor).post(reverse('employee-bulk-import'), {'file': upload}, format='multipart')

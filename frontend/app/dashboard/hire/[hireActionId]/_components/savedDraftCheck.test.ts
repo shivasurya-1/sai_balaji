@@ -9,11 +9,11 @@ describe("fieldsTheServerDidNotKeep", () => {
   });
 
   it("names a field that is on screen but empty on the server", () => {
-    expect(fieldsTheServerDidNotKeep(sent, { ...sent, branch: "" })).toEqual(["Company code"]);
+    expect(fieldsTheServerDidNotKeep(sent, { ...sent, branch: "" })).toEqual(["Branch"]);
   });
 
   it("names every missing field, and treats a missing key or a missing draft the same as empty", () => {
-    expect(fieldsTheServerDidNotKeep(sent, { first_name: "Asha" })).toEqual(["Last name", "Personal email", "Company code", "PAN", "IFSC code"]);
+    expect(fieldsTheServerDidNotKeep(sent, { first_name: "Asha" })).toEqual(["Last name", "Personal email", "Branch", "PAN", "IFSC code"]);
     expect(fieldsTheServerDidNotKeep(sent, null)).toHaveLength(6);
   });
 

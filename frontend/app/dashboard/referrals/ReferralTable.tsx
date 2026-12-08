@@ -52,7 +52,7 @@ export default function ReferralTable({
           <table>
             <thead>
               <tr>
-                <th>{t("Candidate")}</th><th>{t("Position")}</th><th>{t("Company Code")}</th>
+                <th>{t("Candidate")}</th><th>{t("Position")}</th><th>{t("Branch")}</th>
                 <th>{t("Referred By")}</th><th>{t("Status")}</th><th>{t("Referred On")}</th>
               </tr>
             </thead>

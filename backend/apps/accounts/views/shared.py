@@ -403,7 +403,7 @@ def _employee_dict(user: User, page_cache: dict | None = None) -> dict:
     # Current Position/Org Unit — used by Employee Detail's "Reassign
     # Position" modal (PromotionTab.tsx) to prefill Org Unit/Position to
     # what this employee already holds, instead of always starting blank.
-    # None for a Company Code Admin (no Position at all) or anyone with no
+    # None for a Branch Admin (no Position at all) or anyone with no
     # open Placement.
     # The directory list prefetches these for the whole page (see _directory_prefetches); every other caller falls back
     # to the per-employee query, so single-employee reads behave exactly as before.
@@ -1407,9 +1407,8 @@ _EMP_IMPORT_COL_MAP = {
     # would be silently dropped rather than actually doing anything.
     'org unit': 'org_unit', 'org_unit': 'org_unit', 'organisation unit': 'org_unit',
     'position': 'position_title', 'position title': 'position_title', 'position_title': 'position_title',
-    # 'branch'/'branch name' kept for any pre-existing template already in
-    # use — 'company code' is the current column name (see the sample
-    # template's own _HEADERS below), both accepted indefinitely.
+    # 'branch' is the current column name (see the sample template's own
+    # _HEADERS); 'company code' is still accepted so older sheets import.
     'branch': 'branch', 'branch name': 'branch', 'branch_name': 'branch',
     'company code': 'branch', 'company_code': 'branch', 'company code name': 'branch',
     'employee type': 'employee_type', 'employee_type': 'employee_type',

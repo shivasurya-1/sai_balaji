@@ -1,7 +1,7 @@
 "use client";
 
-// The body of the Add / Edit Company Code modal, on ONE screen: a one-line summary, then Where is it, Name and address and Office
-// settings in plain order. The two optional parts (Company Code Admin, Attendance area) are folded rows that say what is set and
+// The body of the Add / Edit Branch modal, on ONE screen: a one-line summary, then Where is it, Name and address and Office
+// settings in plain order. The two optional parts (Branch Admin, Attendance area) are folded rows that say what is set and
 // open when clicked, or by themselves when they hold a problem. It changes no rules: BranchManagement owns the form, the
 // validation and the save.
 
@@ -82,7 +82,7 @@ export default function BranchFormBody({ form, onChange, clearErrors, errors, st
         >
           <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "var(--on-variant)" }}>{t(SECTION_COPY.admin.hint)}</p>
           <LeaderFields
-            label={t("Company Code Admin")} form={admin.form} setForm={admin.setForm} employees={admin.employees} seats={admin.seats}
+            label={t("Branch Admin")} form={admin.form} setForm={admin.setForm} employees={admin.employees} seats={admin.seats}
             errors={admin.errors} prefix="branchAdmin" currentAdmin={admin.currentAdmin}
           />
         </CollapsibleSection>

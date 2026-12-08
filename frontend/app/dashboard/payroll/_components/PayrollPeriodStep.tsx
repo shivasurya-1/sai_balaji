@@ -98,7 +98,7 @@ export default function PayrollPeriodStep({
 
   async function createCycle() {
     if (isAdmin && !lockedBranch && !branchId) {
-      setFormError(t("Please select a Company Code for this payroll run."));
+      setFormError(t("Please select a Branch for this payroll run."));
       return;
     }
 
@@ -156,7 +156,7 @@ export default function PayrollPeriodStep({
         {/* Branch — locked for HR, selectable for admin */}
         {lockedBranch ? (
           <div className="field-group" style={{ marginBottom: 20 }}>
-            <label className="field-label">{t("Company Code")}</label>
+            <label className="field-label">{t("Branch")}</label>
             <div style={{
               display: "flex", alignItems: "center", gap: 10,
               padding: "10px 14px",
@@ -169,19 +169,19 @@ export default function PayrollPeriodStep({
               <i className="ti ti-building" style={{ color: "var(--primary)", fontSize: 16 }} />
               {lockedBranch.name}
               <span style={{ marginLeft: "auto", fontSize: 11, color: "var(--on-variant)", fontWeight: 400 }}>
-                {t("Your assigned Company Code")}
+                {t("Your assigned Branch")}
               </span>
             </div>
           </div>
         ) : isAdmin ? (
           <div className="field-group" style={{ marginBottom: 20 }}>
-            <label className="field-label">{t("Company Code *")}</label>
+            <label className="field-label">{t("Branch *")}</label>
             <select
               className="field-input field-select"
               value={branchId}
               onChange={e => setBranchId(e.target.value)}
             >
-              <option value="">{t("Select a Company Code…")}</option>
+              <option value="">{t("Select a Branch…")}</option>
               {branches.map(b => (
                 <option key={b.id} value={b.id}>{b.branch_name}</option>
               ))}

@@ -550,7 +550,7 @@ tr:hover td {
   /* background-color, not the `background` shorthand — the shorthand resets
      background-image too, which wiped out .field-select's custom chevron
      (background-image) the moment a <select class="field-input field-select">
-     was focused, e.g. after picking a Status or Company Code filter option. */
+     was focused, e.g. after picking a Status or Branch filter option. */
   background-color: var(--surface);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
 }

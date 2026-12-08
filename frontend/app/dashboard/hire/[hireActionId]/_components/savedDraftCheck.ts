@@ -4,7 +4,7 @@ import { tr } from "@/lib/i18n/tr";
 // discovered as a vague refusal after the hire request.
 
 const WATCHED_FIELDS: ReadonlyArray<readonly [string, string]> = [
-  ["first_name", "First name"], ["last_name", "Last name"], ["email", "Personal email"], ["branch", "Company code"],
+  ["first_name", "First name"], ["last_name", "Last name"], ["email", "Personal email"], ["branch", "Branch"],
   ["pan_number", "PAN"], ["aadhaar_number", "Aadhaar"], ["account_holder_name", "Account holder name"],
   ["account_number", "Account number"], ["ifsc_code", "IFSC code"],
 ];

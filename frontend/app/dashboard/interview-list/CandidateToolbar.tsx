@@ -10,7 +10,7 @@ interface CandidateToolbarProps {
   branches:        Branch[]
   branchFilter:    number | ""
   onBranch:        (branch: number | "") => void
-  /** Only some people may switch company code; everyone else is locked to their own. */
+  /** Only some people may switch branch; everyone else is locked to their own. */
   canChooseBranch: boolean
   lockedBranch:    string
   statusFilter:    StatusFilter
@@ -20,7 +20,7 @@ interface CandidateToolbarProps {
   onClear:         () => void
 }
 
-/** One row of filters (search, company code, hiring stage) and, when something is filtered, removable chips showing what. */
+/** One row of filters (search, branch, hiring stage) and, when something is filtered, removable chips showing what. */
 function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   const t = useT();
   return (
@@ -37,7 +37,7 @@ export default function CandidateToolbar(props: CandidateToolbarProps) {
 
   const statusLabel = statusChoices.find(choice => choice.value === statusFilter)?.label ?? statusFilter
   const activeBranch = props.branches.find(branch => branch.id === branchFilter)
-  const branchLabel = activeBranch ? activeBranch.branch_name : t("Company code")
+  const branchLabel = activeBranch ? activeBranch.branch_name : t("Branch")
 
   return (
     <div className="card cand-toolbar">
@@ -63,21 +63,21 @@ export default function CandidateToolbar(props: CandidateToolbarProps) {
         {canChooseBranch ? (
           <label className="cand-select">
             <i className="ti ti-building" aria-hidden="true" />
-            <span className="sr-only">{t("Company code")}</span>
+            <span className="sr-only">{t("Branch")}</span>
             <select
               className="field-input field-select"
               value={branchFilter}
               onChange={event => props.onBranch(event.target.value ? Number(event.target.value) : "")}
               suppressHydrationWarning
             >
-              <option value="">{t("All Company Codes")}</option>
+              <option value="">{t("All Branches")}</option>
               {props.branches.map(branch => (
                 <option key={branch.id} value={branch.id}>{branch.branch_name} ({branch.branch_code})</option>
               ))}
             </select>
           </label>
         ) : (
-          <span className="cand-lock" title={t("Scoped to your Company Code")}>
+          <span className="cand-lock" title={t("Scoped to your Branch")}>
             <i className="ti ti-lock" aria-hidden="true" /> {lockedBranch || "—"}
           </span>
         )}

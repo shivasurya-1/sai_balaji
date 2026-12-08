@@ -58,7 +58,7 @@ def on_access_permission_change(sender, instance, **kwargs):
 
 
 # Employees created by the hire wizard, bulk import or candidate conversion carry the branch NAME text; the real
-# link (branch_fk) is what the Company Codes employee counts read. Fill the link whenever it is missing. It never
+# link (branch_fk) is what the Branches employee counts read. Fill the link whenever it is missing. It never
 # overrides a link that is already set.
 @receiver(post_save, sender='accounts.User')
 def link_user_to_branch(sender, instance, update_fields=None, **kwargs):

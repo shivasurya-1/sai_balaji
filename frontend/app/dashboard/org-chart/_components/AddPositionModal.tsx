@@ -103,7 +103,7 @@ export default function AddPositionModal({ unit, jobs, branches, hasChief, onClo
       </div>
 
       <div className="field-group mb-16">
-        <label className="field-label">{t("Company Code")} <span style={{ fontWeight: 400, color: "var(--on-variant)" }}>{t("(optional — leave unset for a company-wide seat)")}</span></label>
+        <label className="field-label">{t("Branch")} <span style={{ fontWeight: 400, color: "var(--on-variant)" }}>{t("(optional — leave unset for a company-wide seat)")}</span></label>
         <SearchableSelect
           value={branch} onChange={setBranch} placeholder={t("Company-wide")}
           options={branches.map(b => ({ value: String(b.id), label: b.branch_name }))}

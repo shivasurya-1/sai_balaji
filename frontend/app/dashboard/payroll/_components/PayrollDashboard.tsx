@@ -94,7 +94,7 @@ export default function PayrollDashboard({ onRunPayroll, onResumeCycle, canResum
       onClick: pending.length > 0 ? scrollToPendingCycles : undefined,
       title: pending.length > 0 ? t("Jump to pending cycles") : undefined,
     },
-    { label: t("Cycles paid this year"),   value: String(paid.length),                   sub: t("Completed payroll runs, all Company Codes"),  icon: "ti-circle-check",  cls: "si-success"  },
+    { label: t("Cycles paid this year"),   value: String(paid.length),                   sub: t("Completed payroll runs, all Branches"),  icon: "ti-circle-check",  cls: "si-success"  },
     { label: t("Next Pay Day"),         value: payDay ? `${payDay} ${t(MONTHS_LONG[nowMonth])}` : "—", sub: settings ? t("Cycle {start}–{end}", { start: settings.cycle_start_day, end: settings.cycle_end_day }) : t("Not configured"), icon: "ti-calendar-event", cls: "si-info" },
     { label: t("Total Payroll Runs"),   value: String(cycles.length),                 sub: t("All time"),                icon: "ti-history",       cls: "si-primary"  },
   ];

@@ -70,7 +70,7 @@ class ProcessPayrollView(APIView):
         if not _is_admin(request.user):
             branch_obj = _resolve_user_branch(request.user)
             if branch_obj is None or cycle.branch_id != branch_obj.pk:
-                return error('You can only process payroll for your own Company Code.', http_status=403)
+                return error('You can only process payroll for your own Branch.', http_status=403)
 
         is_reprocess = cycle.status == PayrollCycle.STATUS_PAYSLIPS_GENERATED
         if cycle.status not in (
@@ -165,7 +165,7 @@ class CycleEligibleEmployeesView(APIView):
         if not _is_admin(request.user):
             branch_obj = _resolve_user_branch(request.user)
             if branch_obj is None or cycle.branch_id != branch_obj.pk:
-                return error('You can only view payroll for your own Company Code.', http_status=403)
+                return error('You can only view payroll for your own Branch.', http_status=403)
 
         employees = list(
             _eligible_employees_qs(cycle)
@@ -189,7 +189,7 @@ class MarkCyclePaidView(APIView):
         if not _is_admin(request.user):
             branch_obj = _resolve_user_branch(request.user)
             if branch_obj is None or cycle.branch_id != branch_obj.pk:
-                return error('You can only update payroll for your own Company Code.', http_status=403)
+                return error('You can only update payroll for your own Branch.', http_status=403)
 
         if cycle.status not in [
             PayrollCycle.STATUS_QUERY_WINDOW_OPEN,
@@ -259,7 +259,7 @@ class CancelPayrollCycleView(APIView):
         if not _is_admin(request.user):
             branch_obj = _resolve_user_branch(request.user)
             if branch_obj is None or cycle.branch_id != branch_obj.pk:
-                return error('You can only cancel payroll for your own Company Code.', http_status=403)
+                return error('You can only cancel payroll for your own Branch.', http_status=403)
 
         if cycle.status == PayrollCycle.STATUS_CANCELLED:
             return error('This cycle is already cancelled.')

@@ -24,7 +24,7 @@ const TABS: { id: TabId; icon: string; label: string }[] = [
   { id: "allowances", icon: "ti-coin",           label: "Allowances"            },
   { id: "statutory",  icon: "ti-building-bank",  label: "Statutory Config"      },
   { id: "income_tax", icon: "ti-receipt-tax",    label: "Income Tax (TDS)"      },
-  { id: "branch",     icon: "ti-building",       label: "Company Code Config"   },
+  { id: "branch",     icon: "ti-building",       label: "Branch Config"   },
 ];
 
 export default function PayrollConfigPage() {

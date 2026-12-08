@@ -24,7 +24,7 @@ describe("groupNav", () => {
     );
     // Sai Balaji: Assessments and Face ID Registrations are switched off (lib/features.ts).
     expect(menus["Recruitment"]).toEqual(["Interview List", "Review & Onboarding"]);
-    expect(menus["Workforce"]).toEqual(["Employees", "Organization Management", "Performance", "Company Codes"]);
+    expect(menus["Workforce"]).toEqual(["Employees", "Organization Management", "Performance", "Branches"]);
     expect(menus["Time & Pay"]).toEqual(["Attendance", "Payroll", "Leave Management", "Work From Home", "Expenses"]);
     expect(menus["HR Ops"]).toEqual(["Approvals", "Separation & Exit", "Document Center"]);
     expect(menus["System"]).toEqual(["Reports", "Audit Log", "Email Logs", "Settings"]);
@@ -90,7 +90,7 @@ describe("workspaceNav", () => {
   it("gives HR their modules, and only the ones their permissions allow", () => {
     const pages = pagesIn(workspaceBar(SAMREEN_HR_PERMISSIONS));
     expect(pages).toEqual(expect.arrayContaining(["Interview List", "Review & Onboarding", "Employees", "Approvals"]));
-    for (const unauthorized of ["Payroll", "Settings", "Attendance", "Company Codes", "Audit Log", "Announcements"]) {
+    for (const unauthorized of ["Payroll", "Settings", "Attendance", "Branches", "Audit Log", "Announcements"]) {
       expect(pages, unauthorized).not.toContain(unauthorized);
     }
   });

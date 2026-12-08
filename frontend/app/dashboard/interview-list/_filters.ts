@@ -26,7 +26,7 @@ export function buildStatCards(stats: RecruitmentStats | null, branchName?: stri
   const total = stats?.total ?? 0;
   const share = (part: number | undefined) => (stats ? shareOfTotal(part ?? 0, total) ?? tr("No candidates yet") : tr("Loading…"));
   return [
-    { key: "",         label: tr("Total"),    value: stats?.total    ?? null, icon: "ti-users",      tone: "si-primary", sub: branchName ? tr("In {branch}", { branch: branchName }) : tr("Across all company codes") },
+    { key: "",         label: tr("Total"),    value: stats?.total    ?? null, icon: "ti-users",      tone: "si-primary", sub: branchName ? tr("In {branch}", { branch: branchName }) : tr("Across all branches") },
     { key: "pending",  label: tr("Pending"),  value: stats?.pending  ?? null, icon: "ti-clock",      tone: "si-warn",    sub: share(stats?.pending) },
     { key: "selected", label: tr("Selected"), value: stats?.selected ?? null, icon: "ti-user-check", tone: "si-success",
       sub: stats && stats.pending_review > 0 ? tr("{count} awaiting HR review", { count: stats.pending_review }) : share(stats?.selected) },
@@ -34,7 +34,7 @@ export function buildStatCards(stats: RecruitmentStats | null, branchName?: stri
   ];
 }
 
-/** True when something narrows the list. The company code only counts when the person is allowed to change it. */
+/** True when something narrows the list. The branch only counts when the person is allowed to change it. */
 export function hasActiveFilters(search: string, status: StatusFilter, branch: number | "", canChooseBranch: boolean): boolean {
   return search.trim() !== "" || status !== "" || (canChooseBranch && branch !== "");
 }

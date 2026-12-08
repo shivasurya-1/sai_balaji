@@ -87,7 +87,7 @@ function validateIdentity(s: HireSnapshot): StepIssue[] {
 function validateEmployment(s: HireSnapshot): StepIssue[] {
   const issues: StepIssue[] = []
   if (!s.employment.employment_type) issues.push({ field: "employment_type", message: tr("Select an employment type.") })
-  if (!s.employment.branch) issues.push({ field: "branch", message: tr("Select a company code.") })
+  if (!s.employment.branch) issues.push({ field: "branch", message: tr("Select a branch.") })
   if (s.employment.work_email.trim() && !EMAIL_RE.test(s.employment.work_email.trim())) issues.push({ field: "work_email", message: tr("Enter a valid work email address.") })
   if (s.employment.annual_ctc.trim() && Number(s.employment.annual_ctc) <= 0) issues.push({ field: "annual_ctc", message: tr("Annual fixed CTC must be greater than zero, or left blank.") })
   return issues

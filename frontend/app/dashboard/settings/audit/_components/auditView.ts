@@ -9,7 +9,7 @@ export const MODULES = [
   { value: "accounts",      label: "Accounts",      colour: "var(--brand)", icon: "ti-user-shield" },
   { value: "settings",      label: "Settings",      colour: "var(--brand)", icon: "ti-settings" },
   { value: "company",       label: "Company",       colour: "var(--brand)", icon: "ti-building" },
-  { value: "branch",        label: "Company Code",  colour: "var(--brand)", icon: "ti-map-pin" },
+  { value: "branch",        label: "Branch",  colour: "var(--brand)", icon: "ti-map-pin" },
   { value: "announcements", label: "Announcements", colour: "var(--brand)", icon: "ti-speakerphone" },
   { value: "birthday",      label: "Birthday",      colour: "var(--brand)", icon: "ti-cake" },
   { value: "timesheet",     label: "Timesheet",     colour: "var(--brand)", icon: "ti-clock" },

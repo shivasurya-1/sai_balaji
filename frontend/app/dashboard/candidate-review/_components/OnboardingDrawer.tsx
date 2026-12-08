@@ -335,7 +335,7 @@ export default function OnboardingDrawer({ user, remarks, acting, actionErr, onR
               <Row label={t("Phone")}       value={user.phone} />
               <Row label={t("Org Unit")}    value={user.department} />
               <Row label={t("Designation")} value={user.designation} />
-              <Row label={t("Company Code")} value={user.branch} />
+              <Row label={t("Branch")} value={user.branch} />
               <Row label={t("Designation")} value={user.designation || t("Candidate")} />
             </SectionCard>
 

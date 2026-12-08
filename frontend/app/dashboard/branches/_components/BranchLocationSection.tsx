@@ -1,6 +1,6 @@
 "use client";
 
-// Location section of the Company Code form: state, city (or a new city), and the state's GST registration.
+// Location section of the Branch form: state, city (or a new city), and the state's GST registration.
 
 import { useT } from "@/hooks/useI18n";
 import type { GSTRegistration } from "@/types/company";
@@ -125,7 +125,7 @@ export default function BranchLocationSection({ form, onChange, clearErrors, err
             id="bf-gst" className={`field-input field-select${errors.gst_registration ? " field-error" : ""}`} value={form.gst_registration}
             onChange={event => { clearErrors("gst_registration"); onChange({ gst_registration: event.target.value }); }}
           >
-            <option value="">{t("Select which GST registration this Company Code uses…")}</option>
+            <option value="">{t("Select which GST registration this Branch uses…")}</option>
             {gst.options.map(registration => <option key={registration.id} value={registration.id}>{registrationLabel(registration)}</option>)}
           </select>
         </Field>

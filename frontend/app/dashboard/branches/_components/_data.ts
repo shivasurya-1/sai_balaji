@@ -1,4 +1,4 @@
-// Pure types/constants/helpers for the Branches (Company Codes) module — no
+// Pure types/constants/helpers for the Branches module — no
 // component state, safe to import from anywhere in this folder.
 
 import { tr } from "@/lib/i18n/tr";
@@ -47,7 +47,7 @@ export interface Branch {
   location_warnings?:    string[];
 }
 
-/** The Add/Edit Company Code form's values (inputs hold strings; ids as strings for <select>). */
+/** The Add/Edit Branch form's values (inputs hold strings; ids as strings for <select>). */
 export interface BranchForm {
   id:               number;
   branch_code:      string;
@@ -72,7 +72,7 @@ export const EMPTY_BRANCH_FORM: BranchForm = {
   geofencing_enabled: false, latitude: "", longitude: "", allowed_radius_meters: "150",
 };
 
-/** Maps a Company Code from GET /branch/branches/<id>/ onto the form. */
+/** Maps a Branch from GET /branch/branches/<id>/ onto the form. */
 export function branchToForm(branch: Branch): BranchForm {
   return {
     id:               branch.id,
@@ -117,7 +117,7 @@ export interface BranchDistribution {
 export type Envelope<T> = { status: string; message: string; data: T };
 export type Paginated<T> = { count: number; page: number; page_size: number; total_pages: number; results: T[] };
 
-/** A seat that carries branch-wide access — what a Company Code Admin is placed in. */
+/** A seat that carries branch-wide access — what a Branch Admin is placed in. */
 /** A position with branch-wide access. `holder` is the holder's User pk (= ApiEmployeeOption.uuid). */
 export interface BranchAdminSeat {
   id: string; title: string; org_unit_name: string; holder_name: string | null;
@@ -129,7 +129,7 @@ export interface ApiEmployeeOption {
   is_active?: boolean;
 }
 
-/** The employee in a Company Code who holds a branch-wide-access position today, with that position. */
+/** The employee in a Branch who holds a branch-wide-access position today, with that position. */
 export interface CurrentBranchAdmin {
   employee:      ApiEmployeeOption;
   positionId:    string;

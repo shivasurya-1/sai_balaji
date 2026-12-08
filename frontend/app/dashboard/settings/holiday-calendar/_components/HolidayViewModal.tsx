@@ -29,7 +29,7 @@ export default function HolidayViewModal({ holiday, onClose, onEdit }: Props) {
     [t("Type"),    holiday.holiday_type_display],
     [t("Applies"), holiday.mandatory_optional],
     [t("Status"),  holiday.is_active ? t("Active") : t("Inactive")],
-    [t("Company Code"),  holiday.branch_name],
+    [t("Branch"),  holiday.branch_name],
   ];
 
   return (

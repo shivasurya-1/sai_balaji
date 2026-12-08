@@ -1,4 +1,4 @@
-"""Organisation: company codes (branches), org units (departments) and positions."""
+"""Organisation: branches, org units (departments) and positions."""
 from apps.accounts.models import OrgUnit, Position
 from apps.branch.models import Branch
 from apps.global_search import filters as f
@@ -9,7 +9,7 @@ from ._helpers import choices_of, label_of
 
 
 def _branches(user):
-    """Mirrors the Company Codes page: settings.edit sees every code, anyone else only their own (and, unlike the page, nobody
+    """Mirrors the Branches page: settings.edit sees every code, anyone else only their own (and, unlike the page, nobody
     when they have no branch)."""
     rows = Branch.objects.select_related('state', 'city')
     if has_perm(user, 'settings.edit'):
@@ -28,7 +28,7 @@ def _describe_branch(branch: Branch) -> dict:
 
 
 BRANCHES = register(SearchModule(
-    key='branches', label='Company codes', icon='ti-building-skyscraper', permission='branches.view', queryset=_branches,
+    key='branches', label='Branches', icon='ti-building-skyscraper', permission='branches.view', queryset=_branches,
     fields=(
         FieldSpec('branch_name', 'Name', f.TEXT, 'branch_name', searchable=True),
         FieldSpec('branch_code', 'Code', f.TEXT, 'branch_code', searchable=True),
@@ -75,7 +75,7 @@ def _describe_position(position: Position) -> dict:
     return {
         'id': str(position.pk), 'title': position.title,
         'subtitle': ' · '.join(part for part in (position.org_unit.name if position.org_unit_id else '', position.grade) if part),
-        'meta': {'Company code': position.branch.branch_name if position.branch_id else '', 'Status': 'Active' if position.is_active else 'Inactive'},
+        'meta': {'Branch': position.branch.branch_name if position.branch_id else '', 'Status': 'Active' if position.is_active else 'Inactive'},
         'url': '/dashboard/org-chart',
     }
 
@@ -86,7 +86,7 @@ POSITIONS = register(SearchModule(
         FieldSpec('title', 'Title', f.TEXT, 'title', searchable=True),
         FieldSpec('grade', 'Grade', f.TEXT, 'grade', searchable=True),
         FieldSpec('org_unit', 'Department / unit', f.TEXT, 'org_unit__name', searchable=True),
-        FieldSpec('branch', 'Company code', f.TEXT, 'branch__branch_name'),
+        FieldSpec('branch', 'Branch', f.TEXT, 'branch__branch_name'),
         FieldSpec('is_active', 'Active', f.BOOLEAN, 'is_active'),
         FieldSpec('is_chief', 'Head of unit', f.BOOLEAN, 'is_chief'),
         FieldSpec('can_manage_team', 'Manages a team', f.BOOLEAN, 'can_manage_team'),

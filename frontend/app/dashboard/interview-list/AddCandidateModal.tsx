@@ -48,7 +48,7 @@ export function AddCandidateModal({ onClose, onSaved }: Props) {
 
   // Dropdown options for Position Applied: every active position's title,
   // deduped (several seats can share a title) and narrowed to the selected
-  // Company Code once one is picked — positions with branch=null sit in the
+  // Branch once one is picked — positions with branch=null sit in the
   // shared, company-wide tree and match every branch (same convention as
   // useOrgUnitsAndPositions.positionsForUnit's own branch filter).
   const selectedBranchId = form.branch ? Number(form.branch) : null;
@@ -120,7 +120,7 @@ export function AddCandidateModal({ onClose, onSaved }: Props) {
     // block a legitimate submission whenever the best-effort name-match below
     // hasn't resolved form.branch yet (branches list still loading, etc.).
     if (unrestricted && !form.branch) {
-      setError(t("Please select a Company Code."));
+      setError(t("Please select a Branch."));
       return;
     }
     setSaving(true);
@@ -188,12 +188,12 @@ export function AddCandidateModal({ onClose, onSaved }: Props) {
 
           {/* Branch selection — required. Branch-restricted users are locked to their own branch. */}
           <div className="field-group mb-16">
-            <label className="field-label">{t("Company Code *")}</label>
+            <label className="field-label">{t("Branch *")}</label>
             {unrestricted ? (
               <SearchableSelect
                 value={form.branch}
                 onChange={v => set("branch", v)}
-                placeholder={t("— Select Company Code —")}
+                placeholder={t("— Select Branch —")}
                 options={branches.map(b => ({ value: String(b.id), label: `${b.branch_name} (${b.branch_code})` }))}
                 inputClassName="field-input"
               />

@@ -508,14 +508,14 @@ function AnnouncementsPageInner() {
               {/* Branch + Visibility */}
               <div className="form-row cols-2">
                 <div className="field-group">
-                  <label className="field-label">{t("Company Code")}{isOrgWide && <span style={{ color: "var(--error)" }}> *</span>}</label>
+                  <label className="field-label">{t("Branch")}{isOrgWide && <span style={{ color: "var(--error)" }}> *</span>}</label>
                   {isOrgWide ? (
                     <SearchableSelect
                       inputClassName="field-input"
                       value={form.target_branch}
                       onChange={v => setField("target_branch", v)}
                       disabled={form.visibility === "department"}
-                      placeholder={t("All Company Codes")}
+                      placeholder={t("All Branches")}
                       options={branches.map(b => ({ value: String(b.id), label: `${b.branch_name} (${b.branch_code})` }))}
                     />
                   ) : (

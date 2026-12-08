@@ -12,7 +12,7 @@ _SENSITIVE = 'employees.view_sensitive'
 
 
 def _branch_filter(operator: str, value) -> Q:
-    """A Company Code by its CURRENT name, or the text copy older employees carry (same reasoning as the directory's filter)."""
+    """A Branch by its CURRENT name, or the text copy older employees carry (same reasoning as the directory's filter)."""
     suffix = {'eq': '__iexact', 'contains': '__icontains', 'starts_with': '__istartswith', 'ends_with': '__iendswith', 'in': '__in'}[operator]
     return Q(**{f'branch_fk__branch_name{suffix}': value}) | Q(**{f'branch{suffix}': value})
 
@@ -30,7 +30,7 @@ def _describe(user: User) -> dict:
         'title': user.full_name,
         'subtitle': ' · '.join(part for part in (user.employee_id, user.designation) if part),
         'meta': {
-            'Department': user.department, 'Company code': user.branch_fk.branch_name if user.branch_fk_id else user.branch,
+            'Department': user.department, 'Branch': user.branch_fk.branch_name if user.branch_fk_id else user.branch,
             'Email': user.email, 'Status': 'Active' if user.is_active else 'Inactive',
         },
         'url': f'/dashboard/employees?open={user.pk}',
@@ -44,7 +44,7 @@ FIELDS = (
     FieldSpec('phone', 'Mobile number', f.TEXT, 'phone', searchable=True),
     FieldSpec('designation', 'Designation', f.TEXT, 'designation', searchable=True),
     FieldSpec('department', 'Department', f.TEXT, 'department', searchable=True),
-    FieldSpec('branch', 'Company code', f.TEXT, 'branch', build=_branch_filter, searchable=False,
+    FieldSpec('branch', 'Branch', f.TEXT, 'branch', build=_branch_filter, searchable=False,
               operators=('eq', 'contains', 'starts_with', 'ends_with', 'in')),
     FieldSpec('gender', 'Gender', f.CHOICE, 'profile__gender', choices=choices_of(EmployeeProfile, 'gender')),
     FieldSpec('employment_status', 'Employment status', f.CHOICE, 'employment_status', choices=choices_of(User, 'employment_status')),

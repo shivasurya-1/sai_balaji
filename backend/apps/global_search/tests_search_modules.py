@@ -194,7 +194,7 @@ class OrganisationSearchTests(TestCase):
         Position.objects.create(org_unit=unit, title='Zeta Lead', grade='L3', is_chief=True)
         Position.objects.create(org_unit=unit, title='Zeta Intern', grade='L1')
 
-    def test_branches_follow_the_company_codes_page(self):
+    def test_branches_follow_the_branches_page(self):
         self.assertEqual(names(search(client_for(self.w.admin), 'branches')), {'Hyderabad', 'Bengaluru'})
         self.assertEqual(names(search(client_for(self.w.hr), 'branches')), {'Hyderabad'})
         self.assertEqual(search(client_for(self.w.anita), 'branches').status_code, 400)

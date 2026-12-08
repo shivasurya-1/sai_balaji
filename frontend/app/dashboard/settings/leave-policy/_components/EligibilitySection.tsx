@@ -86,7 +86,7 @@ export default function EligibilitySection({ rules, setField }: Props) {
       <div style={{ padding: "20px 24px" }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 24px" }}>
           <MultiCheckRow
-            label={t("Applicable Company Codes")}
+            label={t("Applicable Branches")}
             options={branches.map(b => b.branch_name)}
             selected={rules.applicable_branches}
             onChange={v => setField("applicable_branches", v)}

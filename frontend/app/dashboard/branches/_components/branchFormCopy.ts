@@ -1,12 +1,12 @@
 import { tr } from "@/lib/i18n/tr";
 
-// The words on the Add / Edit Company Code form, in one place: a plain heading and one sentence of help for each part.
+// The words on the Add / Edit Branch form, in one place: a plain heading and one sentence of help for each part.
 
 export const SECTION_COPY = {
-  location: { title: "Where is it?", hint: "Choose the state and city. The Company Code is made from the city for you." },
+  location: { title: "Where is it?", hint: "Choose the state and city. The Branch is made from the city for you." },
   details: { title: "Name and address", hint: "What people will see for this office." },
   settings: { title: "Office settings", hint: "Whether it is in use, and whether it is a special office." },
-  admin: { title: "Company Code Admin", hint: "Pick the person who looks after this office. You can skip this and add them later." },
+  admin: { title: "Branch Admin", hint: "Pick the person who looks after this office. You can skip this and add them later." },
   geofence: { title: "Attendance area (geofence)", hint: "Turn this on to allow punching in only near the office. Leave it off to allow punching in from anywhere." },
 } as const;
 

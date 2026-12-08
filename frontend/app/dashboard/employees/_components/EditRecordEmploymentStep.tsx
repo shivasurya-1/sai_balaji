@@ -113,17 +113,17 @@ export default function EditRecordEmploymentStep({ value, onChange, positionTitl
       <div className="divider" />
       <div className="sechead">{t("WORK SETUP")}</div>
       <div className="g3">
-        <div className="f"><label>{t("Company Code")}</label>
+        <div className="f"><label>{t("Branch")}</label>
           <select className="finput" value={value.branch} onChange={e => set("branch", e.target.value)}>
-            {/* No blank choice once a branch is set: saving a blank would clear the employee's Company Code. */}
+            {/* No blank choice once a branch is set: saving a blank would clear the employee's Branch. */}
             {!value.branch && <option value="">{t("Select")}</option>}
             {value.branch && !lookups.branches.some(b => b.branch_name === value.branch) && <option value={value.branch}>{value.branch}</option>}
             {lookups.branches.map(b => <option key={b.id} value={b.branch_name}>{b.branch_code ? `${b.branch_name} (${b.branch_code})` : b.branch_name}</option>)}
           </select>
-          <div className="hint">{t("On save, the work location below follows the new Company Code unless it was entered by hand.")}</div></div>
-        <div className="f"><label>{t("Work location")} <Tag text={t("FROM COMPANY CODE")} /></label>
-          <input className="finput auto" disabled value={value.work_location} placeholder={t("Set from the Company Code address")} />
-          <div className="hint">{t("Follows the Company Code; a value entered earlier is kept until the Company Code changes.")}</div></div>
+          <div className="hint">{t("On save, the work location below follows the new Branch unless it was entered by hand.")}</div></div>
+        <div className="f"><label>{t("Work location")} <Tag text={t("FROM BRANCH")} /></label>
+          <input className="finput auto" disabled value={value.work_location} placeholder={t("Set from the Branch address")} />
+          <div className="hint">{t("Follows the Branch; a value entered earlier is kept until the Branch changes.")}</div></div>
         <div className="f"><label>{t("Work mode")}</label>
           <select className="finput" value={value.work_mode} onChange={e => set("work_mode", e.target.value)}>
             <option value="">{t("Select")}</option>
@@ -145,7 +145,7 @@ export default function EditRecordEmploymentStep({ value, onChange, positionTitl
           </select></div>
         <div className="f"><label>{t("Leave balances")} <Tag text={t("FROM POLICY")} /></label>
           <input className="finput auto" disabled value={t("Automatic")} />
-          <div className="hint">{t("Credited from the leave policy by Company Code, gender and service period; not chosen per employee.")}</div></div>
+          <div className="hint">{t("Credited from the leave policy by Branch, gender and service period; not chosen per employee.")}</div></div>
       </div>
 
       <div className="divider" />

@@ -274,7 +274,7 @@ class EmployeeBulkImportView(APIView):
                     'row':        idx,
                     'field':      'branch',
                     'identifier': email,
-                    'message':    f'Company Code "{branch_raw}" not found.',
+                    'message':    f'Branch "{branch_raw}" not found.',
                 })
                 continue
 
@@ -564,13 +564,13 @@ class EmployeeBulkImportSampleView(APIView):
 
     _HEADERS = [
         'First Name', 'Last Name', 'Work Email', 'Mobile Number',
-        'Org Unit', 'Position', 'Company Code', 'Employee Type',
+        'Org Unit', 'Position', 'Branch', 'Employee Type',
         'Date of Joining', 'Gender', 'Date of Birth', 'Blood Group', 'Address',
     ]
 
     def _sample_rows(self):
         """
-        Sample rows must reference real Company Code / Org Unit / Position /
+        Sample rows must reference real Branch / Org Unit / Position /
         Role values that already exist in THIS install — hardcoded example
         names ("Mumbai HQ", "Engineering" / "Software Engineer") looked
         plausible but failed on any real deployment that doesn't happen to

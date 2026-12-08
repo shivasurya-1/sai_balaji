@@ -319,7 +319,7 @@ class HireActionCompleteView(APIView):
         # Name each missing field: one generic sentence hid which of the four the server had not kept (a draft whose company
         # code never reached the server looked identical to one missing a name).
         missing = [label for label, value in (
-            ('First name', first_name), ('Last name', last_name), ('Personal email', email), ('Company code', branch),
+            ('First name', first_name), ('Last name', last_name), ('Personal email', email), ('Branch', branch),
         ) if not value]
         if missing:
             return error(

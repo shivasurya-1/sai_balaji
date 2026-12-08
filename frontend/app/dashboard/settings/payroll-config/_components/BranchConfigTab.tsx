@@ -112,7 +112,7 @@ export default function BranchConfigTab() {
       <div className="w-60 shrink-0">
         <div className="bg-[var(--surface)] rounded-xl border border-[var(--outline-v)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[var(--outline-v)]">
-            <span className="font-semibold text-[13px] text-[var(--on-bg)]">{t("All Company Codes")}</span>
+            <span className="font-semibold text-[13px] text-[var(--on-bg)]">{t("All Branches")}</span>
             <div className="text-[11px] text-[var(--outline)] mt-0.5">{t("Select to view or override PF")}</div>
           </div>
           {loading ? (
@@ -139,7 +139,7 @@ export default function BranchConfigTab() {
                 );
               })}
               {branches.length === 0 && (
-                <div className="px-4 py-6 text-center text-[var(--outline)] text-xs">{t("No Company Codes found")}</div>
+                <div className="px-4 py-6 text-center text-[var(--outline)] text-xs">{t("No Branches found")}</div>
               )}
             </div>
           )}
@@ -157,8 +157,8 @@ export default function BranchConfigTab() {
         {!selectedBranch ? (
           <div className="bg-[var(--surface)] rounded-xl border border-[var(--outline-v)] px-6 py-12 text-center text-[var(--outline)]">
             <i className="ti ti-building text-3xl mb-2 block" />
-            <div className="text-sm">{t("Select a Company Code to view its PF configuration")}</div>
-            <div className="text-[11px] mt-1">{t("All Company Codes use standard defaults unless overridden")}</div>
+            <div className="text-sm">{t("Select a Branch to view its PF configuration")}</div>
+            <div className="text-[11px] mt-1">{t("All Branches use standard defaults unless overridden")}</div>
           </div>
         ) : (
           <div className="bg-[var(--surface)] rounded-xl border border-[var(--outline-v)] overflow-hidden">

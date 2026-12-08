@@ -4,7 +4,7 @@ Hire draft autosave: a draft saves every valid field, and only completing the hi
 Background. The wizard autosaves the WHOLE form on every edit. The server used to refuse the entire request when any one
 field failed a check, including "another open draft already uses this email". Two drafts sharing an email therefore locked
 each other out permanently: nothing on any step could be saved, the wizard showed only "Autosave failed", and "Hire" then
-failed with "company code required" because the company code had never been stored.
+failed with "branch required" because the branch had never been stored.
 
 Now: valid fields are always saved; a field that cannot be saved comes back with its own message (and is left out of the
 draft); a duplicate email/mobile is a warning on the draft. Completing the hire still blocks duplicates and missing fields.
@@ -17,7 +17,7 @@ from apps.accounts.tests_hire_wizard import HireWizardTestCase
 
 SHARED_EMAIL = 'shared.person@test.com'
 DUPLICATE_DRAFT = 'Another open hire draft already uses this email.'
-MISSING_LABEL = {'first_name': 'First name', 'last_name': 'Last name', 'email': 'Personal email', 'branch': 'Company code'}
+MISSING_LABEL = {'first_name': 'First name', 'last_name': 'Last name', 'email': 'Personal email', 'branch': 'Branch'}
 
 
 class TwoDraftsSharingAnEmailTests(HireWizardTestCase):

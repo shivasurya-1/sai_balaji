@@ -174,8 +174,8 @@ class CandidateBulkImportView(APIView):
                         'field':      'branch',
                         'identifier': email,
                         'message':    (
-                            f'Company Code "{branch_raw}" not found. '
-                            'Use an existing Company Code name or code.'
+                            f'Branch "{branch_raw}" not found. '
+                            'Use an existing Branch name or code.'
                         ),
                     })
                     continue
@@ -278,7 +278,7 @@ class CandidateBulkImportSampleView(APIView):
 
         fmt = request.query_params.get('format', 'csv').lower().strip()
         if fmt == 'xlsx':
-            # Drop-down lists for Position / Company Code / Interview Mode, filled from this company's own data.
+            # Drop-down lists for Position / Branch / Interview Mode, filled from this company's own data.
             content  = build_import_sample_xlsx()
             filename = 'candidate_import_sample.xlsx'
             mime     = _XLSX_MIME

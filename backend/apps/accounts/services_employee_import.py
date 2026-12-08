@@ -59,7 +59,7 @@ COLUMNS: tuple[Column, ...] = (
     Column('last_name', 'Last Name', True, 'Family name. Same characters as First Name.', 'Verma'),
     Column('email', 'Work Email', True, 'Company email. Must be unique: no one in HRMS or in this file may already use it.', 'asha.verma@company.com'),
     Column('date_of_joining', 'Date of Joining', True, 'YYYY-MM-DD.', '2026-11-10'),
-    Column('branch', 'Company Code', True, 'The branch code (or exact branch name) of an active branch. Pick from the dropdown.', 'KDP'),
+    Column('branch', 'Branch', True, 'The branch code (or exact branch name) of an active branch. Pick from the dropdown.', 'KDP'),
     Column('org_unit', 'Org Unit', True, 'Exact name of an existing org unit. Pick from the dropdown.', 'Software Services'),
     Column('position', 'Position', True, 'Exact title of an active position inside that org unit (see the Lists sheet for valid pairs).', 'Software Engineer'),
     Column('employee_type', 'Employment Type', False, 'Permanent, Contract, Freelancer, Consultant, Part-Time, Temporary or Intern. Blank means Permanent.', 'Permanent'),
@@ -246,7 +246,7 @@ class _Lookups:
 def _check_branch(lookups: _Lookups, raw: str, result: RowResult) -> None:
     branch = lookups.all_active_branches.get(raw.strip().lower())
     if branch is None:
-        result.errors.append(f'Company Code "{raw}" is not an active branch.')
+        result.errors.append(f'Branch "{raw}" is not an active branch.')
     elif branch.pk not in lookups.allowed_pks:
         # The spreadsheet's dropdown can be edited; this is what actually enforces the importer's branch.
         own = ', '.join(b.branch_name for b in lookups.allowed) or 'none'

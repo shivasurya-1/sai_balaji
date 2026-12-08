@@ -62,7 +62,7 @@ describe("the Audit Log page", () => {
     expect(mock.urls[0]).toContain("module=branch");
     expect(mock.urls[0]).toContain("page_size=20");
     expect(mock.urls[0]).toMatch(/date_from=\d{4}-\d{2}-\d{2}/);
-    expect(within(screen.getByRole("group", { name: "Module" })).getByRole("button", { name: /Company Code/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(screen.getByRole("group", { name: "Module" })).getByRole("button", { name: /Branch/ }).getAttribute("aria-pressed")).toBe("true");
     expect(within(screen.getByRole("group", { name: "Quick range" })).getByRole("button", { name: "30 days" }).getAttribute("aria-pressed")).toBe("true");
   });
 

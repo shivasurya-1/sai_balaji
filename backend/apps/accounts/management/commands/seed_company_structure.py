@@ -1,7 +1,7 @@
 """
 Management command: seed_company_structure
 
-Sets up the company, its branches ("Company Codes" in the UI) and its service / department structure from a JSON file
+Sets up the company, its branches and its service / department structure from a JSON file
 (default: apps/accounts/seed_data/saibalaji_setup.json). It goes through the app's own serializers, so every value is
 validated by the same rules as the Company Settings, Branches and Org Structure screens, and branch codes come from the
 same generator.

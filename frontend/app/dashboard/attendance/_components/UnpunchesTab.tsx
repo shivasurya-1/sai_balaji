@@ -68,7 +68,7 @@ export default function UnpunchesTab() {
       <div className="table-wrap" style={{ marginTop: 14 }}>
         <table>
           <thead>
-            <tr><th>{t("Employee")}</th><th>{t("Company Code")}</th><th>{t("Date")}</th><th>{t("Clock In")}</th><th>{t("Expected Out")}</th><th>{t("Correction Status")}</th></tr>
+            <tr><th>{t("Employee")}</th><th>{t("Branch")}</th><th>{t("Date")}</th><th>{t("Clock In")}</th><th>{t("Expected Out")}</th><th>{t("Correction Status")}</th></tr>
           </thead>
           <tbody>
             <TableStates columns={6} loading={loading} empty={rows.length === 0} icon="ti-circle-check" title={t("No un-punches found for this date.")} hint={t("Everyone who clocked in also clocked out.")} />

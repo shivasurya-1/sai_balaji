@@ -11,7 +11,7 @@ const SAVED: Branch = {
 };
 
 describe("branchToForm", () => {
-  it("fills every Edit field from the saved Company Code", () => {
+  it("fills every Edit field from the saved Branch", () => {
     expect(branchToForm(SAVED)).toEqual({
       id: 7, branch_code: "HYD-01", branch_name: "Hyderabad North", address: "Plot 1, Hitech City",
       state: "25", city: "314", gst_registration: "gst-uuid", status: "inactive",

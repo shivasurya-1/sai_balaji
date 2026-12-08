@@ -252,7 +252,7 @@ class EmployeeDetailView(APIView):
                 old_val = getattr(employee, field, '')
                 if old_val != val:
                     changes[field] = {'from': old_val, 'to': val}
-                    # Work location is derived from the Company Code: it follows the move unless someone set it by hand.
+                    # Work location is derived from the Branch: it follows the move unless someone set it by hand.
                     moved_to = follow_branch_change(employee.work_location, old_val, val)
                     if moved_to != employee.work_location:
                         changes['work_location'] = {'from': employee.work_location, 'to': moved_to}

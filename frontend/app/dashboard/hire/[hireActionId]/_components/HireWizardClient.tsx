@@ -332,7 +332,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       setCoreSkills(String(d.core_skills ?? ""));
       setCertifications(String(d.certifications ?? ""));
       // ONLY the three verification fields. This used to spread the whole saved draft into `verification`, and every save ends with
-      // `...verification`, so a reopened draft's load-time values (family, company code, PAN, education ...) were written back over
+      // `...verification`, so a reopened draft's load-time values (family, branch, PAN, education ...) were written back over
       // whatever had been typed since: edits to a resumed draft silently never saved.
       setVerification(v => ({
         verification_status: String(d.verification_status ?? v.verification_status),
@@ -747,7 +747,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     ].filter(Boolean) as string[];
     m[1] = [
       !employment.employment_type && tr("Employment type"),
-      !employment.branch && tr("Company code"),
+      !employment.branch && tr("Branch"),
     ].filter(Boolean) as string[];
     m[3] = [
       !statutory.pan_number.trim() && tr("PAN"),

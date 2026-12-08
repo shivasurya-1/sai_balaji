@@ -1,6 +1,6 @@
 "use client";
 
-// Office settings: whether the Company Code is in use, and the two flags (headquarter, metro city).
+// Office settings: whether the Branch is in use, and the two flags (headquarter, metro city).
 
 import { useT } from "@/hooks/useI18n";
 import type { BranchForm } from "./_data";

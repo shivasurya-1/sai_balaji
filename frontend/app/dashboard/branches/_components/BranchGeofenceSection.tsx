@@ -1,6 +1,6 @@
 "use client";
 
-// Geofence fields of the Company Code form (shown inside the folded Attendance area row): the on/off switch, the office coordinates, a map preview and the allowed radius.
+// Geofence fields of the Branch form (shown inside the folded Attendance area row): the on/off switch, the office coordinates, a map preview and the allowed radius.
 
 import ToggleSwitch from "@/components/ToggleSwitch";
 import { useT } from "@/hooks/useI18n";

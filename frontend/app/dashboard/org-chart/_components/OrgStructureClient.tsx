@@ -343,7 +343,7 @@ export default function OrgStructureClient({ initialSelectedUnitId }: { initialS
                 inputClassName="field-input"
                 value={branchFilter}
                 onChange={setBranchFilter}
-                placeholder={t("All Company Codes")}
+                placeholder={t("All Branches")}
                 options={branches.map(b => ({ value: String(b.id), label: b.branch_name }))}
               />
             </div>

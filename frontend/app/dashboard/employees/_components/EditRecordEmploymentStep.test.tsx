@@ -56,10 +56,10 @@ function mount(initial: EmploymentDraft) {
   return emitted;
 }
 
-const branchSelect = () => screen.getByText("Company Code").closest(".f")!.querySelector("select") as HTMLSelectElement;
+const branchSelect = () => screen.getByText("Branch").closest(".f")!.querySelector("select") as HTMLSelectElement;
 const optionLabels = () => Array.from(branchSelect().options).map(option => option.textContent);
 
-describe("EditRecordEmploymentStep > Company Code", () => {
+describe("EditRecordEmploymentStep > Branch", () => {
   it("lists the active branches with their codes, asking the API for active ones only", async () => {
     mockNetwork("ok");
     mount(draftOf());
@@ -112,7 +112,7 @@ describe("EditRecordEmploymentStep > Company Code", () => {
     expect(branchSelect().value).toBe("Old Closed Branch");
   });
 
-  it("offers no blank choice once a branch is set (a blank save would clear the Company Code), but does when none is", async () => {
+  it("offers no blank choice once a branch is set (a blank save would clear the Branch), but does when none is", async () => {
     mockNetwork("ok");
     mount(draftOf());
     await waitFor(() => expect(optionLabels()).toContain("Mulugu (MLG01)"));

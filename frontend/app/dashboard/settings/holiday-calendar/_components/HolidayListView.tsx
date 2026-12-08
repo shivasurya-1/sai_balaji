@@ -53,7 +53,7 @@ export default function HolidayListView({
             <table className="w-full">
               <thead>
                 <tr className="bg-[var(--bg-mid)] border-b border-[var(--outline-v)]">
-                  {["Holiday Name","Date","Day","Holiday Type","Mandatory / Optional","Applicable Company Codes","Status","Actions"].map(col => (
+                  {["Holiday Name","Date","Day","Holiday Type","Mandatory / Optional","Applicable Branches","Status","Actions"].map(col => (
                     <th key={col} className="px-4 py-3 text-left text-xs font-bold text-[var(--outline)] uppercase tracking-wider whitespace-nowrap">
                       {t(col)}
                     </th>

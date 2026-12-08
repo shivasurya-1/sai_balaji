@@ -117,7 +117,7 @@ class PayrollCycleListView(APIView):
             if branch_id:
                 branch_obj = Branch.objects.filter(pk=branch_id, status=Branch.STATUS_ACTIVE).first()
                 if not branch_obj:
-                    return error('Selected Company Code not found or inactive.')
+                    return error('Selected Branch not found or inactive.')
             else:
                 branch_obj = None  # admin global cycle (legacy path, no branch restriction)
         else:
@@ -267,4 +267,4 @@ class BranchPayrollStatusView(APIView):
                 'paid_at':     latest.paid_at.isoformat() if latest and latest.paid_at else None,
             })
 
-        return success('Company Code payroll status retrieved.', result)
+        return success('Branch payroll status retrieved.', result)

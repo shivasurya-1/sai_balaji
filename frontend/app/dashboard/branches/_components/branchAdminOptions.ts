@@ -5,13 +5,13 @@ import type { ApiEmployeeOption, BranchAdminSeat, CurrentBranchAdmin } from "./_
 export interface BranchAdminOptions {
   seats:     BranchAdminSeat[];
   employees: ApiEmployeeOption[];
-  /** Edit only: the current admin of this Company Code, or null when none is assigned. */
+  /** Edit only: the current admin of this Branch, or null when none is assigned. */
   currentAdmin: CurrentBranchAdmin | null;
 }
 
 /**
  * The app's own rule (core.access.can_manage_branch): an admin is whoever holds, today, an active
- * position with can_manage_branch, and works in this Company Code. `holders` are those seat holders'
+ * position with can_manage_branch, and works in this Branch. `holders` are those seat holders'
  * employee records; a seat's `holder` is the User pk, which is the employee record's `uuid`.
  */
 export function findCurrentAdmin(seats: BranchAdminSeat[], holders: ApiEmployeeOption[], branchName: string): CurrentBranchAdmin | null {
@@ -33,7 +33,7 @@ async function loadSeatHolders(seats: BranchAdminSeat[]): Promise<ApiEmployeeOpt
 }
 
 /**
- * Options for the "Assign Company Code Admin" section, from existing endpoints only.
+ * Options for the "Assign Branch Admin" section, from existing endpoints only.
  * Never rejects: a failed request just leaves that list empty, the same as the Add form always did.
  */
 export async function loadBranchAdminOptions(branchName?: string): Promise<BranchAdminOptions> {

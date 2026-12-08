@@ -1,6 +1,6 @@
 """The candidate bulk-import sample files, filled in from the company's own data.
 
-The Excel sample gets real drop-down lists (Position Applied, Company Code, Interview Mode) so people pick instead of typing.
+The Excel sample gets real drop-down lists (Position Applied, Branch, Interview Mode) so people pick instead of typing.
 A CSV file cannot hold drop-downs, so the CSV keeps its plain layout, with example rows that use real values.
 """
 import io
@@ -12,7 +12,7 @@ from .models import Candidate
 
 HEADERS = [
     'Candidate Name', 'Email', 'Mobile Number', 'Position Applied',
-    'Company Code', 'Interview Date', 'Interview Mode', 'Notes',
+    'Branch', 'Interview Date', 'Interview Mode', 'Notes',
 ]
 SHEET_NAME = 'Candidate Import'
 LISTS_SHEET_NAME = 'Lists'
@@ -20,7 +20,7 @@ LISTS_SHEET_NAME = 'Lists'
 DROPDOWN_LAST_ROW = 1001
 
 # column letter in the sample -> (heading on the Lists sheet, column letter on the Lists sheet)
-_DROPDOWNS = {'D': ('Positions', 'A'), 'E': ('Company Codes', 'B'), 'G': ('Interview Modes', 'C')}
+_DROPDOWNS = {'D': ('Positions', 'A'), 'E': ('Branches', 'B'), 'G': ('Interview Modes', 'C')}
 
 
 def position_titles() -> list:
@@ -30,7 +30,7 @@ def position_titles() -> list:
 
 
 def branch_names() -> list:
-    """Active Company Code names, A to Z. The importer accepts either the name or the code."""
+    """Active Branch names, A to Z. The importer accepts either the name or the code."""
     names = Branch.objects.filter(status='active').values_list('branch_name', flat=True)
     return sorted({name.strip() for name in names if name and name.strip()}, key=str.lower)
 

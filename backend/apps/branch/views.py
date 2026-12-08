@@ -87,7 +87,7 @@ class BranchPreviewCodeView(APIView):
             with transaction.atomic():
                 code = generate_branch_code(city.name)
             return success(
-                'Company Code preview generated.',
+                'Branch preview generated.',
                 data={'branch_code': code, 'city': city.name, 'state': city.state.name},
             )
 
@@ -97,7 +97,7 @@ class BranchPreviewCodeView(APIView):
             with transaction.atomic():
                 code = generate_branch_code(city_name)
             return success(
-                'Company Code preview generated.',
+                'Branch preview generated.',
                 data={'branch_code': code, 'city': city_name, 'state': None},
             )
 
@@ -146,7 +146,7 @@ class BranchListCreateView(APIView):
 
         branch_counts = branch_employee_counts()
 
-        return success('Company Codes retrieved successfully.', data={
+        return success('Branches retrieved successfully.', data={
             'count':       paginator.count,
             'page':        page_obj.number,
             'page_size':   page_size,
@@ -178,7 +178,7 @@ class BranchListCreateView(APIView):
         )
         logger.info('Branch "%s" created by %s', branch.branch_code, request.user.email)
         return success(
-            'Company Code created successfully.',
+            'Branch created successfully.',
             data=BranchSerializer(branch).data,
             http_status=status.HTTP_201_CREATED,
         )
@@ -215,17 +215,17 @@ class BranchDetailView(APIView):
             return error(_PERM_DENIED, http_status=status.HTTP_403_FORBIDDEN)
         branch = self._get_branch(pk)
         if not branch:
-            return error('Company Code not found.', http_status=status.HTTP_404_NOT_FOUND)
+            return error('Branch not found.', http_status=status.HTTP_404_NOT_FOUND)
         if _branch_out_of_scope(request.user, branch):
-            return error('Company Code not found.', http_status=status.HTTP_404_NOT_FOUND)
-        return success('Company Code retrieved successfully.', data=BranchSerializer(branch).data)
+            return error('Branch not found.', http_status=status.HTTP_404_NOT_FOUND)
+        return success('Branch retrieved successfully.', data=BranchSerializer(branch).data)
 
     def put(self, request, pk):
         if not _has_perm(request.user, 'branches.edit'):
             return error(_PERM_DENIED, http_status=status.HTTP_403_FORBIDDEN)
         branch = self._get_branch(pk)
         if not branch:
-            return error('Company Code not found.', http_status=status.HTTP_404_NOT_FOUND)
+            return error('Branch not found.', http_status=status.HTTP_404_NOT_FOUND)
         if _branch_out_of_scope(request.user, branch):
             return error(_PERM_DENIED, http_status=status.HTTP_403_FORBIDDEN)
         old_hr_id = branch.hr_id
@@ -251,14 +251,14 @@ class BranchDetailView(APIView):
             ip_address=get_client_ip(request),
         )
         logger.info('Branch "%s" updated by %s', updated.branch_code, request.user.email)
-        return success('Company Code updated successfully.', data=BranchSerializer(updated).data)
+        return success('Branch updated successfully.', data=BranchSerializer(updated).data)
 
     def patch(self, request, pk):
         if not _has_perm(request.user, 'branches.edit'):
             return error(_PERM_DENIED, http_status=status.HTTP_403_FORBIDDEN)
         branch = self._get_branch(pk)
         if not branch:
-            return error('Company Code not found.', http_status=status.HTTP_404_NOT_FOUND)
+            return error('Branch not found.', http_status=status.HTTP_404_NOT_FOUND)
         if _branch_out_of_scope(request.user, branch):
             return error(_PERM_DENIED, http_status=status.HTTP_403_FORBIDDEN)
         old_hr_id = branch.hr_id
@@ -284,7 +284,7 @@ class BranchDetailView(APIView):
             ip_address=get_client_ip(request),
         )
         logger.info('Branch "%s" patched by %s', updated.branch_code, request.user.email)
-        return success('Company Code updated successfully.', data=BranchSerializer(updated).data)
+        return success('Branch updated successfully.', data=BranchSerializer(updated).data)
 
     def post(self, request, pk):
         return self.put(request, pk)
@@ -294,7 +294,7 @@ class BranchDetailView(APIView):
             return error(_PERM_DENIED, http_status=status.HTTP_403_FORBIDDEN)
         branch = self._get_branch(pk)
         if not branch:
-            return error('Company Code not found.', http_status=status.HTTP_404_NOT_FOUND)
+            return error('Branch not found.', http_status=status.HTTP_404_NOT_FOUND)
         code = branch.branch_code
 
         # User.branch_fk is SET_NULL (and User.branch is free text), so deleting a Branch row never
@@ -324,7 +324,7 @@ class BranchDetailView(APIView):
             ip_address=get_client_ip(request),
         )
         logger.info('Branch "%s" deleted by %s', code, request.user.email)
-        return success(f'Company Code "{code}" deleted successfully.')
+        return success(f'Branch "{code}" deleted successfully.')
 
 
 # ─── Branch Geofencing ───────────────────────────────────────────────────────
@@ -348,7 +348,7 @@ class BranchGeofencingView(APIView):
             return error(_PERM_DENIED, http_status=status.HTTP_403_FORBIDDEN)
         branch = self._get_branch(pk)
         if not branch:
-            return error('Company Code not found.', http_status=status.HTTP_404_NOT_FOUND)
+            return error('Branch not found.', http_status=status.HTTP_404_NOT_FOUND)
         return success('Geofencing config retrieved successfully.', data={
             'id':                   branch.pk,
             'branch_name':          branch.branch_name,
@@ -365,7 +365,7 @@ class BranchGeofencingView(APIView):
             return error(_PERM_DENIED, http_status=status.HTTP_403_FORBIDDEN)
         branch = self._get_branch(pk)
         if not branch:
-            return error('Company Code not found.', http_status=status.HTTP_404_NOT_FOUND)
+            return error('Branch not found.', http_status=status.HTTP_404_NOT_FOUND)
         if _branch_out_of_scope(request.user, branch):
             return error(_PERM_DENIED, http_status=status.HTTP_403_FORBIDDEN)
 
@@ -452,7 +452,7 @@ class BranchStatsView(APIView):
         from apps.accounts.services_headcount import current_workforce
         total_employees = current_workforce().count()
         total_cities = Branch.objects.values('city').distinct().count()
-        return success('Company Code statistics retrieved successfully.', data={
+        return success('Branch statistics retrieved successfully.', data={
             'total_employees': total_employees,
             'total_branches': total_branches,
             'total_active_branches': total_active,
@@ -493,7 +493,7 @@ class BranchDistributionView(APIView):
             key=lambda x: x['employees'],
             reverse=True,
         )
-        return success('Employee distribution by Company Code retrieved successfully.', data=data)
+        return success('Employee distribution by Branch retrieved successfully.', data=data)
 
 
 class BranchLocationCheckView(APIView):

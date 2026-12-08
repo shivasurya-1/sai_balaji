@@ -84,7 +84,7 @@ export function EditCandidateModal({ candidate, branches, onClose, onSaved }: Pr
     // a legitimate submission whenever the best-effort name-match above
     // hasn't resolved `branch` yet (branches list still loading, etc.).
     if (unrestricted && !branch) {
-      setError(t("Please select a Company Code."));
+      setError(t("Please select a Branch."));
       return;
     }
     const formattedDate     = interviewDate ? interviewDate.slice(0, 10) : "";
@@ -171,11 +171,11 @@ export function EditCandidateModal({ candidate, branches, onClose, onSaved }: Pr
           </div>
 
           <div className="field-group mb-16">
-            <label className="field-label">{t("Company Code")} <span style={{ color: "var(--error)" }}>*</span></label>
+            <label className="field-label">{t("Branch")} <span style={{ color: "var(--error)" }}>*</span></label>
             {unrestricted ? (
               <SearchableSelect
                 value={branch} onChange={setBranch}
-                placeholder={t("Select Company Code")}
+                placeholder={t("Select Branch")}
                 options={branches.map(b => ({ value: String(b.id), label: `${b.branch_name} (${b.branch_code})` }))}
                 inputClassName="field-input"
               />

@@ -81,7 +81,7 @@ export default function CandidateTable({
           <table>
             <thead>
               <tr>
-                <th>{t("Candidate")}</th><th>{t("Position")}</th><th>{t("Company Code")}</th>
+                <th>{t("Candidate")}</th><th>{t("Position")}</th><th>{t("Branch")}</th>
                 <th>{t("Interview")}</th><th>{t("Status")}</th><th>{t("Actions")}</th>
               </tr>
             </thead>

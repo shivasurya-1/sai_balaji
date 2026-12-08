@@ -1,5 +1,5 @@
 """
-End-to-end contract for the Company Code Admin section of the Edit Company Code form
+End-to-end contract for the Branch Admin section of the Edit Branch form
 (frontend/app/dashboard/branches/_components/branchAdminOptions.ts + BranchManagement.tsx).
 
 Replays, against the real endpoints, the exact requests the form makes:
@@ -21,7 +21,7 @@ from apps.accounts.models import OrgUnit, Position
 from apps.branch.models import Branch, City, State
 
 
-class CompanyCodeAdminEditFlowTests(TestCase):
+class BranchAdminEditFlowTests(TestCase):
     def setUp(self):
         cache.clear()
         state, _ = State.objects.get_or_create(code='TG', defaults={'name': 'Telangana'})
@@ -36,7 +36,7 @@ class CompanyCodeAdminEditFlowTests(TestCase):
             'flow-candidate@example.test', full_name='Flow Candidate', employee_id='90000001', account_activated_at=None,
         )
         unit = OrgUnit.objects.create(name='Admin Flow Unit')
-        self.seat = Position.objects.create(org_unit=unit, title='Company Code Admin', grade='L3', can_manage_branch=True)
+        self.seat = Position.objects.create(org_unit=unit, title='Branch Admin', grade='L3', can_manage_branch=True)
         self.client = APIClient()
         self.client.force_authenticate(self.actor)
 
@@ -86,7 +86,7 @@ class CompanyCodeAdminEditFlowTests(TestCase):
         self.assertEqual(employee['full_name'], 'Flow Candidate')
         self.assertEqual(employee['email'], 'flow-candidate@example.test')
 
-    def test_holder_in_another_company_code_is_not_this_ones_admin(self):
+    def test_holder_in_another_branch_is_not_this_ones_admin(self):
         self.client.post(
             f'/api/org-structure/positions/{self.seat.pk}/placements/',
             {'employee': str(self.candidate.pk), 'effective_from': timezone.localdate().isoformat()},

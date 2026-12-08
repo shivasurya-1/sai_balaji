@@ -44,7 +44,7 @@ from apps.branch.models import Branch, City, State
 def _csv_bytes(rows: list[str]) -> bytes:
     header = (
         'First Name,Last Name,Work Email,Role,Org Unit,Position,'
-        'Company Code,Date of Joining,Date of Birth\n'
+        'Branch,Date of Joining,Date of Birth\n'
     )
     return (header + '\n'.join(rows)).encode('utf-8')
 

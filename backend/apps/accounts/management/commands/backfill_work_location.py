@@ -1,5 +1,5 @@
 """
-Fills a blank work_location from the employee's Company Code address (work location is now derived, not typed in).
+Fills a blank work_location from the employee's Branch address (work location is now derived, not typed in).
 
     python manage.py backfill_work_location           # dry run: prints what would change
     python manage.py backfill_work_location --apply   # writes it
@@ -13,7 +13,7 @@ from apps.accounts.services_work_location import work_location_for_branch
 
 
 class Command(BaseCommand):
-    help = 'Fill blank work_location from the Company Code address (dry run unless --apply).'
+    help = 'Fill blank work_location from the Branch address (dry run unless --apply).'
 
     def add_arguments(self, parser):
         parser.add_argument('--apply', action='store_true', help='Write the changes (default is a dry run).')

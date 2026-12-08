@@ -134,7 +134,7 @@ export default function PayrollReports() {
             onChange={e => setSelectedBranch(e.target.value)}
             style={SEARCH_BAR_SELECT_STYLE}
           >
-            <option value="">{t("All Company Codes")}</option>
+            <option value="">{t("All Branches")}</option>
             {branches.map(b => (
               <option key={b.id} value={b.id}>{b.branch_name}</option>
             ))}

@@ -1,4 +1,4 @@
-"""UAT-032: work location comes from the Company Code (Branch); nothing a person typed earlier is overwritten silently."""
+"""UAT-032: work location comes from the Branch; nothing a person typed earlier is overwritten silently."""
 from io import StringIO
 
 from django.core.cache import cache

@@ -2607,7 +2607,7 @@ class EmployeeBulkImportRowSerializer(serializers.Serializer):
     def validate_branch(self, value: str) -> str:
         value = value.strip()
         if not value:
-            raise serializers.ValidationError('Company Code is required.')
+            raise serializers.ValidationError('Branch is required.')
         return value
 
     def validate_gender(self, value: str) -> str:

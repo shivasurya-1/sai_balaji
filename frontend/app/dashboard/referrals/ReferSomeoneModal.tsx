@@ -65,13 +65,13 @@ export default function ReferSomeoneModal({
                   required suppressHydrationWarning />
               </div>
               <div className="field-group">
-                <label className="field-label">{t("Company Code")}{isAdmin && <span style={{ color: "var(--error)" }}> *</span>}</label>
+                <label className="field-label">{t("Branch")}{isAdmin && <span style={{ color: "var(--error)" }}> *</span>}</label>
                 {isAdmin ? (
                   <SearchableSelect
                     inputClassName="field-input"
                     value={form.branch}
                     onChange={v => setField("branch", v)}
-                    placeholder={t("Select Company Code…")}
+                    placeholder={t("Select Branch…")}
                     options={branches.map(b => ({ value: String(b.id), label: b.branch_name }))}
                   />
                 ) : (

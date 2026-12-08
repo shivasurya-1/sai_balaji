@@ -1,4 +1,4 @@
-"""Edit Record > Company Code: moving an employee to another branch, and the branch list that feeds the dropdown."""
+"""Edit Record > Branch: moving an employee to another branch, and the branch list that feeds the dropdown."""
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
@@ -139,7 +139,7 @@ class EmployeeBranchChangeAuthorizationTests(_BranchChangeBase):
 
 
 class BranchLookupForDropdownTests(_BranchChangeBase):
-    """GET /branch/branches/ is what the Company Code dropdown reads."""
+    """GET /branch/branches/ is what the Branch dropdown reads."""
 
     def _names(self, user, **params):
         response = self._as(user).get(reverse('branch-list-create'), {'page_size': 50, **params})
@@ -183,7 +183,7 @@ class EmployeeDirectoryLocationFilterTests(_BranchChangeBase):
 
 
 class StaleBranchTextTests(_BranchChangeBase):
-    """A renamed Company Code leaves its employees carrying the OLD name as text (User.branch) while branch_fk is right.
+    """A renamed Branch leaves its employees carrying the OLD name as text (User.branch) while branch_fk is right.
     The directory must offer, and filter by, the real name only."""
 
     def setUp(self):
@@ -196,7 +196,7 @@ class StaleBranchTextTests(_BranchChangeBase):
         self.assertEqual(response.status_code, 200, response.content)
         return response.json()['data']
 
-    def test_the_old_name_is_not_offered_only_real_company_codes(self):
+    def test_the_old_name_is_not_offered_only_real_branches(self):
         self.assertEqual(self._stats()['branch_names'], ['Kondapur', 'Mulugu'])
 
     def test_filtering_by_the_real_name_finds_employees_still_carrying_the_old_text(self):

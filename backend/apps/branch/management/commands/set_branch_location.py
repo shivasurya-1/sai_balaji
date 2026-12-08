@@ -12,7 +12,7 @@ It never guesses: every value must be given on the command line, and nothing is 
         (switches geofencing off for a branch while its coordinates are being confirmed)
 
 Coordinates must be confirmed by the business (open the office in a map, copy the pin). Use the same validation as
-the Company Codes form.
+the Branches form.
 """
 from decimal import Decimal, InvalidOperation
 

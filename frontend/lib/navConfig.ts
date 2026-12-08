@@ -40,7 +40,7 @@ export const ALL_NAV: NavEntry[] = [
   // directs and decides reviews; a Reporting Manager sees the reviews they were asked on. The old hub at /dashboard/performance
   // now redirects here (next.config.ts).
   { id: "performance", icon: "ti-star", label: "Performance", path: "/dashboard/reviews", permission: ["performance.admin", "performance.review_team"] },
-  { id: "branches", icon: "ti-building-skyscraper", label: "Company Codes", path: "/dashboard/branches", permission: "branches.view" },
+  { id: "branches", icon: "ti-building-skyscraper", label: "Branches", path: "/dashboard/branches", permission: "branches.view" },
   { id: "projects", icon: "ti-building-factory-2", label: "Projects", path: "/dashboard/projects", permission: ["projects.view", "projects.manage"] },
 
   { section: "Time & Pay" },

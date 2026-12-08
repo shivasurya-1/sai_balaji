@@ -81,7 +81,7 @@ export default function BranchManagement() {
 
   const [editForm, setEditForm] = useState<BranchForm>(EMPTY_BRANCH_FORM);
   // Edit loads the record fresh from GET /branch/branches/<id>/. The request id drops a late
-  // response from a Company Code clicked earlier, so it can never overwrite the one now open.
+  // response from a Branch clicked earlier, so it can never overwrite the one now open.
   const [editLoading, setEditLoading] = useState(false);
   const editRequestRef = useRef(0);
 
@@ -283,7 +283,7 @@ export default function BranchManagement() {
   //    EmployeeListCreateView.post's department_required check).
   const applyLeaderRole = async (f: LeaderForm, branchName: string) => {
     if (f.mode === "existing") {
-      // Admin access = holding a branch-wide seat while working in this Company Code, so both are
+      // Admin access = holding a branch-wide seat while working in this Branch, so both are
       // set: the branch move (as before) and the seat, via the Org Chart's own "assign holder" call.
       const employee = leaderEmployees.find(e => e.id === f.employeeId);
       if (!employee) throw new Error(t("The selected employee could not be found. Reopen the form and try again."));
@@ -357,15 +357,15 @@ export default function BranchManagement() {
           setInviteAlert({
             type: "success",
             text: branchAdminForm.mode === "new"
-              ? (isAdd ? t("{branchName} was created and its Company Code Admin was invited by email.", { branchName }) : t("{branchName} was updated and its Company Code Admin was invited by email.", { branchName }))
-              : (isAdd ? t("{branchName} was created and its Company Code Admin was assigned.", { branchName }) : t("{branchName} was updated and its Company Code Admin was assigned.", { branchName })),
+              ? (isAdd ? t("{branchName} was created and its Branch Admin was invited by email.", { branchName }) : t("{branchName} was updated and its Branch Admin was invited by email.", { branchName }))
+              : (isAdd ? t("{branchName} was created and its Branch Admin was assigned.", { branchName }) : t("{branchName} was updated and its Branch Admin was assigned.", { branchName })),
           });
         } catch (e) {
           setInviteAlert({
             type: "warn",
             text: isAdd
-              ? t("{branchName} was created, but assigning its Company Code Admin failed: {reason} — use the Employees page instead.", { branchName, reason: (e as { message?: string })?.message ?? t("unknown error") })
-              : t("{branchName} was updated, but assigning its Company Code Admin failed: {reason} — use the Employees page instead.", { branchName, reason: (e as { message?: string })?.message ?? t("unknown error") }),
+              ? t("{branchName} was created, but assigning its Branch Admin failed: {reason} — use the Employees page instead.", { branchName, reason: (e as { message?: string })?.message ?? t("unknown error") })
+              : t("{branchName} was updated, but assigning its Branch Admin failed: {reason} — use the Employees page instead.", { branchName, reason: (e as { message?: string })?.message ?? t("unknown error") }),
           });
         }
         setBranchAdminForm(EMPTY_LEADER);
@@ -387,7 +387,7 @@ export default function BranchManagement() {
       setLeaderErrors(leaderErrs);
       // The admin section can be folded away; it opens by itself when it has a problem, and this says why Save did nothing.
       if (Object.keys(leaderErrs).length > 0) {
-        setSaveError(t("Complete the Company Code Admin details, or clear them to save without an admin."));
+        setSaveError(t("Complete the Branch Admin details, or clear them to save without an admin."));
       }
       return;
     }
@@ -451,16 +451,16 @@ export default function BranchManagement() {
     setTransferConfirm(null);
     setModalMode("edit");
     setNewCityName("");
-    // Cleared first so nothing from the previously opened Company Code shows while this one loads.
+    // Cleared first so nothing from the previously opened Branch shows while this one loads.
     setEditForm({ ...EMPTY_BRANCH_FORM, id: branch.id, branch_name: branch.branch_name });
     const requestId = ++editRequestRef.current;
     setEditLoading(true);
     loadEditDetails(branch.id, requestId);
   };
 
-  // GET the Company Code, then the admin section's options and current admin, before showing the form.
+  // GET the Branch, then the admin section's options and current admin, before showing the form.
   const loadEditDetails = async (branchId: number, requestId: number) => {
-    const loadFailed = t("Could not load this Company Code's saved details. Close the form and try again.");
+    const loadFailed = t("Could not load this Branch's saved details. Close the form and try again.");
     try {
       const res = await clientApi.get<Envelope<Branch>>(API.branches.detail(branchId));
       const saved = res.data.data;
@@ -518,14 +518,14 @@ export default function BranchManagement() {
   const gstChoiceRequired = gstOptionsForState.length > 1;
 
   if (isLoading && branches.length === 0) {
-    return <div className="p-8 text-center text-[var(--on-variant)]">{t("Loading Company Codes...")}</div>;
+    return <div className="p-8 text-center text-[var(--on-variant)]">{t("Loading Branches...")}</div>;
   }
 
   return (
     <>
       <div className="page-header">
-        <PageTitle icon="branches" title={t("Company Codes")}
-          sub={isHrAdmin ? t("Your Company Code details") : t("Manage all Company Code locations")} />
+        <PageTitle icon="branches" title={t("Branches")}
+          sub={isHrAdmin ? t("Your Branch details") : t("Manage all Branch locations")} />
         {(canEdit || canManageRegions) && (
           <div className="page-actions">
             {canManageRegions && (
@@ -555,7 +555,7 @@ export default function BranchManagement() {
                 setLeaderEmployees(options.employees);
               });
             }}>
-              <i className="ti ti-plus" /> {t("Add Company Code")}
+              <i className="ti ti-plus" /> {t("Add Branch")}
             </button>
             )}
           </div>
@@ -586,7 +586,7 @@ export default function BranchManagement() {
       <div className="stats-grid">
         <div className="stat-card">
           <div className="stat-icon si-primary"><i className="ti ti-building" /></div>
-          <div className="stat-label">{t("Total Company Codes")}</div>
+          <div className="stat-label">{t("Total Branches")}</div>
           <div className="stat-value">{stats.total_branches}</div>
         </div>
         <div className="stat-card">
@@ -601,7 +601,7 @@ export default function BranchManagement() {
         </div>
         <div className="stat-card">
           <div className="stat-icon si-warn"><i className="ti ti-building-skyscraper" /></div>
-          <div className="stat-label">{t("Active Company Codes")}</div>
+          <div className="stat-label">{t("Active Branches")}</div>
           <div className="stat-value">{stats.total_active_branches}</div>
         </div>
       </div>
@@ -621,8 +621,8 @@ export default function BranchManagement() {
       ) : (
         <div className="empty-state mb-24 card">
           <i className="ti ti-building-skyscraper" />
-          <h3>{t("No Company Codes Found")}</h3>
-          <p>{t("You haven't added any Company Codes yet.")}</p>
+          <h3>{t("No Branches Found")}</h3>
+          <p>{t("You haven't added any Branches yet.")}</p>
         </div>
       )}
 
@@ -633,7 +633,7 @@ export default function BranchManagement() {
           title={
             <>
               <i className="ti ti-building-skyscraper" style={{ marginRight: "8px" }} />
-              {modalMode === "add" ? t("Add New Company Code") : t("Edit Company Code: {name}", { name: editForm.branch_name })}
+              {modalMode === "add" ? t("Add New Branch") : t("Edit Branch: {name}", { name: editForm.branch_name })}
             </>
           }
           onClose={() => setModalMode(null)}

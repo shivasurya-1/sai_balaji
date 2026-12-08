@@ -38,7 +38,7 @@ export function TransferConfirmModal({
     >
       <p style={{ fontSize: "14px", color: "var(--on-variant)", lineHeight: 1.6, marginBottom: (state.reportsCount > 0 || state.hrForCount > 0) ? "14px" : 0 }}>
         <strong>{state.employee.full_name}</strong> {t("currently belongs to")}{" "}
-        <strong>{state.employee.branch || t("no Company Code")}</strong>{t(". This will move them to this Company Code as its Company Code Admin.")}
+        <strong>{state.employee.branch || t("no Branch")}</strong>{t(". This will move them to this Branch as its Branch Admin.")}
       </p>
       {(state.reportsCount > 0 || state.hrForCount > 0) && (
         <div className="alert alert-warn">
@@ -103,7 +103,7 @@ export function DeleteConfirmModal({
       title={
         <>
           <i className="ti ti-alert-triangle" style={{ marginRight: "8px", color: "var(--error)" }} />
-          {t("Delete Company Code?")}
+          {t("Delete Branch?")}
         </>
       }
       onClose={onClose}

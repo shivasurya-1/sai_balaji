@@ -90,7 +90,7 @@ export default function ReviewStep(props: Props) {
   if (!form.date_of_birth) blockingReasons.push(t("Date of birth"));
   if (!form.gender) blockingReasons.push(t("Gender"));
   if (!employment.employment_type) blockingReasons.push(t("Employment type"));
-  if (!employment.branch) blockingReasons.push(t("Company code"));
+  if (!employment.branch) blockingReasons.push(t("Branch"));
   if (!panNumber.trim()) blockingReasons.push(t("PAN"));
   if (!aadhaarNumber.trim()) blockingReasons.push(t("Aadhaar"));
   if (!statutory.account_holder_name.trim()) blockingReasons.push(t("Account holder name"));
@@ -198,7 +198,7 @@ export default function ReviewStep(props: Props) {
             <Row label="Grade / band" value={grade} />
             <Row label="Employment type" value={employment.employment_type} />
             <Row label="Date of joining" value={formatDateSlash(effectiveFrom)} />
-            <Row label="Work location" value={employment.work_location || t("From the Company Code address")} />
+            <Row label="Work location" value={employment.work_location || t("From the Branch address")} />
             <Row label="Annual CTC" value={employment.annual_ctc ? `₹${Number(employment.annual_ctc).toLocaleString("en-IN")}` : ""} />
           </div>
         </div>

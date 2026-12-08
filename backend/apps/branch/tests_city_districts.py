@@ -1,4 +1,4 @@
-"""The Company Code City drop-down offers every district of the state, not only the towns seeded at install."""
+"""The Branch City drop-down offers every district of the state, not only the towns seeded at install."""
 from __future__ import annotations
 
 from unittest import mock

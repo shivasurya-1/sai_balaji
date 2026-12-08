@@ -281,7 +281,7 @@ export default function WeeklyOffAssignmentTab() {
           </p>
           <div className="form-row cols-2">
             <div className="field-group">
-              <label className="field-label">{t("Company Code")}</label>
+              <label className="field-label">{t("Branch")}</label>
               <BranchFilterSelect
                 branches={branches}
                 value={unrestricted ? bulkBranch : effectiveBranch}
@@ -315,7 +315,7 @@ export default function WeeklyOffAssignmentTab() {
       {confirmBulk && (() => {
         const scopeBranch = unrestricted ? (bulkBranch || null) : effectiveBranch;
         const scopeParts = [
-          scopeBranch ? t("Company Code {name}", { name: branches.find(b => String(b.id) === bulkBranch)?.branch_name ?? scopeBranch }) : null,
+          scopeBranch ? t("Branch {name}", { name: branches.find(b => String(b.id) === bulkBranch)?.branch_name ?? scopeBranch }) : null,
           bulkDept ? t("Department {name}", { name: bulkDept }) : null,
         ].filter(Boolean);
         const scopeText = scopeParts.length > 0 ? scopeParts.join(", ") : t("every active employee (no branch/department filter)");

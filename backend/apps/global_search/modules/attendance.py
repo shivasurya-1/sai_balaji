@@ -31,7 +31,7 @@ ATTENDANCE = register(SearchModule(
     fields=(
         FieldSpec('employee_name', 'Employee', f.TEXT, 'employee__full_name', searchable=True),
         FieldSpec('employee_id', 'Employee ID', f.TEXT, 'employee__employee_id', searchable=True),
-        FieldSpec('branch', 'Company code', f.TEXT, 'employee__branch'),
+        FieldSpec('branch', 'Branch', f.TEXT, 'employee__branch'),
         FieldSpec('department', 'Department', f.TEXT, 'employee__department'),
         FieldSpec('date', 'Date', f.DATE, 'date'),
         FieldSpec('status', 'Status', f.CHOICE, 'status', choices=choices_of(AttendanceRecord, 'status')),

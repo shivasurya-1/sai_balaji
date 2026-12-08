@@ -342,9 +342,9 @@ def _build_ecr_pdf(cycle: PayrollCycle, rows: list, challan: dict | None = None)
     styles = getSampleStyleSheet()
     period_label = cycle.cycle_start.strftime('%B %Y') if cycle.cycle_start else ''
     try:
-        branch_label = cycle.branch.branch_name if cycle.branch_id else 'All Company Codes'
+        branch_label = cycle.branch.branch_name if cycle.branch_id else 'All Branches'
     except Exception:
-        branch_label = 'All Company Codes'
+        branch_label = 'All Branches'
 
     headers = [
         'Sr No', 'Employee Name', 'UAN', 'Employee Name\nas per Aadhar',
@@ -390,7 +390,7 @@ def _build_ecr_pdf(cycle: PayrollCycle, rows: list, challan: dict | None = None)
 
     story = [
         Paragraph(f'ECR (Electronic Challan-cum-Return) — {period_label}', styles['Heading2']),
-        Paragraph(f'Company Code: {branch_label}', styles['Normal']),
+        Paragraph(f'Branch: {branch_label}', styles['Normal']),
         Spacer(1, 10),
         table,
     ]

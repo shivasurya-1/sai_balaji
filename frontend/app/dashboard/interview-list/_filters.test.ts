@@ -14,7 +14,7 @@ describe("interview list helpers", () => {
     const cards = buildStatCards(stats)
     expect(cards.map(card => [card.key, card.value])).toEqual([["", 10], ["pending", 4], ["selected", 3], ["rejected", 1]])
     expect(cards[1].sub).toBe("40% of all candidates")
-    expect(cards[0].sub).toBe("Across all company codes")
+    expect(cards[0].sub).toBe("Across all branches")
     expect(buildStatCards(stats, "Hyderabad")[0].sub).toBe("In Hyderabad")
   })
 

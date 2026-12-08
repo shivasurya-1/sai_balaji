@@ -77,7 +77,7 @@ class BranchSerializer(serializers.ModelSerializer):
         if value is not None:
             value = value.strip()
         if not value:
-            raise serializers.ValidationError('Company Code address is required.')
+            raise serializers.ValidationError('Branch address is required.')
         if len(value) > 500:
             raise serializers.ValidationError('Address must be 500 characters or fewer.')
         return value
@@ -100,12 +100,12 @@ class BranchSerializer(serializers.ModelSerializer):
     def validate_branch_name(self, value: str) -> str:
         value = value.strip()
         if not value:
-            raise serializers.ValidationError('Company Code name must not be blank.')
+            raise serializers.ValidationError('Branch name must not be blank.')
         if len(value) > 200:
-            raise serializers.ValidationError('Company Code name must be under 200 characters.')
+            raise serializers.ValidationError('Branch name must be under 200 characters.')
         if not _BRANCH_NAME_RE.match(value):
             raise serializers.ValidationError(
-                'Company Code name may only contain letters, numbers, spaces, & - and . characters.'
+                'Branch name may only contain letters, numbers, spaces, & - and . characters.'
             )
         # Employees are matched to a branch by its NAME in many places, so two branches sharing a name make every
         # one of those matches ambiguous (and showed up as "duplicate branches"). An unchanged name on an existing
@@ -114,8 +114,8 @@ class BranchSerializer(serializers.ModelSerializer):
             clash = Branch.objects.filter(branch_name__iexact=value).first()
             if clash is not None:
                 raise serializers.ValidationError(
-                    f'A Company Code named "{clash.branch_name}" already exists ({clash.branch_code}). '
-                    'To change it, edit that Company Code instead of adding a new one.'
+                    f'A Branch named "{clash.branch_name}" already exists ({clash.branch_code}). '
+                    'To change it, edit that Branch instead of adding a new one.'
                 )
         return value
 

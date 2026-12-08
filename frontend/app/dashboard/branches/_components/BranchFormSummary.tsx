@@ -1,6 +1,6 @@
 "use client";
 
-// A slim line above the steps: the Company Code as it will be named, so the person always sees what they are building.
+// A slim line above the steps: the Branch as it will be named, so the person always sees what they are building.
 
 import { useT } from "@/hooks/useI18n";
 import type { BranchForm } from "./_data";
@@ -16,8 +16,8 @@ export default function BranchFormSummary({ form, placeLabel, codeLoading }: Pro
   const t = useT();
   const hasCode = !!form.branch_code && !codeLoading;
   return (
-    <div role="status" aria-label={t("Company Code summary")} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", marginBottom: 20, borderRadius: 12, background: "var(--bg-low)", border: "1px solid var(--outline-v)" }}>
-      <span aria-label={t("Company Code preview")} style={{
+    <div role="status" aria-label={t("Branch summary")} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", marginBottom: 20, borderRadius: 12, background: "var(--bg-low)", border: "1px solid var(--outline-v)" }}>
+      <span aria-label={t("Branch Code preview")} style={{
         minWidth: 56, textAlign: "center", padding: "5px 10px", borderRadius: 8, fontFamily: "monospace", fontWeight: 800, letterSpacing: ".08em", fontSize: 14,
         background: hasCode ? "var(--primary)" : "var(--surface)", color: hasCode ? "#fff" : "var(--outline)", border: hasCode ? "none" : "1px dashed var(--outline-v)",
       }}>
@@ -25,7 +25,7 @@ export default function BranchFormSummary({ form, placeLabel, codeLoading }: Pro
       </span>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: form.branch_name ? "var(--on-bg)" : "var(--outline)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {form.branch_name || t("New Company Code")}
+          {form.branch_name || t("New Branch")}
         </div>
         <div style={{ fontSize: 12, color: "var(--on-variant)" }}>{placeLabel || t("Location not chosen yet")}</div>
       </div>

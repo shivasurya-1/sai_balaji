@@ -19,7 +19,7 @@ export default function SalarySetupTable({ rows, onEdit }: Props) {
           <tr>
             <th>{t("Employee")}</th>
             <th>{t("Org Unit")}</th>
-            <th>{t("Company Code")}</th>
+            <th>{t("Branch")}</th>
             <th style={{ textAlign: "right" }}>{t("Annual CTC")}</th>
             <th style={{ textAlign: "right" }}>{t("Monthly CTC")}</th>
             <th>{t("Effective From")}</th>

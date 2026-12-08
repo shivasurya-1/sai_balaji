@@ -238,9 +238,9 @@ export default function HolidayCalendarPage() {
           <SearchableSelect
             value={fBranch} onChange={v => { setFBranch(v); setPage(1); }}
             inputClassName="text-sm border border-[var(--outline-v)] rounded-lg px-3 py-2 bg-[var(--surface)] outline-none focus:border-[var(--primary)] text-[var(--on-bg)] cursor-pointer"
-            placeholder={t("All Company Codes")}
+            placeholder={t("All Branches")}
             options={[
-              { value: "All Branches", label: t("All Company Codes") },
+              { value: "All Branches", label: t("All Branches") },
               ...branches.map(b => ({ value: b.branch_name, label: b.branch_name })),
             ]}
           />

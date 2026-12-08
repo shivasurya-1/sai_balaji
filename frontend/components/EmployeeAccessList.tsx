@@ -102,7 +102,7 @@ export default function EmployeeAccessList({ onSelect }: Props) {
             <tr className="border-b border-[var(--outline-v)] text-left text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--on-variant)]" style={{ background: "var(--bg-low)" }}>
               <th className="px-4 py-3">{t("Employee")}</th>
               <th className="px-3 py-3">{t("Position")}</th>
-              <th className="px-3 py-3">{t("Company code")}</th>
+              <th className="px-3 py-3">{t("Branch")}</th>
               <th className="px-3 py-3">{t("Permissions")}</th>
               <th className="px-3 py-3 text-right">{t("Extra")}</th>
               <th className="px-3 py-3" />

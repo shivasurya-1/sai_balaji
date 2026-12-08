@@ -128,12 +128,12 @@ export default function HolidayFormModal({ mode, editing, branches, onClose, onS
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Applicable Company Code")}</label>
+            <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Applicable Branch")}</label>
             <SearchableSelect
               inputClassName={INPUT}
               value={form.branch === null ? "" : String(form.branch)}
               onChange={v => { setField("branch", v === "" ? null : Number(v)); if (v !== "") setField("state", null); }}
-              placeholder={t("All Company Codes")}
+              placeholder={t("All Branches")}
               options={branches.map(b => ({ value: String(b.id), label: b.branch_name }))}
             />
           </div>

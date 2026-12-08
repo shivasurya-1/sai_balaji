@@ -50,15 +50,15 @@ describe("one screen", () => {
     render(<Harness />);
     for (const heading of ["Where is it?", "Name and address", "Office settings"]) expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
     expect(screen.getByLabelText(/State\/Region/)).toBeTruthy();
-    expect(screen.getByLabelText(/Company Code Name/)).toBeTruthy();
+    expect(screen.getByLabelText(/Branch Name/)).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Active" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Next|Back/ })).toBeNull();
   });
 
   it("keeps the two optional parts folded, each saying what is set", () => {
     render(<Harness />);
-    expect(optionalRow(/Company Code Admin/).getAttribute("aria-expanded")).toBe("false");
-    expect(optionalRow(/Company Code Admin/).textContent).toContain("Not assigned");
+    expect(optionalRow(/Branch Admin/).getAttribute("aria-expanded")).toBe("false");
+    expect(optionalRow(/Branch Admin/).textContent).toContain("Not assigned");
     expect(optionalRow(/Attendance area/).getAttribute("aria-expanded")).toBe("false");
     expect(optionalRow(/Attendance area/).textContent).toContain("Off: people can punch in from anywhere");
     expect(screen.queryByTestId("leader-fields")).toBeNull();
@@ -67,9 +67,9 @@ describe("one screen", () => {
 
   it("opens and closes an optional part when its row is clicked", () => {
     render(<Harness />);
-    fireEvent.click(optionalRow(/Company Code Admin/));
+    fireEvent.click(optionalRow(/Branch Admin/));
     expect(screen.getByTestId("leader-fields")).toBeTruthy();
-    fireEvent.click(optionalRow(/Company Code Admin/));
+    fireEvent.click(optionalRow(/Branch Admin/));
     expect(screen.queryByTestId("leader-fields")).toBeNull();
   });
 });
@@ -91,17 +91,17 @@ describe("optional parts open by themselves when they have something to show", (
 
   it("an admin error opens the admin row; a current admin opens it and is named", () => {
     const { unmount } = render(<Harness admin={{ errors: { branchAdmin_email: "Enter a valid email" } }} />);
-    expect(optionalRow(/Company Code Admin/).getAttribute("aria-expanded")).toBe("true");
+    expect(optionalRow(/Branch Admin/).getAttribute("aria-expanded")).toBe("true");
     unmount();
     const currentAdmin = { employee: { id: "E1", uuid: "u1", employee_id: "E1", full_name: "Asha Rao", email: "a@x.com", branch: "Mulugu" }, positionId: "p1", positionTitle: "Branch Head" };
     render(<Harness admin={{ currentAdmin }} />);
-    expect(optionalRow(/Company Code Admin/).textContent).toContain("Current admin: Asha Rao");
-    expect(optionalRow(/Company Code Admin/).getAttribute("aria-expanded")).toBe("true");
+    expect(optionalRow(/Branch Admin/).textContent).toContain("Current admin: Asha Rao");
+    expect(optionalRow(/Branch Admin/).getAttribute("aria-expanded")).toBe("true");
   });
 
   it("someone chosen as the new admin is announced in the row", () => {
     render(<Harness admin={{ form: { ...EMPTY_LEADER, name: "New Person", email: "n@x.com" } }} />);
-    expect(optionalRow(/Company Code Admin/).textContent).toContain("A new person will be invited when you save");
+    expect(optionalRow(/Branch Admin/).textContent).toContain("A new person will be invited when you save");
   });
 });
 
@@ -129,18 +129,18 @@ describe("Where is it", () => {
 
   it("the summary line shows the code, the name and the place", () => {
     render(<Harness initial={{ ...EMPTY_BRANCH_FORM, state: "1", city: "10", branch_code: "MUL", branch_name: "Mulugu" }} />);
-    expect(screen.getByLabelText("Company Code preview").textContent).toBe("MUL");
-    expect(screen.getByRole("status", { name: "Company Code summary" }).textContent).toContain("Mulugu, Telangana");
+    expect(screen.getByLabelText("Branch Code preview").textContent).toBe("MUL");
+    expect(screen.getByRole("status", { name: "Branch summary" }).textContent).toContain("Mulugu, Telangana");
   });
 });
 
 describe("Name and address, Office settings", () => {
   it("the company name keeps only the allowed characters, and the code box is read-only", () => {
     render(<Harness initial={{ ...EMPTY_BRANCH_FORM, branch_code: "MUL" }} />);
-    const name = screen.getByLabelText(/Company Code Name/) as HTMLInputElement;
+    const name = screen.getByLabelText(/Branch Name/) as HTMLInputElement;
     fireEvent.change(name, { target: { value: "Mulugu @ HQ!" } });
     expect(name.value).toBe("Mulugu  HQ");
-    expect((screen.getByLabelText("Company Code") as HTMLInputElement).readOnly).toBe(true);
+    expect((screen.getByLabelText("Branch Code") as HTMLInputElement).readOnly).toBe(true);
   });
 
   it("the status switch, Headquarter and Metro change the form", () => {
