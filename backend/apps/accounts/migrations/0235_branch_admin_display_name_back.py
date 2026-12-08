@@ -1,23 +1,7 @@
-# Sai Balaji calls these "Branches", not "Company Codes": undo migration 0135's display-name change.
-# Label only. Matched by can_manage_branch=True and the exact seeded name, so a role the company renamed itself is left alone.
+# Intentionally does nothing. It once tried to rename the "Company Code Admin" role back to "Branch Admin",
+# but the Role model was deleted in 0196_remove_roles, so there is nothing left to rename.
+# Kept so the migration graph stays the same on databases that already list it.
 from django.db import migrations
-
-OLD_DISPLAY_NAME = 'Company Code Admin'
-NEW_DISPLAY_NAME = 'Branch Admin'
-
-
-def rename_forward(apps, schema_editor):
-    Role = apps.get_model('accounts', 'Role')
-    Role.objects.using(schema_editor.connection.alias).filter(
-        can_manage_branch=True, display_name=OLD_DISPLAY_NAME,
-    ).update(display_name=NEW_DISPLAY_NAME)
-
-
-def rename_backward(apps, schema_editor):
-    Role = apps.get_model('accounts', 'Role')
-    Role.objects.using(schema_editor.connection.alias).filter(
-        can_manage_branch=True, display_name=NEW_DISPLAY_NAME,
-    ).update(display_name=OLD_DISPLAY_NAME)
 
 
 class Migration(migrations.Migration):
@@ -26,6 +10,4 @@ class Migration(migrations.Migration):
         ('accounts', '0234_probation_end_override'),
     ]
 
-    operations = [
-        migrations.RunPython(rename_forward, rename_backward),
-    ]
+    operations = [migrations.RunPython(migrations.RunPython.noop, migrations.RunPython.noop)]
