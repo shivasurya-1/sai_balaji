@@ -76,8 +76,6 @@ from apps.accounts.views import (
     MyApprovalsView,
     EmployeeBulkImportView,
     EmployeeCodeSettingsView,
-    EmployeeCodeSeriesListView,
-    EmployeeCodeSeriesDetailView,
     EmployeeBankChangeReviewView,
     EmployeeEditDraftView,
     EmployeeEditDraftResumeView,
@@ -180,6 +178,8 @@ from apps.accounts.views_pincode import PincodeLookupView, PincodesInDistrictVie
 from apps.accounts.views_location import CountryListView, DistrictListView, StateListView
 from apps.accounts.views_ifsc import IfscLookupView
 from apps.accounts.views.designations import DesignationDetailView, DesignationListCreateView
+from apps.accounts.views.onboarding_requirements import OnboardingRequirementSettingsView
+from apps.accounts.views.employee_id_ranges import EmployeeCodeSeriesDetailView, EmployeeCodeSeriesListView
 
 urlpatterns = [
     # Auth
@@ -280,6 +280,7 @@ urlpatterns = [
         EducationExperienceFieldConfigView.as_view(), name='education-experience-field-config-detail',
     ),
     path('onboarding/sections/',                     OnboardingSectionPublicView.as_view(),     name='onboarding-sections-public'),
+    path('onboarding/requirements/',                 OnboardingRequirementSettingsView.as_view(), name='onboarding-requirements'),
     path('onboarding/document-type-config/',         DocumentTypeConfigPublicView.as_view(), name='onboarding-document-type-config'),
 
 
@@ -381,7 +382,7 @@ urlpatterns = [
     path('settings/company/directors/<uuid:pk>/',          CompanyDirectorDetailView.as_view(),            name='company-director-detail'),
     path('settings/employee-code/',    EmployeeCodeSettingsView.as_view(),   name='employee-code-settings'),
     path('settings/employee-code/series/', EmployeeCodeSeriesListView.as_view(), name='employee-code-series-list'),
-    path('settings/employee-code/series/<str:employment_type>/', EmployeeCodeSeriesDetailView.as_view(), name='employee-code-series-detail'),
+    path('settings/employee-code/series/<str:key>/', EmployeeCodeSeriesDetailView.as_view(), name='employee-code-series-detail'),
     path('settings/permission-templates/',           PermissionTemplateListCreateView.as_view(), name='permission-template-list'),
     path('settings/permission-templates/<uuid:pk>/', PermissionTemplateDetailView.as_view(),     name='permission-template-detail'),
     path('settings/permission-templates/<uuid:pk>/apply/', PermissionTemplateApplyView.as_view(), name='permission-template-apply'),

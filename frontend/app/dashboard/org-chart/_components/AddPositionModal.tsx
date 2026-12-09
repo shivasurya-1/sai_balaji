@@ -7,6 +7,8 @@ import Modal from "@/components/Modal";
 import { useT } from "@/hooks/useI18n";
 import ToggleSwitch from "@/components/ToggleSwitch";
 import SearchableSelect from "@/components/SearchableSelect";
+import { useDesignations } from "@/hooks/useDesignations";
+import DesignationSelect from "./DesignationSelect";
 import type { JobTemplate, OrgUnit, Position, PositionPayload } from "@/types/orgStructure";
 import type { BranchOption } from "./OrgStructureClient";
 
@@ -27,6 +29,8 @@ export default function AddPositionModal({ unit, jobs, branches, hasChief, onClo
   const t = useT();
   const [title, setTitle]       = useState("");
   const [jobTemplate, setJobTemplate] = useState("");
+  const [designation, setDesignation] = useState("");
+  const { designations } = useDesignations();
   const [grade, setGrade]       = useState("");
   const [branch, setBranch]     = useState("");
   const [isChief, setIsChief]   = useState(!hasChief);
@@ -40,7 +44,7 @@ export default function AddPositionModal({ unit, jobs, branches, hasChief, onClo
     setIsSubmitting(true);
     setSubmitError(null);
     const payload: PositionPayload = {
-      org_unit: unit.id, job_template: jobTemplate || null,
+      org_unit: unit.id, job_template: jobTemplate || null, designation_ref: designation || null,
       title: title.trim(), grade: grade.trim().toUpperCase(), is_chief: isChief,
       branch: branch ? Number(branch) : null,
     };
@@ -87,6 +91,16 @@ export default function AddPositionModal({ unit, jobs, branches, hasChief, onClo
         />
         {titleError && <p className="field-error-msg">{titleError}</p>}
       </div>
+
+      <DesignationSelect
+        value={designation}
+        onChange={id => {
+          setDesignation(id);
+          // A seat is usually named after its designation; fill the title when it is still empty.
+          const picked = designations.find(d => d.id === id);
+          if (picked && !title.trim()) { setTitle(picked.name); setTitleError(null); }
+        }}
+      />
 
       <div className="field-group mb-16">
         <label className="field-label">{t("Job Template")}</label>

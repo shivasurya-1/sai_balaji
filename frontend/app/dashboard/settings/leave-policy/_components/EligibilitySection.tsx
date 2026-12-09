@@ -4,7 +4,8 @@ import { useT } from "@/hooks/useI18n";
 import { useFetch } from "@/hooks/useFetch";
 import { API } from "@/lib/api/endpoints";
 import { MultiCheckRow, type PolicyRuleFields } from "./LeavePoliciesTab";
-import type { JobTemplate, OrgUnit } from "@/types/orgStructure";
+import type { OrgUnit } from "@/types/orgStructure";
+import { designationNameOptions, useDesignations } from "@/hooks/useDesignations";
 import { EMPLOYMENT_TYPES } from "@/lib/employmentType";
 
 interface BranchOption      { id: number; branch_name: string }
@@ -39,20 +40,20 @@ export default function EligibilitySection({ rules, setField }: Props) {
   const t = useT();
   const { data: branchData } = useFetch<BranchOption[] | { results: BranchOption[] }>(`${API.branches.list}?page_size=100`);
   const { data: unitData }   = useFetch<OrgUnit[] | { results: OrgUnit[] }>(`${API.orgStructure.units.list}?page_size=200`);
-  const { data: jobData }    = useFetch<JobTemplate[] | { results: JobTemplate[] }>(API.orgStructure.jobTemplates.list);
+  const { designations: designationList } = useDesignations();
 
   const branches     = Array.isArray(branchData) ? branchData : (branchData?.results ?? []);
   // "Departments" here means org units marked as representing a real
   // department (OrgUnit.is_department_level) — Department itself is
-  // retired. "Designations" sources from JobTemplate, the closest
-  // remaining equivalent to a reusable, named title list.
+  // retired. "Designations" come from the master list (Org chart → Designations),
+  // the same names positions give their holders.
   const departments  = (Array.isArray(unitData) ? unitData : (unitData?.results ?? [])).filter(u => u.is_department_level);
-  const designations = (Array.isArray(jobData) ? jobData : (jobData?.results ?? [])).filter(j => j.is_active);
+  const designationNames = designationNameOptions(designationList, rules.applicable_designations);
 
   const groups: { key: EligibilityListKey; options: string[] }[] = [
     { key: "applicable_branches",         options: branches.map(b => b.branch_name) },
     { key: "applicable_departments",      options: departments.map(d => d.name) },
-    { key: "applicable_designations",     options: designations.map(d => d.name) },
+    { key: "applicable_designations",     options: designationNames },
     { key: "applicable_employment_types", options: EMPLOYMENT_TYPE_OPTIONS },
   ];
   const eligibleGroups = groups.filter(g => g.options.length > 0);
@@ -99,7 +100,7 @@ export default function EligibilitySection({ rules, setField }: Props) {
           />
           <MultiCheckRow
             label={t("Designations")}
-            options={designations.map(d => d.name)}
+            options={designationNames}
             selected={rules.applicable_designations}
             onChange={v => setField("applicable_designations", v)}
           />

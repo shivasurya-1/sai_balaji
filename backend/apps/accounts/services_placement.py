@@ -101,6 +101,15 @@ def org_unit_name_for(employee: 'User') -> str:
     return org_unit_names_for([employee.pk]).get(employee.pk) or employee.department or ''
 
 
+def position_designation(position: 'Position') -> str:
+    """The designation a seat gives whoever holds it: its Designation from the master list (Org chart → Designations)
+    when one is chosen, else the job template's name, else the seat's title. Payslips, reports, letters and search keep
+    reading the employee's designation text, so they show the master name without changes of their own."""
+    if position.designation_ref_id:
+        return position.designation_ref.name
+    return position.job_template.name if position.job_template_id else position.title
+
+
 def sync_from_position(position: 'Position', *, force: bool = False, as_of=None) -> None:
     """Push the Position's effective title onto its current holder's (as of
     today, via the current Placement) User.designation, and the nearest
@@ -131,7 +140,7 @@ def sync_from_position(position: 'Position', *, force: bool = False, as_of=None)
     update_fields = []
 
     if force or holder.designation_synced_from_position:
-        effective_title = position.job_template.name if position.job_template_id else position.title
+        effective_title = position_designation(position)
         if holder.designation != effective_title or not holder.designation_synced_from_position:
             holder.designation = effective_title
             holder.designation_synced_from_position = True
@@ -146,6 +155,16 @@ def sync_from_position(position: 'Position', *, force: bool = False, as_of=None)
 
     if update_fields:
         holder.save(update_fields=[*update_fields, 'updated_at'])
+
+
+def resync_designation_holders(designation) -> int:
+    """After a Designation is renamed, refresh the designation text of everyone seated in a position that uses it.
+    Holders whose designation was corrected by hand (designation_synced_from_position=False) keep their text.
+    Returns how many positions were checked."""
+    positions = list(designation.positions.select_related('job_template', 'designation_ref'))
+    for position in positions:
+        sync_from_position(position)
+    return len(positions)
 
 
 def vacate_employee(employee: 'User') -> None:

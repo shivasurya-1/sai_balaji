@@ -26,7 +26,7 @@ afterEach(() => cleanup())
 describe("PermissionTemplatesPanel", () => {
   it("shows the summary numbers and a card per template with what it grants", () => {
     render(<PermissionTemplatesPanel catalogue={catalogue} canEdit />)
-    expect(screen.getByText("Empty templates")).toBeTruthy()
+    expect(screen.getByText("Empty roles")).toBeTruthy()
     expect(screen.getByText("Applied to 2 positions")).toBeTruthy()
     expect(screen.getByText("1 sensitive")).toBeTruthy()
     expect(screen.getByText("Empty: grants nothing")).toBeTruthy()
@@ -37,8 +37,8 @@ describe("PermissionTemplatesPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Empty/ }))
     expect(screen.queryByText("Runs a team")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: /^All/ }))
-    fireEvent.change(screen.getByLabelText("Search templates"), { target: { value: "zzz" } })
-    expect(screen.getByText(/No template matches/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("Search roles"), { target: { value: "zzz" } })
+    expect(screen.getByText(/No role matches/)).toBeTruthy()
   })
 
   it("expands the details of a template", () => {
@@ -57,6 +57,6 @@ describe("PermissionTemplatesPanel", () => {
   it("hides edit actions without permission", () => {
     render(<PermissionTemplatesPanel catalogue={catalogue} canEdit={false} />)
     expect(screen.queryByRole("button", { name: /Duplicate/ })).toBeNull()
-    expect(screen.queryByRole("button", { name: /New template/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: /New role/ })).toBeNull()
   })
 })

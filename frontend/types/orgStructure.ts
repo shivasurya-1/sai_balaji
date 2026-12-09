@@ -48,6 +48,9 @@ export interface Position {
   org_unit_name:       string;
   job_template:        string | null;
   job_template_name:   string | null;
+  /** The seat's Designation from the master list; its holder's designation follows it. Null = falls back to job template / title. */
+  designation_ref?:    string | null;
+  designation_name?:   string | null;
   title:               string;
   grade:               string;
   can_manage_team?:   boolean;
@@ -114,9 +117,18 @@ export interface OrgUnitPayload {
   cost_center: string;
 }
 
+/** One entry of the master designation list (Org chart → Designations). */
+export interface Designation {
+  id:        string;
+  code:      string;
+  name:      string;
+  is_active: boolean;
+}
+
 export interface PositionPayload {
   org_unit:     string;
   job_template: string | null;
+  designation_ref?: string | null;
   title:        string;
   grade:        string;
   is_chief:     boolean;

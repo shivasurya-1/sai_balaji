@@ -476,7 +476,7 @@ class OrgOverviewView(APIView):
 
 
 _POSITION_PREFETCH = ('placements__employee',)
-_POSITION_SELECT = ('org_unit', 'org_unit__parent', 'job_template', 'branch')
+_POSITION_SELECT = ('org_unit', 'org_unit__parent', 'job_template', 'branch', 'designation_ref')
 
 
 class PositionListCreateView(APIView):

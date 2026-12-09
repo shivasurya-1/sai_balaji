@@ -3,7 +3,14 @@ import { tr } from "@/lib/i18n/tr";
 // Types, rules, colours and totals for the Employee ID Ranges screen, kept apart so they can be tested alone.
 
 export interface SeriesRow {
+  id:                      number;
   employment_type:         string;
+  /** Optional label HR gave the range, e.g. "Interns 2027". */
+  name:                    string;
+  /** An inactive range issues no new IDs; the ones it issued stay valid. */
+  is_active:               boolean;
+  /** Has issued at least one ID, so it can be deactivated but never deleted. */
+  has_issued_ids:          boolean;
   employment_type_display: string;
   range_start:              number;
   range_end:                number;
@@ -58,15 +65,23 @@ export function usageColour(usagePercent: number, isExhausted: boolean): string 
 /** How many more IDs can still be issued from this range. */
 export const idsLeft = (row: NumberDraft): number => Math.max(row.range_end - row.next_sequence + 1, 0);
 
+/** Key for a range in drafts, overlap checks and the map (a worker type can have several ranges). */
+export const rangeKey = (row: Pick<SeriesRow, "id">): string => String(row.id);
+
+/** "Permanent", or "Permanent · Interns 2027" when the range has a name. */
+export const rangeLabel = (row: Pick<SeriesRow, "employment_type_display" | "name">): string =>
+  row.name ? `${row.employment_type_display} · ${row.name}` : row.employment_type_display;
+
 export function summarise(rows: SeriesRow[]) {
+  const active = rows.filter(row => row.is_active);
   return {
-    types: rows.length,
-    idsLeft: rows.reduce((sum, row) => sum + idsLeft(row), 0),
-    nearing: rows.filter(row => healthOf(row.usage_percent, row.is_exhausted) !== "healthy").length,
+    types: new Set(rows.map(row => row.employment_type)).size,
+    idsLeft: active.reduce((sum, row) => sum + idsLeft(row), 0),
+    nearing: active.filter(row => healthOf(row.usage_percent, row.is_exhausted) !== "healthy").length,
   };
 }
 
-/** The worker types whose ranges overlap another type's range (an ID could then belong to two types). Uses the numbers as they are being typed. */
+/** The ranges (by rangeKey) that overlap another range, of any type (an ID could then belong to two). Uses the numbers as they are being typed. */
 export function findOverlaps(ranges: { type: string; start: number; end: number }[]): Set<string> {
   const clashing = new Set<string>();
   for (let first = 0; first < ranges.length; first += 1) {
@@ -83,7 +98,7 @@ export type SortDirection = "asc" | "desc";
 
 export function sortRows(rows: SeriesRow[], key: SortKey, direction: SortDirection): SeriesRow[] {
   const sign = direction === "asc" ? 1 : -1;
-  const value = (row: SeriesRow): number | string => key === "name" ? row.employment_type_display.toLowerCase() : key === "usage" ? row.usage_percent : row.range_start;
+  const value = (row: SeriesRow): number | string => key === "name" ? rangeLabel(row).toLowerCase() : key === "usage" ? row.usage_percent : row.range_start;
   return [...rows].sort((a, b) => {
     const left = value(a), right = value(b);
     return (left < right ? -1 : left > right ? 1 : 0) * sign;

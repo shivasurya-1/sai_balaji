@@ -8,6 +8,8 @@ import { getStoredUser, setOnboardingStatus, clearAuth } from "@/lib/auth";
 import { useHrContact } from "@/hooks/useHrContact";
 import { useT } from "@/hooks/useI18n";
 import { tr } from "@/lib/i18n/tr";
+import { useOnboardingRequirements } from "@/hooks/useOnboardingRequirements";
+import { startedEducation } from "@/lib/onboardingRequirements";
 import HrContactNote from "@/components/HrContactNote";
 import BrandLogo from "@/components/BrandLogo";
 import FaceRegistrationModal from "@/components/FaceRegistrationModal";
@@ -33,6 +35,7 @@ import { todayDateString } from "@/lib/candidateValidation";
 
 export default function OnboardingPage() {
   const t = useT();
+  const requirements = useOnboardingRequirements();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const [tab,       setTab]       = useState(0);
@@ -187,11 +190,14 @@ export default function OnboardingPage() {
   // button. Deletes first (removed entries), then creates/updates whatever
   // remains, so a removed-then-re-added entry never collides with itself.
   async function saveEducationEntries(): Promise<boolean> {
-    if (!educationEntries.some(e => e.institution.trim())) {
+    // Untouched blank rows are not entries: they are neither checked nor saved. "At least one" applies only when
+    // Settings → Onboarding fields → Education & Experience switches it on.
+    const entries = startedEducation(educationEntries);
+    if (requirements.education_entry_required && !entries.some(e => e.institution.trim())) {
       setEducationErr(t("Please add at least one education entry (with an institution) before continuing."));
       return false;
     }
-    for (const entry of educationEntries) {
+    for (const entry of entries) {
       if (!entry.level) {
         setEducationErr(t("Select an education type for every entry."));
         return false;
@@ -209,7 +215,7 @@ export default function OnboardingPage() {
       deletedEducationIdsRef.current.clear();
 
       const saved: EducationEntry[] = [];
-      for (const entry of educationEntries) {
+      for (const entry of entries) {
         const payload = {
           level: entry.level,
           custom_level_label: entry.custom_level_label,
@@ -1153,6 +1159,7 @@ export default function OnboardingPage() {
           )}
           {steps[tab].kind === "education" && (
             <EducationChecklist
+              atLeastOneRequired={requirements.education_entry_required}
               entries={educationEntries}
               fieldConfig={eduExpFieldConfig.education}
               onAdd={handleAddEducation}

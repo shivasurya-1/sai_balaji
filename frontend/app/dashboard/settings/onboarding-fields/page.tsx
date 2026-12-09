@@ -16,6 +16,7 @@ import DocumentTypeConfigTable from "./_components/DocumentTypeConfigTable";
 import AddDocumentTypeModal from "./_components/AddDocumentTypeModal";
 import EducationExperienceFieldConfigTable from "./_components/EducationExperienceFieldConfigTable";
 import { confirmDialog } from "@/components/DialogProvider";
+import OnboardingRequirementSwitch from "./_components/OnboardingRequirementSwitch";
 
 // Steps 0-3 are OnboardingFieldConfig (built-in); DOCUMENTS_STEP is a UI-only
 // sentinel for the last tab, backed by the separate DocumentTypeConfig model.
@@ -40,6 +41,10 @@ const BUILTIN_TABS: { step: number; label: string; icon: string }[] = [
   { step: 3, label: ONBOARDING_STEP_LABELS[3], icon: "ti-phone" },
 ];
 const EDUCATION_EXPERIENCE_TAB = { step: EDUCATION_EXPERIENCE_STEP, label: "Education & Experience", icon: "ti-school" };
+// Employment (the Hire wizard's own step, e.g. Annual fixed CTC): UI-only sentinel like the two above. Its rules live in
+// OnboardingRequirementSettings, not OnboardingFieldConfig, because they are not employee-profile columns.
+const EMPLOYMENT_STEP = -3;
+const EMPLOYMENT_TAB = { step: EMPLOYMENT_STEP, label: "Employment", icon: "ti-briefcase" };
 const DOCUMENTS_TAB = { step: DOCUMENTS_STEP, label: "Documents", icon: "ti-files" };
 
 interface Tab { step: number; label: string; icon: string; section?: OnboardingSection }
@@ -67,7 +72,7 @@ function buildTabs(sections: OnboardingSection[]): Tab[] {
   // builtinTabs is [Personal, Bank, Emergency] (in that order, per
   // BUILTIN_TABS above) — Education & Experience is inserted right after
   // Personal to roughly match where it always sat before.
-  return [builtinTabs[0], EDUCATION_EXPERIENCE_TAB, ...builtinTabs.slice(1), ...customTabs, DOCUMENTS_TAB];
+  return [builtinTabs[0], EMPLOYMENT_TAB, EDUCATION_EXPERIENCE_TAB, ...builtinTabs.slice(1), ...customTabs, DOCUMENTS_TAB];
 }
 
 export default function OnboardingFieldsPage() {
@@ -90,6 +95,7 @@ export default function OnboardingFieldsPage() {
   const activeTab = tabs.find(tab => tab.step === step) ?? tabs[0];
   const isDocumentsTab = step === DOCUMENTS_STEP;
   const isEducationExperienceTab = step === EDUCATION_EXPERIENCE_STEP;
+  const isEmploymentTab = step === EMPLOYMENT_STEP;
   const list = fields ?? [];
   const stepFields = list.filter(f => f.step === step).sort((a, b) => a.order - b.order);
   const sortedDocTypes = (docTypes ?? []).slice().sort((a, b) => a.order - b.order);
@@ -173,7 +179,7 @@ export default function OnboardingFieldsPage() {
           <div className="card-title">
             <i className={`ti ${activeTab.icon}`} /> {t(activeTab.label)}
           </div>
-          {canEdit && !isEducationExperienceTab && (
+          {canEdit && !isEducationExperienceTab && !isEmploymentTab && (
             <button className="btn btn-filled btn-sm" onClick={() => setShowAddModal(true)}>
               <i className="ti ti-plus" /> {isDocumentsTab ? t("Add Document Type") : t("Add Custom Field")}
             </button>
@@ -190,6 +196,17 @@ export default function OnboardingFieldsPage() {
           </>
         ) : isEducationExperienceTab ? (
           <EducationExperienceFieldConfigTable canEdit={canEdit} />
+        ) : isEmploymentTab ? (
+          <div style={{ padding: "20px 24px" }}>
+            <p style={{ fontSize: 12, color: "var(--on-variant)", marginTop: 0, marginBottom: 16 }}>
+              {t("Rules for the Employment step of the Hire wizard. Employment type and Branch are always required.")}
+            </p>
+            <OnboardingRequirementSwitch
+              setting="annual_ctc_required" canEdit={canEdit}
+              label={t("Annual fixed CTC is required")}
+              description={t("When on, HR must enter the CTC to hire, so every new employee starts with a salary record for payroll. When off, it can be left blank and set later from the employee's Salary tab.")}
+            />
+          </div>
         ) : (
           <>
             {(loading || sectionsLoading) && <div style={{ padding: "40px 24px", textAlign: "center", color: "var(--on-variant)" }}>{t("Loading fields…")}</div>}

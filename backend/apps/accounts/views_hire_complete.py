@@ -94,10 +94,13 @@ def _missing_hire_requirements(action, draft):
     # Documents — whichever DocumentTypeConfig rows are actually marked
     # required, checked against what's really been uploaded to this action
     # (not the client's own copy of which types are required, which can
-    # drift from this table — see DocumentTypeConfig itself).
+    # drift from this table — see DocumentTypeConfig itself). A hidden type is
+    # never demanded: the wizard has no row to upload it from, and the
+    # self-onboarding gate (shared._missing_required_docs) skips it the same way.
     from apps.accounts.models import DocumentTypeConfig
     uploaded_types = set(action.documents.values_list('document_type', flat=True))
-    for type_key, label in DocumentTypeConfig.objects.filter(required=True).values_list('type_key', 'label'):
+    required_types = DocumentTypeConfig.objects.filter(required=True, visible=True)
+    for type_key, label in required_types.values_list('type_key', 'label'):
         if type_key not in uploaded_types:
             missing.append(label)
 
@@ -115,12 +118,20 @@ def _missing_hire_requirements(action, draft):
         if total > 100:
             missing.append(f'nominee shares for {scheme} exceed 100% ({total:g}%) — adjust before hiring')
 
-    # Annual CTC is optional at hire time (HR can set it later from the
-    # employee's own Salary tab), but if one was entered it must be a real
+    # Education & Experience: what Settings → Onboarding fields demands (the
+    # "at least one qualification" switch and per-field Required toggles),
+    # checked only on rows HR actually started.
+    from apps.accounts.services_onboarding_requirements import missing_hire_ctc, missing_hire_education_experience
+    missing += missing_hire_education_experience(draft)
+
+    # Annual CTC is required at hire when Settings → Onboarding fields →
+    # Employment says so (the default); otherwise HR can set it later from the
+    # employee's own Salary tab. Either way, if one was entered it must be a real
     # positive amount — the normal Salary Setup screen already rejects
     # zero/negative via EmployeeSalaryConfigSerializer.validate_annual_ctc;
     # this wizard writes the model directly, bypassing that serializer, so
     # the same rule is re-checked here.
+    missing += missing_hire_ctc(draft)
     annual_ctc = draft.get('annual_ctc')
     if annual_ctc not in (None, ''):
         try:

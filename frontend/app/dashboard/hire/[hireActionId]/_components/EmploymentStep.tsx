@@ -80,11 +80,13 @@ interface Props {
   approverSection?: ReactNode;
   /** Messages for fields that failed the step's checks, by field key (the Hire wizard). */
   errors?: Record<string, string>;
+  /** Settings → Onboarding fields → Employment: Annual fixed CTC is required (shows the red asterisk). */
+  ctcRequired?: boolean;
 }
 
 export default function EmploymentStep({
   value, onChange, onSetEmploymentType, reservedEmployeeId,
-  positionTitle, orgUnitName, grade, costCenter, approverSection, errors = {} }: Props) {
+  positionTitle, orgUnitName, grade, costCenter, approverSection, errors = {}, ctcRequired = false }: Props) {
   const t = useT();
   /** Marks a field's wrapper so the wizard can find it, and so it shows red while it has a message. */
   const mark = (field: string) => ({ className: "f hw-field", "data-hw-field": field, "data-hw-invalid": errors[field] ? ("true" as const) : undefined });
@@ -297,7 +299,7 @@ export default function EmploymentStep({
             placeholder={t("None yet")} options={structures.map(s => ({ value: s.id, label: s.name }))} />
         </div>
         <div {...mark("annual_ctc")}>
-          <label>{t("Annual fixed CTC (₹)")} <span className="tag">{t("HR")}</span></label>
+          <label>{t("Annual fixed CTC (₹)")} {ctcRequired && <span className="req">*</span>} <span className="tag">{t("HR")}</span></label>
           <input type="number" value={value.annual_ctc} onChange={e => set("annual_ctc", e.target.value)} placeholder={t("e.g. 800000")} className="finput" />
           <FieldError message={errors.annual_ctc} />
         </div>

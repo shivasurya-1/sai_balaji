@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import AuditLog
 from apps.accounts.models_org_masters import Designation
+from apps.accounts.services_placement import resync_designation_holders
 from core.permissions import has_perm as _has_perm
 from core.responses import error, first_error, get_client_ip, success
 
@@ -92,7 +93,11 @@ class DesignationDetailView(APIView):
         serializer = DesignationSerializer(instance, data=request.data, partial=True)
         if not serializer.is_valid():
             return error(first_error(serializer.errors), data=serializer.errors)
+        old_name = instance.name
         updated = serializer.save()
+        if updated.name != old_name:
+            # Employees take their designation text from their seat, so a rename must reach them too.
+            resync_designation_holders(updated)
         AuditLog.objects.create(
             user=request.user, action='designation_updated', module='org_structure',
             object_id=str(updated.pk), changes={'code': updated.code, 'name': updated.name, 'is_active': updated.is_active},

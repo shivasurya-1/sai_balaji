@@ -28,8 +28,8 @@ from apps.accounts.models import (
 from core.storage import ImageKitStorage
 
 # A real, minimal, valid PNG — used everywhere a file upload needs to pass
-# the format/content-sniffing check. Padded past the 2KB minimum-size floor
-# with trailing zero bytes (harmless after the PNG's own IEND chunk).
+# the format/content-sniffing check. Padded with trailing zero bytes
+# (harmless after the PNG's own IEND chunk) so it looks like a real scan.
 _VALID_PNG = bytes.fromhex(
     '89504e470d0a1a0a0000000d49484452000000010000000108020000009077'
     '53de0000000c4944415478da6360000002000155a5d4a80000000049454e44ae426082'
@@ -111,10 +111,12 @@ class HireWizardTestCase(TestCase):
             'pan_number': 'ABCDE1234F', 'aadhaar_number': '123456789012',
             'account_holder_name': 'Arjun Mehta', 'account_number': '1234567890',
             'ifsc_code': 'HDFC0001234',
+            # Required at hire by default (Settings → Onboarding fields → Employment).
+            'annual_ctc': '600000',
         }
 
     def _upload_all_required_docs(self, action: HireAction):
-        required_keys = DocumentTypeConfig.objects.filter(required=True).values_list('type_key', flat=True)
+        required_keys = DocumentTypeConfig.objects.filter(required=True, visible=True).values_list('type_key', flat=True)
         for key in required_keys:
             # Content must differ per key — the real upload endpoint rejects
             # byte-identical files reused across two document types (a
@@ -376,6 +378,27 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
         self.assertEqual(self.action.status, HireAction.STATUS_COMPLETED)
         self.assertIsNotNone(self.action.created_employee_id)
 
+    def test_a_required_document_hr_hid_does_not_block_hire(self):
+        # QA: documents HR removed in Settings were still demanded. Hidden types have no upload row in the wizard.
+        DocumentTypeConfig.objects.filter(type_key='twelfth_certificate').update(required=True, visible=False)
+        resp = self._complete_with({})
+        self.assertEqual(resp.status_code, 201, resp.data)
+
+    def test_a_document_hr_made_optional_does_not_block_hire(self):
+        DocumentTypeConfig.objects.filter(type_key__in=['tenth_certificate', 'twelfth_certificate']).update(required=False)
+        resp = self._complete_with({})
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertFalse(self.action.documents.filter(document_type__in=['tenth_certificate', 'twelfth_certificate']).exists())
+
+    def test_a_visible_required_document_still_blocks_hire(self):
+        DocumentTypeConfig.objects.filter(type_key='pan_card').update(required=True, visible=True)
+        self._patch(self.action, self._valid_full_draft())
+        for key in DocumentTypeConfig.objects.filter(required=True, visible=True).exclude(type_key='pan_card').values_list('type_key', flat=True):
+            self.client.post(reverse('hire-action-document-list', args=[self.action.id]),
+                             {'document_type': key, 'file': _png_file(f'{key}.png', _VALID_PNG + key.encode())}, format='multipart')
+        resp = self._complete(self.action)
+        self.assertEqual(resp.status_code, 400)
+
     def test_missing_first_name_blocks_hire(self):
         resp = self._complete_with({'first_name': ''})
         self.assertEqual(resp.status_code, 400)
@@ -448,9 +471,47 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
         resp = self._complete_with({'annual_ctc': '0'})
         self.assertEqual(resp.status_code, 400)
 
-    def test_blank_ctc_is_allowed(self):
-        # CTC is genuinely optional at hire time — only rejected when
-        # present and invalid, never required outright.
+    # ── Education & Experience follow Settings → Onboarding fields (QA: "no mandatory fields, still asks to fill") ──
+    _BLANK_EDUCATION = {'level': '', 'custom_level_label': '', 'institution': '', 'specialization': '', 'percentage': '',
+                        'start_date': '', 'end_date': '', 'is_highest': False}
+    _BLANK_EXPERIENCE = {'employer_name': '', 'designation': '', 'employment_type': 'full_time', 'start_date': '',
+                         'end_date': '', 'is_current': False, 'responsibilities': '', 'reason_for_leaving': ''}
+
+    def test_the_untouched_blank_rows_the_wizard_starts_with_do_not_block_hire(self):
+        resp = self._complete_with({'education_entries': [self._BLANK_EDUCATION], 'experience_entries': [self._BLANK_EXPERIENCE]})
+        self.assertEqual(resp.status_code, 201, resp.data)
+
+    def test_no_qualification_blocks_hire_only_when_the_switch_is_on(self):
+        from apps.accounts.models import OnboardingRequirementSettings
+        OnboardingRequirementSettings.objects.update_or_create(pk=1, defaults={'education_entry_required': True})
+        resp = self._complete_with({'education_entries': [self._BLANK_EDUCATION]})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('At least one qualification', resp.data['message'])
+
+    def test_a_started_qualification_needs_its_level_and_institution(self):
+        resp = self._complete_with({'education_entries': [{**self._BLANK_EDUCATION, 'specialization': 'Commerce'}]})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('Institution for qualification 1', resp.data['message'])
+
+    def test_a_field_settings_mark_required_is_checked_on_started_rows(self):
+        from apps.accounts.models import EducationExperienceFieldConfig
+        EducationExperienceFieldConfig.objects.filter(list_type='experience', field_key='reason_for_leaving').update(required=True, visible=True)
+        started = {**self._BLANK_EXPERIENCE, 'employer_name': 'Acme Facility Services'}
+        resp = self._complete_with({'experience_entries': [started]})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('Reason for Leaving for experience 1', resp.data['message'])
+        resp = self._complete_with({'experience_entries': [{**started, 'reason_for_leaving': 'Relocation'}]})
+        self.assertEqual(resp.status_code, 201, resp.data)
+
+    def test_blank_ctc_blocks_hire_while_settings_require_it(self):
+        # Default: Settings → Onboarding fields → Employment has "Annual fixed CTC" Required.
+        resp = self._complete_with({'annual_ctc': ''})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('Annual fixed CTC', resp.data['message'])
+
+    def test_blank_ctc_is_allowed_once_settings_make_it_optional(self):
+        from apps.accounts.models import OnboardingRequirementSettings
+        OnboardingRequirementSettings.objects.update_or_create(pk=1, defaults={'annual_ctc_required': False})
         resp = self._complete_with({'annual_ctc': ''})
         self.assertEqual(resp.status_code, 201, resp.data)
 

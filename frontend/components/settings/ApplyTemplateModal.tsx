@@ -75,7 +75,7 @@ export default function ApplyTemplateModal({ template, onClose, onApplied }: Pro
       setApplyError(
         (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message
           ?? (err as { message?: string })?.message
-          ?? t("Could not apply this template."),
+          ?? t("Could not apply this role."),
       );
     } finally {
       setIsApplying(false);

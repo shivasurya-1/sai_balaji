@@ -234,7 +234,7 @@ export default function CompanyInfoPage() {
       <div className="page-header">
         <div>
           <div className="page-title">{t("Company Profile")}</div>
-          <div className="page-sub">{t("Statutory and business details. The form adapts to your entity type, so you only see what applies to you.")}</div>
+          <div className="page-sub">{t("Statutory and business details of your company. Pick its legal structure first, so you only see the registrations that apply.")}</div>
         </div>
         <div className="page-actions">
           <button className="btn btn-ghost" onClick={toggleAllSections}>
@@ -283,7 +283,9 @@ export default function CompanyInfoPage() {
         </div>
       </div>
       <div className="field-group mb-24">
-        <label className="field-label"><i className="ti ti-lock" style={{ marginRight: 4 }} /> {t("Entity type — this drives the rest of the form")}</label>
+        {/* QA: "this drives the rest of the form" read as if it set up multiple companies. It is the one company's legal
+            form; it decides whether CIN or LLPIN is asked for and whether Directors or Partners are listed. */}
+        <label className="field-label">{t("Legal structure")}</label>
         <select
           className="field-input field-select"
           value={form.entity_type}
@@ -293,6 +295,9 @@ export default function CompanyInfoPage() {
           <option value="">{t("Select…")}</option>
           {entityOptions.map(o => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
         </select>
+        <div style={{ fontSize: 12, marginTop: 6, color: "var(--on-variant)" }}>
+          {t("How your company is registered, e.g. Private Limited or LLP. Decides whether CIN or LLPIN is asked for, and whether Directors or Partners are listed.")}
+        </div>
       </div>
 
       <EntityIdentityCard {...sectionProps} collapsed={collapsedSections.has("entity")} onToggleCollapse={() => toggleSection("entity")} />

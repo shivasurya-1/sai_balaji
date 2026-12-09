@@ -90,6 +90,8 @@ interface Props {
   // means every field defaults to shown/optional — never hides a field
   // due to a slow/failed fetch.
   fieldConfig: EducationExperienceFieldConfig[];
+  /** Settings → Onboarding fields: "Require at least one qualification" is on. Only changes the guidance text. */
+  atLeastOneRequired?: boolean;
   onAdd: () => void;
   onFieldChange: (id: string, field: keyof EducationEntry, value: string) => void;
   onRemove: (id: string) => void;
@@ -114,7 +116,7 @@ interface Props {
 const Req = () => <span style={{ color: "var(--error)", marginLeft: 2 }}>*</span>;
 
 export default function EducationChecklist({
-  entries, fieldConfig, onAdd, onFieldChange, onRemove, error,
+  entries, fieldConfig, atLeastOneRequired = false, onAdd, onFieldChange, onRemove, error,
   onSetHighest, documents, uploading, onUploadDoc, onDeleteDoc, certificateTypeFor,
 }: Props) {
   const t = useT();
@@ -150,7 +152,9 @@ export default function EducationChecklist({
       {error && <div className="alert alert-error" style={{ marginBottom: 16 }}>{error}</div>}
 
       <p style={{ color: "var(--on-variant)", marginBottom: "1.25rem", fontSize: ".9rem", lineHeight: 1.6 }}>
-        {t("Add each qualification you've completed — at least one is required before you can submit.")}
+        {atLeastOneRequired
+          ? t("Add each qualification you've completed — at least one is required before you can submit.")
+          : t("Add each qualification you've completed. Leave this empty if there is nothing to add.")}
       </p>
 
       {entries.length === 0 && (
@@ -197,7 +201,7 @@ export default function EducationChecklist({
                 </div>
               )}
               <div className="field-group">
-                <label className="field-label">{t("Institution")}</label>
+                <label className="field-label">{t("Institution")} <span className="req">*</span></label>
                 <input className="field-input" value={entry.institution} onChange={e => onFieldChange(entry.id, "institution", e.target.value)} />
               </div>
               {isVisible("specialization") && (() => {

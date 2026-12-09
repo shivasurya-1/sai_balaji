@@ -1818,28 +1818,37 @@ class EmployeeIdSeriesExhausted(Exception):
     def __init__(self, employment_type: str):
         self.employment_type = employment_type
         super().__init__(
-            f'The {employment_type} employee ID series is exhausted — no numbers left in its configured range. '
-            'An administrator must widen the range in Settings → Employee Code before this worker type can be hired again.',
+            f'The {employment_type} employee ID ranges are used up — no active range has numbers left. '
+            'An administrator must add a range or widen one in Settings → Employee ID Ranges before this worker type can be hired again.',
         )
 
 
 class EmployeeCodeSeries(models.Model):
-    """One numeric ID range per employment type — e.g. Permanent hires get
+    """A numeric employee-ID range for one employment type — e.g. Permanent hires get
     10000001, 10000002…, Interns get their own 50000001… range, etc. The
     first digit of the ID is which range it falls in, so the worker type is
     readable directly off the ID (SAP personnel-number style), no lookup
-    needed. IDs are 8-digit, purely numeric — no alphabetic prefix."""
-    employment_type = models.CharField(max_length=50, unique=True, choices=User.EMPLOYMENT_TYPE_CHOICES)
+    needed. IDs are 8-digit, purely numeric — no alphabetic prefix.
+
+    A type may have several ranges (QA: ranges needed add/edit/delete). New IDs
+    come from the type's active range with the lowest start that still has
+    numbers; when it fills up the next one takes over, so hiring never stops
+    while another active range has room. Ranges never overlap, across types or
+    within one. A range that has issued an ID is deactivated, never deleted."""
+    employment_type = models.CharField(max_length=50, choices=User.EMPLOYMENT_TYPE_CHOICES)
+    name            = models.CharField(max_length=100, blank=True, help_text='Optional label, e.g. "Permanent 2027 batch".')
+    is_active       = models.BooleanField(default=True, help_text='Inactive ranges issue no new IDs; IDs already issued stay valid.')
     # Which company's series this is. Nullable until backfilled; the unique constraint becomes (company, employment type) later.
     legal_entity     = models.ForeignKey('platform_core.LegalEntity', on_delete=models.PROTECT, null=True, blank=True, related_name='+', db_index=False)
     range_start     = models.PositiveBigIntegerField(help_text='Exclusive lower bound — never issued itself; the first ID handed out is range_start + 1.')
     range_end        = models.PositiveBigIntegerField(help_text='Inclusive upper bound — the last ID this series can ever issue.')
     next_sequence    = models.PositiveBigIntegerField(help_text='Next number this series will hand out.')
+    created_at       = models.DateTimeField(auto_now_add=True)
     updated_at       = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'hrms_employee_code_series'
-        ordering = ['employment_type']
+        ordering = ['employment_type', 'range_start']
 
     def __str__(self) -> str:
         return f'{self.employment_type}: {self.range_start}-{self.range_end} (next {self.next_sequence})'
@@ -1856,33 +1865,50 @@ class EmployeeCodeSeries(models.Model):
         used = min(self.next_sequence - self.range_start - 1, total)
         return round(max(used, 0) / total * 100, 1)
 
+    def contains(self, number: int) -> bool:
+        """Whether `number` is one this range can issue (range_start itself never is)."""
+        return self.range_start < number <= self.range_end
+
+    @classmethod
+    def ensure_default_for_type(cls, employment_type: str) -> 'EmployeeCodeSeries':
+        """The type's first range (lowest start), creating the built-in default when the type has none at all — a type
+        added after this feature shipped still gets numbers without a migration."""
+        existing = cls.objects.filter(employment_type=employment_type).order_by('range_start').first()
+        if existing:
+            return existing
+        start, end = DEFAULT_EMPLOYEE_ID_RANGES.get(employment_type, (10000000, 19999999))
+        return cls.objects.create(employment_type=employment_type, range_start=start, range_end=end, next_sequence=start + 1)
+
     @classmethod
     def generate_employee_id_for_type(cls, employment_type: str) -> str:
-        """Reserve-and-increment within this employment type's own numeric
-        range. Raises EmployeeIdSeriesExhausted once the range runs out —
-        callers must turn that into a clear, blocking error to whoever is
-        hiring, not a silent fallback to some other range."""
+        """Reserve-and-increment within this employment type's active ranges,
+        lowest first. Raises EmployeeIdSeriesExhausted once none has numbers
+        left — callers must turn that into a clear, blocking error to whoever
+        is hiring, not a silent fallback to some other type's range."""
         from django.db import transaction as _tx
 
         with _tx.atomic():
-            defaults = DEFAULT_EMPLOYEE_ID_RANGES.get(employment_type, (10000000, 19999999))
-            series = cls.objects.select_for_update().get_or_create(
-                employment_type=employment_type,
-                defaults={'range_start': defaults[0], 'range_end': defaults[1], 'next_sequence': defaults[0] + 1},
-            )[0]
-            # Collision guard, same reasoning as before this rewrite: skip
-            # forward past any number already claimed by a real User, rather
-            # than trust next_sequence alone to never have drifted out of
-            # sync with what's actually in the database.
-            while True:
-                if series.next_sequence > series.range_end:
-                    raise EmployeeIdSeriesExhausted(employment_type)
-                candidate = str(series.next_sequence)
-                series.next_sequence += 1
-                if not User.objects.filter(employee_id=candidate).exists():
-                    emp_id = candidate
+            if not cls.objects.filter(employment_type=employment_type).exists():
+                cls.ensure_default_for_type(employment_type)
+            ranges = list(cls.objects.select_for_update().filter(employment_type=employment_type, is_active=True).order_by('range_start'))
+            emp_id = None
+            series = None
+            for series in ranges:
+                # Collision guard, same reasoning as before this rewrite: skip
+                # forward past any number already claimed by a real User, rather
+                # than trust next_sequence alone to never have drifted out of
+                # sync with what's actually in the database.
+                while series.next_sequence <= series.range_end:
+                    candidate = str(series.next_sequence)
+                    series.next_sequence += 1
+                    if not User.objects.filter(employee_id=candidate).exists():
+                        emp_id = candidate
+                        break
+                series.save(update_fields=['next_sequence', 'updated_at'])
+                if emp_id:
                     break
-            series.save(update_fields=['next_sequence', 'updated_at'])
+            if emp_id is None or series is None:
+                raise EmployeeIdSeriesExhausted(employment_type)
             if series.usage_percent >= EMPLOYEE_ID_SERIES_WARN_THRESHOLD * 100:
                 import logging
                 logging.getLogger(__name__).warning(
@@ -1898,9 +1924,13 @@ class EmployeeCodeSeries(models.Model):
         numbering tolerates, rather than risk handing the same number out twice. True when the number was returned."""
         from django.db import transaction as _tx
 
+        if not emp_id.isdigit():
+            return False
         with _tx.atomic():
-            series = cls.objects.select_for_update().filter(employment_type=employment_type).first()
-            if series is None or not emp_id.isdigit() or int(emp_id) != series.next_sequence - 1:
+            number = int(emp_id)
+            series = next((candidate for candidate in cls.objects.select_for_update().filter(employment_type=employment_type)
+                           if candidate.contains(number)), None)
+            if series is None or number != series.next_sequence - 1:
                 return False
             if User.objects.filter(employee_id=emp_id).exists():
                 return False
@@ -2872,6 +2902,39 @@ class OnboardingSection(models.Model):
 
     def __str__(self) -> str:
         return self.label
+
+
+class OnboardingRequirementSettings(models.Model):
+    """Singleton row (pk=1, same pattern as BirthdaySettings) for the onboarding
+    rules that are not one profile column each, so they don't fit
+    OnboardingFieldConfig or EducationExperienceFieldConfig. Settings →
+    Onboarding fields shows them; the hire wizard, self-onboarding and HR
+    onboarding all read them instead of hard-coding the rule.
+
+    - annual_ctc_required: the Hire wizard's Employment step must have an
+      Annual fixed CTC (so every hire gets a salary record). Default on.
+    - education_entry_required: at least one qualification must be on file
+      before onboarding/hire can finish. Default off (QA: "no mandatory
+      fields, still asks to fill")."""
+    annual_ctc_required      = models.BooleanField(default=True)
+    education_entry_required = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='onboarding_requirement_settings_updates',
+    )
+
+    class Meta:
+        db_table = 'hrms_onboarding_requirement_settings'
+
+    def __str__(self) -> str:
+        return 'Onboarding requirement settings'
+
+    @classmethod
+    def get(cls) -> 'OnboardingRequirementSettings':
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
 
 
 class DocumentTypeConfig(models.Model):

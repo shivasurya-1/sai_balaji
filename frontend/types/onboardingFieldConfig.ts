@@ -108,3 +108,12 @@ export interface UpdateOnboardingSectionPayload {
   order?: number;
   is_active?: boolean;
 }
+
+// Settings → Onboarding fields switches that are rules rather than per-field toggles (backend OnboardingRequirementSettings).
+export interface OnboardingRequirementSettings {
+  /** The Hire wizard's Employment step must have an Annual fixed CTC. */
+  annual_ctc_required: boolean;
+  /** At least one qualification must be on file before a hire or onboarding can finish. */
+  education_entry_required: boolean;
+  updated_at?: string;
+}

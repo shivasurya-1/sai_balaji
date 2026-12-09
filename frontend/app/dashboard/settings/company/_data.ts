@@ -490,7 +490,7 @@ export function validateCompany(f: CompanyData, isDraft = false): CompanyFieldEr
     const regConfig = REGISTRATION_NUMBER_CONFIG[f.entity_type] ?? null;
     if (regConfig) {
       if (regConfig.required && !f.cin.trim()) {
-        e.cin = tr("{label} is required for this entity type.", { label: regConfig.label });
+        e.cin = tr("{label} is required for this legal structure.", { label: regConfig.label });
       } else if (f.cin.trim() && CIN_ENTITY_TYPES.has(f.entity_type) && !CIN_RE.test(f.cin.trim().toUpperCase())) {
         e.cin = tr("Enter a valid CIN (e.g. U74999MH2020PTC123456).");
       } else if (f.cin.trim() && f.entity_type === "llp" && !LLPIN_RE.test(f.cin.trim().toUpperCase())) {
@@ -510,9 +510,9 @@ export function validateCompany(f: CompanyData, isDraft = false): CompanyFieldEr
       if (parsed) {
         const expectedClass = CIN_CLASS_BY_ENTITY[f.entity_type];
         if (expectedClass && parsed.classCode !== expectedClass) {
-          e.cin = tr("This CIN's company class ({found}) doesn't match the selected entity type (expected {expected}).", { found: parsed.classCode, expected: expectedClass });
+          e.cin = tr("This CIN's company class ({found}) doesn't match the selected legal structure (expected {expected}).", { found: parsed.classCode, expected: expectedClass });
         } else if (parsed.listing === "Listed" && CIN_CANNOT_BE_LISTED_ENTITY_TYPES.has(f.entity_type)) {
-          e.cin = tr("This CIN's listing prefix (L) marks it as a listed company, which isn't possible for this entity type.");
+          e.cin = tr("This CIN's listing prefix (L) marks it as a listed company, which isn't possible for this legal structure.");
         } else if (f.state && ROC_STATE_CODES[f.state] && parsed.stateCode !== ROC_STATE_CODES[f.state]) {
           e.cin = tr("This CIN's state code ({code}) doesn't match the registered office state ({state}).", { code: parsed.stateCode, state: f.state });
         } else if (f.date_of_incorporation && parsed.year !== f.date_of_incorporation.slice(0, 4)) {

@@ -1,7 +1,7 @@
 """
 Tests for the per-worker-type employee ID series admin API
 (EmployeeCodeSeriesListView/EmployeeCodeSeriesDetailView, backend/apps/
-accounts/views/employees_actions.py) — lets an admin configure a separate
+accounts/views/employee_id_ranges.py) — lets an admin configure a separate
 8-digit numeric ID range per employment type (Permanent -> 10000000-19999999,
 Contract -> 20000000-29999999, ...), each with its own independent,
 concurrency-safe counter (EmployeeCodeSeries.generate_employee_id_for_type).
@@ -228,3 +228,69 @@ class EmployeeCodeSeriesConcurrencyTests(TransactionTestCase):
         self.assertEqual(errors, [])
         self.assertEqual(len(results), 10)
         self.assertEqual(len(set(results)), 10, 'two concurrent hires received the same employee ID')
+
+
+class SeveralRangesPerTypeTests(TestCase):
+    """QA: "no proper implementation for Emp ID Range, there are no CRUD operations". Ranges can now be added,
+    deactivated and deleted, and a type can have several: the next one takes over when one fills up."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        admin = make_user('id-ranges-admin@test.com', role=make_role('id_ranges_admin', permission_codenames=['settings.edit']))
+        self.client.force_authenticate(user=admin)
+        self.list_url = reverse('employee-code-series-list')
+        _set_intern_series(50000000, 50000002, 50000001)   # room for two IDs
+
+    def add_range(self, **payload):
+        return self.client.post(self.list_url, {'employment_type': 'Intern', **payload}, format='json')
+
+    def test_a_second_range_takes_over_when_the_first_is_used_up(self):
+        response = self.add_range(name='Interns 2027', range_start=51000000, range_end=51000999)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['data']['next_sequence'], 51000001)
+        issued = [EmployeeCodeSeries.generate_employee_id_for_type('Intern') for _ in range(3)]
+        self.assertEqual(issued, ['50000001', '50000002', '51000001'])
+        self.assertTrue(AuditLog.objects.filter(action='employee_code_series_created', object_id='Intern').exists())
+
+    def test_a_deactivated_range_issues_nothing(self):
+        second = self.add_range(range_start=51000000, range_end=51000999).data['data']
+        first = EmployeeCodeSeries.objects.filter(employment_type='Intern').order_by('range_start').first()
+        response = self.client.patch(reverse('employee-code-series-detail', args=[str(first.pk)]), {'is_active': False}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(EmployeeCodeSeries.generate_employee_id_for_type('Intern'), str(second['next_sequence']))
+        EmployeeCodeSeries.objects.filter(employment_type='Intern').update(is_active=False)
+        with self.assertRaises(EmployeeIdSeriesExhausted):
+            EmployeeCodeSeries.generate_employee_id_for_type('Intern')
+
+    def test_ranges_of_the_same_type_may_not_overlap_either(self):
+        response = self.add_range(range_start=50000001, range_end=50000500)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('range_start', response.data['data'])
+
+    def test_an_unused_range_can_be_deleted(self):
+        added = self.add_range(range_start=51000000, range_end=51000999).data['data']
+        response = self.client.delete(reverse('employee-code-series-detail', args=[str(added['id'])]))
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertFalse(EmployeeCodeSeries.objects.filter(pk=added['id']).exists())
+
+    def test_a_range_that_issued_ids_is_deactivated_not_deleted(self):
+        self.add_range(range_start=51000000, range_end=51000999)
+        EmployeeCodeSeries.generate_employee_id_for_type('Intern')
+        first = EmployeeCodeSeries.objects.filter(employment_type='Intern').order_by('range_start').first()
+        response = self.client.delete(reverse('employee-code-series-detail', args=[str(first.pk)]))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Deactivate it instead', response.data['message'])
+
+    def test_the_last_range_of_a_type_cannot_be_deleted(self):
+        EmployeeCodeSeries.objects.filter(employment_type='Intern').update(next_sequence=50000001)
+        only = EmployeeCodeSeries.objects.get(employment_type='Intern')
+        response = self.client.delete(reverse('employee-code-series-detail', args=[str(only.pk)]))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('needs at least one ID range', response.data['message'])
+
+    def test_a_range_keeps_its_employment_type(self):
+        added = self.add_range(range_start=51000000, range_end=51000999).data['data']
+        response = self.client.patch(reverse('employee-code-series-detail', args=[str(added['id'])]), {'employment_type': 'Permanent'}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('employment_type', response.data['data'])

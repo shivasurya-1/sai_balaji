@@ -7,6 +7,8 @@ import { API } from "@/lib/api/endpoints";
 import { usePermission } from "@/hooks/usePermission";
 import { useT } from "@/hooks/useI18n";
 import { tr } from "@/lib/i18n/tr";
+import { useOnboardingRequirements } from "@/hooks/useOnboardingRequirements";
+import { startedEducation } from "@/lib/onboardingRequirements";
 import { useFaceVerificationStatus } from "@/hooks/useFaceVerificationStatus";
 import type { OnboardingFieldConfigByStep, CustomFieldFileValue, OnboardingSection, EducationExperienceFieldConfigResponse } from "@/types/onboardingFieldConfig";
 import type { DocumentTypeConfig } from "@/types/documentTypeConfig";
@@ -47,6 +49,7 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
   // The layout's Back (the page's only one) returns to this employee's record.
   usePageBack(() => router.push(`/dashboard/employees/${id}`));
   const t = useT();
+  const requirements = useOnboardingRequirements();
   const canEdit    = usePermission("onboarding.edit");
   const canApprove = usePermission("onboarding.approve");
   const { isMandatory: faceIdMandatory, hrNote: faceIdHrNote, fallbackActive: faceFallbackActive } = useFaceVerificationStatus();
@@ -254,11 +257,14 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
   // button. Deletes first (removed entries), then creates/updates whatever
   // remains.
   const saveEducationEntries = useCallback(async (): Promise<boolean> => {
-    if (!educationEntries.some(e => e.institution.trim())) {
+    // Untouched blank rows are not entries: they are neither checked nor saved. "At least one" applies only when
+    // Settings → Onboarding fields → Education & Experience switches it on.
+    const entries = startedEducation(educationEntries);
+    if (requirements.education_entry_required && !entries.some(e => e.institution.trim())) {
       setEducationErr(tr("Please add at least one education entry (with an institution) before continuing."));
       return false;
     }
-    for (const entry of educationEntries) {
+    for (const entry of entries) {
       if (!entry.level) {
         setEducationErr(tr("Select an education type for every entry."));
         return false;
@@ -276,7 +282,7 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
       deletedEducationIdsRef.current.clear();
 
       const saved: EducationEntry[] = [];
-      for (const entry of educationEntries) {
+      for (const entry of entries) {
         const payload = {
           level: entry.level,
           custom_level_label: entry.level === "other" ? entry.custom_level_label.trim() : "",
@@ -299,7 +305,7 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
       setEducationErr(msg ?? tr("Failed to save. Please try again."));
       return false;
     }
-  }, [educationEntries, employeeUuid]);
+  }, [educationEntries, employeeUuid, requirements.education_entry_required]);
 
   function handleAddExperience() {
     tempExperienceIdRef.current += 1;
@@ -800,6 +806,7 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
         )}
         {steps[tab].kind === "education" && (
           <EducationChecklist
+            atLeastOneRequired={requirements.education_entry_required}
             entries={educationEntries}
             fieldConfig={eduExpFieldConfig.education}
             onAdd={handleAddEducation}

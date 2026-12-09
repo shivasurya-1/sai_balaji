@@ -75,18 +75,15 @@ export default function BasicPayStep({ annualCtc, salaryStructureId, branchName,
     ? Math.round(enteredCtc)
     : (breakdown ? Math.round(breakdown.monthly_cost_to_company) * 12 : 0);
 
-  if (!annualCtc) {
-    return (
-      <div className="mstep on">
-        <div className="hint">
-          {t("Set an Annual fixed CTC on the Employment step first — the earnings breakdown estimates from that.")}
-        </div>
-      </div>
-    );
-  }
-
+  // With no CTC the breakdown can't be estimated, but Tax regime and Payment method below still apply, so the step is
+  // never just this message (QA: they were hidden, and silently kept their defaults).
   return (
     <div className="mstep on">
+      {!annualCtc && (
+        <div className="hint mb-16">
+          {t("No Annual fixed CTC yet. Enter it on the Employment step to see the earnings breakdown here.")}
+        </div>
+      )}
 
       {loading && <p className="text-[12.5px]" style={{ color: "var(--on-variant)" }}>{t("Estimating…")}</p>}
 

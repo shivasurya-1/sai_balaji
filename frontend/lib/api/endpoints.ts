@@ -172,7 +172,8 @@ export const API = {
     financialYear: "/settings/company/financial-year/",
     employeeCode: "/settings/employee-code/",
     employeeCodeSeries: "/settings/employee-code/series/",
-    employeeCodeSeriesDetail: (employmentType: string) => `/settings/employee-code/series/${encodeURIComponent(employmentType)}/`,
+    /** `key` is the range's id (an employment type, meaning that type's first range, is still accepted). */
+    employeeCodeSeriesDetail: (key: string) => `/settings/employee-code/series/${encodeURIComponent(key)}/`,
     permissionTemplates: "/settings/permission-templates/",
     permissionTemplateDetail: (id: string) => `/settings/permission-templates/${id}/`,
     permissionTemplateApply: (id: string) => `/settings/permission-templates/${id}/apply/`,
@@ -247,6 +248,7 @@ export const API = {
     educationExperienceFieldConfigDetail: (id: string) => `/onboarding/education-experience-field-config/${id}/`,
     sections: "/onboarding/sections/",
     documentTypeConfig: "/onboarding/document-type-config/",
+    requirements: "/onboarding/requirements/",
     pincodeLookup: (pincode: string) => `/onboarding/pincode-lookup/${pincode}/`,
     pincodesInDistrict: (state: string, district: string) => `/onboarding/pincodes/?state=${encodeURIComponent(state)}&district=${encodeURIComponent(district)}`,
     locationStates: "/onboarding/location/states/",

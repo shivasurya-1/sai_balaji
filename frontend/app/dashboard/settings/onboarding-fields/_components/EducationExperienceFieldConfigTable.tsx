@@ -6,6 +6,7 @@ import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { useFetch } from "@/hooks/useFetch";
 import type { EducationExperienceFieldConfig, EducationExperienceFieldConfigResponse } from "@/types/onboardingFieldConfig";
+import OnboardingRequirementSwitch from "./OnboardingRequirementSwitch";
 
 interface Props {
   canEdit: boolean;
@@ -98,8 +99,13 @@ export default function EducationExperienceFieldConfigTable({ canEdit }: Props) 
   return (
     <div style={{ padding: "20px 24px" }}>
       <p style={{ fontSize: 12, color: "var(--on-variant)", marginTop: 0, marginBottom: 16 }}>
-        {t("Education and Experience are add/remove lists on the onboarding wizard — Type/Institution (Education) and Employer/Designation (Experience) always show since they identify the entry. Everything else below can be shown, hidden, or made required.")}
+        {t("Education and Experience are add/remove lists on the onboarding wizard. Type and Institution (Education) and Employer (Experience) are needed on every entry that is added, since they identify it. Everything else below can be shown, hidden, or made required. A blank list is accepted unless the switch below is on.")}
       </p>
+      <OnboardingRequirementSwitch
+        setting="education_entry_required" canEdit={canEdit}
+        label={t("Require at least one qualification")}
+        description={t("When on, a hire or onboarding cannot be finished until at least one qualification with its institution is added.")}
+      />
       {rowError && (
         <div style={{ marginBottom: 16, padding: "10px 14px", background: "rgba(220,38,38,0.06)", border: "1px solid rgba(220,38,38,0.2)", borderRadius: 8, color: "var(--error)", fontSize: 13 }}>
           {rowError}

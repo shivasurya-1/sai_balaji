@@ -32,7 +32,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { id: "email-templates",   cat: "comm",    icon: "ti-mail",            label: "Email Templates",        desc: "Customize transactional emails and birthday wish settings",             route: `${BASE}/email-templates` },
   { id: "smtp",              cat: "comm",    icon: "ti-server",          label: "SMTP Settings",          desc: "Outgoing email server configuration",                                   route: `${BASE}/smtp` },
   { id: "notifications",     cat: "comm",    icon: "ti-bell",            label: "Notifications",          desc: "In-app and email notification preferences",                             route: `${BASE}/notifications` },
-  { id: "employee-code",     cat: "company", icon: "ti-id-badge",        label: "Employee ID Format",     desc: "Prefix, padding, and starting number for employee codes",               route: `${BASE}/employee-code` },
+  { id: "employee-code",     cat: "company", icon: "ti-id-badge",        label: "Employee ID Ranges",     desc: "Numeric employee ID ranges per worker type: add, edit, deactivate",     route: `${BASE}/employee-code` },
   { id: "audit",             cat: "system",  icon: "ti-history",         label: "Audit Log",              desc: "View all system actions and changes",                                   route: `${BASE}/audit` },
 ];
 

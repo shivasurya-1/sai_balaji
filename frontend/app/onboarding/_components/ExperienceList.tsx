@@ -112,7 +112,7 @@ export default function ExperienceList({
             </div>
             <div className="form-row cols-2">
               <div className="field-group">
-                <label className="field-label">{t("Employer")}</label>
+                <label className="field-label">{t("Employer")} <span className="req">*</span></label>
                 <input className="field-input" value={entry.employer_name} onChange={e => onFieldChange(entry.id, "employer_name", e.target.value)} />
               </div>
               <div className="field-group">

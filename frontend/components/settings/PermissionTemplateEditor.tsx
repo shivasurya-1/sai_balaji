@@ -63,7 +63,7 @@ export default function PermissionTemplateEditor({ catalogue, template, onClose,
       setError(
         (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message
           ?? (err as { message?: string })?.message
-          ?? t("Could not save this template."),
+          ?? t("Could not save this role."),
       );
     } finally {
       setIsSaving(false);
@@ -74,7 +74,7 @@ export default function PermissionTemplateEditor({ catalogue, template, onClose,
 
   return (
     <Modal
-      title={template ? <>{t("Edit")} <span style={{ color: "var(--primary)", fontStyle: "italic" }}>{template.name}</span></> : t("New permission template")}
+      title={template ? <>{t("Edit")} <span style={{ color: "var(--primary)", fontStyle: "italic" }}>{template.name}</span></> : t("New role")}
       onClose={onClose}
       maxWidth={1040}
       scrollBody
@@ -84,7 +84,7 @@ export default function PermissionTemplateEditor({ catalogue, template, onClose,
           <button className="btn btn-ghost" type="button" onClick={onClose} disabled={isSaving}>{t("Cancel")}</button>
           <button className="btn btn-filled" type="button" onClick={save} disabled={isSaving}>
             <i className={`ti ${isSaving ? "ti-loader-2 animate-spin" : "ti-device-floppy"}`} />
-            {isSaving ? t("Saving…") : t("Save template")}
+            {isSaving ? t("Saving…") : t("Save role")}
           </button>
         </>
       }
@@ -94,12 +94,12 @@ export default function PermissionTemplateEditor({ catalogue, template, onClose,
 
         <div className="grid gap-3 md:grid-cols-2">
           <div className="field-group">
-            <label className="field-label">{t("Template name")} <span style={{ color: "var(--error)" }}>*</span></label>
+            <label className="field-label">{t("Role name")} <span style={{ color: "var(--error)" }}>*</span></label>
             <input className="field-input" value={name} onChange={e => setName(e.target.value)} placeholder={t("e.g. Manager")} maxLength={100} />
           </div>
           <div className="field-group">
             <label className="field-label">{t("Description")} <span style={{ color: "var(--on-variant)", fontWeight: 400 }}>{t("optional")}</span></label>
-            <input className="field-input" value={description} onChange={e => setDescription(e.target.value)} placeholder={t("What this template is for")} maxLength={255} />
+            <input className="field-input" value={description} onChange={e => setDescription(e.target.value)} placeholder={t("What this role is for")} maxLength={255} />
           </div>
         </div>
 
@@ -121,7 +121,7 @@ export default function PermissionTemplateEditor({ catalogue, template, onClose,
         </div>
         <DataScopeSelect value={dataScope} onChange={setDataScope} />
 
-        <section aria-label={t("Template permissions")}>
+        <section aria-label={t("Role permissions")}>
           <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-[var(--on-bg)]">{t("Module permissions")}</h3>

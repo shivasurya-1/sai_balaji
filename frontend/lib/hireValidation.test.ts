@@ -5,12 +5,15 @@ const NOW = new Date("2026-11-18T10:00:00Z")
 const base: HireSnapshot = {
   firstName: "Asha", middleName: "", lastName: "Verma", dateOfBirth: "1995-03-30", gender: "female", nationality: "Indian",
   email: "asha@example.com", phone: "+91 9876543210", alternateMobile: "",
-  employment: { employment_type: "Full-time", branch: "Hyderabad", work_email: "", annual_ctc: "" },
+  employment: { employment_type: "Full-time", branch: "Hyderabad", work_email: "", annual_ctc: "600000" },
   statutory: {
     pan_number: "ABCDE1234F", aadhaar_number: "123456789012", account_holder_name: "Asha Verma", account_number: "123456789",
     ifsc_code: "HDFC0001234", uan_number: "", passport_issue_date: "", passport_expiry: "",
   },
-  familyEntries: [], nomineeEntries: [], educationEntries: [{ institution: "JNTU" }],
+  familyEntries: [], nomineeEntries: [], educationEntries: [{ level: "bachelors", institution: "JNTU" }], experienceEntries: [],
+  eduExpFieldConfig: { education: [], experience: [] },
+  // A fresh installation's Settings → Onboarding fields: CTC required, a qualification not.
+  requirements: { annual_ctc_required: true, education_entry_required: false },
   documentTypes: ["pan_card", "aadhaar_card", "tenth_certificate", "twelfth_certificate", "degree_certificate"],
   requiredDocuments: [
     { key: "pan_card", label: "PAN Card" }, { key: "aadhaar_card", label: "Aadhaar Card" }, { key: "tenth_certificate", label: "10th Certificate" },
@@ -103,9 +106,29 @@ describe("family, education and documents", () => {
     expect(fields(4, { nomineeEntries: [{ scheme: "epf_eps", share_percentage: "60" }, { scheme: "gratuity", share_percentage: "60" }] })).toEqual([])
   })
 
-  it("asks for at least one qualification, matching the sidebar and the Review step", () => {
-    expect(fields(5, { educationEntries: [] })).toEqual(["education"])
-    expect(fields(5, { educationEntries: [{ institution: "  " }] })).toEqual(["education"])
+  it("lets the step pass empty, or with the untouched blank row it opens with, unless Settings demands a qualification", () => {
+    const blank = { level: "", institution: "", specialization: "", percentage: "", start_date: "", end_date: "" }
+    const blankJob = { employer_name: "", designation: "", employment_type: "full_time", is_current: false }
+    expect(fields(5, { educationEntries: [], experienceEntries: [] })).toEqual([])
+    expect(fields(5, { educationEntries: [blank], experienceEntries: [blankJob] })).toEqual([])
+    const demanding = { annual_ctc_required: true, education_entry_required: true }
+    expect(fields(5, { educationEntries: [blank], requirements: demanding })).toEqual(["education"])
+  })
+
+  it("asks a started row for what identifies it, and for the fields Settings marks required", () => {
+    expect(fields(5, { educationEntries: [{ level: "", institution: "", specialization: "Commerce" }] })).toEqual(["education", "education"])
+    const reason = { id: "r", list_type: "experience" as const, field_key: "reason_for_leaving", label: "Reason for Leaving", visible: true, required: true, order: 4 }
+    const issues = validateHireStep(5, withPatch({
+      experienceEntries: [{ employer_name: "Acme", is_current: false }], eduExpFieldConfig: { education: [], experience: [reason] },
+    }))
+    expect(issues).toEqual([{ field: "experience", message: "Reason for Leaving for experience 1 is required." }])
+  })
+
+  it("asks for the Annual fixed CTC only while Settings requires it", () => {
+    const blankCtc = { ...base.employment, annual_ctc: "" }
+    expect(fields(1, { employment: blankCtc })).toEqual(["annual_ctc"])
+    expect(fields(1, { employment: blankCtc, requirements: { annual_ctc_required: false, education_entry_required: false } })).toEqual([])
+    expect(fields(1, { employment: { ...base.employment, annual_ctc: "0" } })).toEqual(["annual_ctc"])
   })
 
   it("names every required document still missing, each against its own row", () => {

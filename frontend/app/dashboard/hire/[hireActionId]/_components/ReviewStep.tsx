@@ -9,7 +9,6 @@ import type { AssetEntry } from "@/app/onboarding/_components/AssetsList";
 import type { EmploymentDraft } from "./EmploymentStep";
 import type { BasicPayDraft } from "./BasicPayStep";
 import type { StatutoryDraft } from "./StatutoryAccountsStep";
-import { REQUIRED_DOC_LABELS } from "./DocumentsChecklistStep";
 import { maritalStatusLabel } from "@/lib/maritalStatus";
 import { formatDate, formatDateSlash } from "@/lib/formatDate";
 import { useT } from "@/hooks/useI18n";
@@ -35,7 +34,12 @@ interface Props {
   experienceEntries: ExperienceEntry[];
   assetEntries: AssetEntry[];
   uploadedDocTypes: Set<string>;
-  requiredDocTypes: string[];
+  /** Required documents, from Settings → Document types (requiredDocsOf). */
+  requiredDocs: { key: string; label: string }[];
+  /** What Settings → Onboarding fields still wants on the Education & Experience step (educationExperienceMissing). */
+  educationExperienceIssues: string[];
+  /** Settings → Onboarding fields → Employment: Annual fixed CTC is required. */
+  ctcRequired: boolean;
   onHire: () => void;
   hiring: boolean;
   hireError: string | null;
@@ -56,7 +60,7 @@ export default function ReviewStep(props: Props) {
   const {
     reservedEmployeeId, positionTitle, orgUnitName, grade, effectiveFrom, firstName, lastName,
     form, employment, basicPay, statutory, emergencyContactCount, panNumber, aadhaarNumber, familyEntries, nomineeEntries,
-    educationEntries, experienceEntries, assetEntries, uploadedDocTypes, requiredDocTypes,
+    educationEntries, experienceEntries, assetEntries, uploadedDocTypes, requiredDocs, educationExperienceIssues, ctcRequired,
     onHire, hiring, hireError,
   } = props;
 
@@ -67,9 +71,9 @@ export default function ReviewStep(props: Props) {
   // so it can never be a blockingReasons entry, only a reminder here.
   const { isMandatory: faceIdMandatory, registrationMode: faceIdMode, fallbackActive: faceFallbackActive } = useFaceVerificationStatus();
 
-  const missingRequiredDocs = requiredDocTypes.filter(docType => !uploadedDocTypes.has(docType));
+  const missingRequiredDocs = requiredDocs.filter(document => !uploadedDocTypes.has(document.key));
   // "Uploaded" used to count every file against the REQUIRED total (11 of 7): required and optional are counted apart.
-  const optionalUploadedCount = [...uploadedDocTypes].filter(type => !requiredDocTypes.includes(type)).length;
+  const optionalUploadedCount = [...uploadedDocTypes].filter(type => !requiredDocs.some(document => document.key === type)).length;
   // A blank row left in the list is not a qualification / employer: only completed rows are counted.
   const completedEducation = educationEntries.filter(entry => entry.institution?.trim()).length;
   const completedExperience = experienceEntries.filter(entry => entry.employer_name?.trim()).length;
@@ -91,17 +95,16 @@ export default function ReviewStep(props: Props) {
   if (!form.gender) blockingReasons.push(t("Gender"));
   if (!employment.employment_type) blockingReasons.push(t("Employment type"));
   if (!employment.branch) blockingReasons.push(t("Branch"));
+  if (ctcRequired && !employment.annual_ctc.trim()) blockingReasons.push(t("Annual fixed CTC"));
   if (!panNumber.trim()) blockingReasons.push(t("PAN"));
   if (!aadhaarNumber.trim()) blockingReasons.push(t("Aadhaar"));
   if (!statutory.account_holder_name.trim()) blockingReasons.push(t("Account holder name"));
   if (!statutory.account_number.trim()) blockingReasons.push(t("Account number"));
   if (!statutory.ifsc_code.trim()) blockingReasons.push(t("IFSC code"));
   if (statutory.uan_number && statutory.uan_number.length !== 12) blockingReasons.push(t("UAN must be 12 digits"));
-  // The shared EducationChecklist component's own copy ("at least one is
-  // required before you can submit") was never actually enforced anywhere
-  // in this wizard — QA report #39 caught the step passing through empty.
-  // Enforcing it here at Review matches what that text already promises.
-  if (!educationEntries.some(e => e.institution?.trim())) blockingReasons.push(t("At least one education entry"));
+  // Whatever Settings → Onboarding fields asks for on Education & Experience (QA: a hard-coded "at least one" rule
+  // used to apply even with nothing marked required).
+  blockingReasons.push(...educationExperienceIssues);
   if (missingRequiredDocs.length) blockingReasons.push(t("{count} required document(s)", { count: missingRequiredDocs.length }));
   if (overSharedScheme) blockingReasons.push(t("nominee shares for {scheme} exceed 100%", { scheme: overSharedScheme[0] }));
 
@@ -240,10 +243,10 @@ export default function ReviewStep(props: Props) {
         <div className="rvcard">
           <h4>{t("DOCUMENTS")}</h4>
           <div className="kvlist">
-            <Row label="Required uploaded" value={t("{done} of {total}", { done: requiredDocTypes.length - missingRequiredDocs.length, total: requiredDocTypes.length })} />
+            <Row label="Required uploaded" value={t("{done} of {total}", { done: requiredDocs.length - missingRequiredDocs.length, total: requiredDocs.length })} />
             {optionalUploadedCount > 0 && <Row label="Optional uploaded" value={String(optionalUploadedCount)} />}
             {missingRequiredDocs.length > 0 && (
-              <Row label="Missing required" value={missingRequiredDocs.map(k => t(REQUIRED_DOC_LABELS[k] ?? k)).join(", ")} warn />
+              <Row label="Missing required" value={missingRequiredDocs.map(document => t(document.label)).join(", ")} warn />
             )}
           </div>
         </div>

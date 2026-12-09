@@ -834,7 +834,11 @@ def _missing_education_experience(user) -> list:
     scalar. Experience stays fully optional, matching step 1's original
     config too (none of those 4 fields were required).
     """
-    from apps.accounts.models import EducationRecord
+    from apps.accounts.models import EducationRecord, OnboardingRequirementSettings
+    # Only when Settings → Onboarding fields → Education & Experience has "Require at least one qualification" on
+    # (default off); each entry's own fields are already checked as it is saved (views_education_experience).
+    if not OnboardingRequirementSettings.get().education_entry_required:
+        return []
     has_valid_education = EducationRecord.objects.filter(employee=user).exclude(institution='').exists()
     return [] if has_valid_education else ['At least one education entry (institution name)']
 

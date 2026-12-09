@@ -45,6 +45,7 @@ from apps.accounts.models import (
     Document,
     DocumentTypeConfig,
     EducationExperienceFieldConfig,
+    OnboardingRequirementSettings,
     EmailTemplate,
     EmailTemplateAttachment,
     EmailTemplateCategory,
@@ -442,6 +443,8 @@ class PositionSerializer(serializers.ModelSerializer):
     org_unit_name       = serializers.CharField(source='org_unit.name', read_only=True)
     job_template_name   = serializers.CharField(source='job_template.name', read_only=True, default=None)
     branch_name         = serializers.CharField(source='branch.branch_name', read_only=True, default=None)
+    # The seat's Designation from the master list; the holder's designation is filled from it (services_placement).
+    designation_name    = serializers.CharField(source='designation_ref.name', read_only=True, default=None)
     holder              = serializers.SerializerMethodField()
     holder_name         = serializers.SerializerMethodField()
     holder_employee_id  = serializers.SerializerMethodField()
@@ -455,6 +458,7 @@ class PositionSerializer(serializers.ModelSerializer):
         model  = Position
         fields = (
             'id', 'org_unit', 'org_unit_name', 'job_template', 'job_template_name',
+            'designation_ref', 'designation_name',
             'title', 'grade', 'is_chief', 'is_active',
             'holder', 'holder_name', 'holder_employee_id', 'holder_since', 'holder_photo_url', 'scheduled',
             'branch', 'branch_name', 'can_manage_team', 'can_manage_branch',
@@ -462,10 +466,17 @@ class PositionSerializer(serializers.ModelSerializer):
         )
         read_only_fields = (
             'can_manage_team', 'can_manage_branch',
-            'id', 'org_unit_name', 'job_template_name', 'is_active',
+            'id', 'org_unit_name', 'job_template_name', 'designation_name', 'is_active',
             'holder', 'holder_name', 'holder_employee_id', 'holder_since', 'holder_photo_url', 'scheduled',
             'branch_name', 'reports_to', 'created_at', 'updated_at',
         )
+
+    def validate_designation_ref(self, value):
+        # A seat may keep a designation that was later deactivated, but cannot be newly given one.
+        current = getattr(self.instance, 'designation_ref_id', None)
+        if value is not None and not value.is_active and value.pk != current:
+            raise serializers.ValidationError(f'"{value.name}" is deactivated. Choose an active designation.')
+        return value
 
     def validate_title(self, value: str) -> str:
         value = value.strip()
@@ -1079,11 +1090,11 @@ class CompanySerializer(serializers.ModelSerializer):
                 # required per entity type. Format is still checked below
                 # (validate_tan) whenever a value is actually entered.
                 if entity_type in _CIN_ENTITY_TYPES and not _val('cin'):
-                    errors['cin'] = 'CIN is required for this entity type.'
+                    errors['cin'] = 'CIN is required for this legal structure.'
                 elif entity_type in _LLPIN_ENTITY_TYPES and not _val('cin'):
                     errors['cin'] = 'LLPIN is required for an LLP.'
                 elif entity_type in _GENERIC_REG_ENTITY_TYPES and not _val('cin'):
-                    errors['cin'] = 'Registration number is required for this entity type.'
+                    errors['cin'] = 'Registration number is required for this legal structure.'
                 elif entity_type in _CIN_ENTITY_TYPES and _val('cin') and 'cin' not in errors:
                     # Cross-checks against CIN's own embedded data — same
                     # rules as the client-side hint in _data.ts's
@@ -1100,9 +1111,9 @@ class CompanySerializer(serializers.ModelSerializer):
                     doi = _val('date_of_incorporation')
                     state = _val('state')
                     if expected_class and cin_class != expected_class:
-                        errors['cin'] = f"This CIN's company class ({cin_class}) doesn't match the selected entity type (expected {expected_class})."
+                        errors['cin'] = f"This CIN's company class ({cin_class}) doesn't match the selected legal structure (expected {expected_class})."
                     elif cin[0] == 'L' and entity_type in _CIN_CANNOT_BE_LISTED_ENTITY_TYPES:
-                        errors['cin'] = "This CIN's listing prefix (L) marks it as a listed company, which isn't possible for this entity type."
+                        errors['cin'] = "This CIN's listing prefix (L) marks it as a listed company, which isn't possible for this legal structure."
                     elif state and ROC_STATE_CODES.get(state) and cin_state_code != ROC_STATE_CODES[state]:
                         errors['cin'] = f"This CIN's state code ({cin_state_code}) doesn't match the registered office state ({state})."
                     elif doi and cin_year != str(doi.year):
@@ -1414,26 +1425,29 @@ class EmployeeCodeSettingsSerializer(serializers.ModelSerializer):
 
 
 class EmployeeCodeSeriesSerializer(serializers.ModelSerializer):
-    """One row per employment type — see EmployeeCodeSeries' own docstring.
-    employment_type is read-only here: each type gets exactly one series row
-    (created on demand, see the view), never reassigned to a different type.
+    """One employee-ID range — see EmployeeCodeSeries' own docstring. A type
+    may have several. employment_type is chosen when a range is created and
+    never changed afterwards (IDs it issued belong to that type).
 
-    IDs are 8-digit, purely numeric, SAP-personnel-number style: each type
-    owns a disjoint numeric range, so the leading digit alone identifies the
-    worker type. range_start/range_end/next_sequence replace the old
-    prefix/padding scheme (no alphabetic prefix exists any more)."""
-    employment_type_display = serializers.CharField(source='get_employment_type_display', read_only=True)
+    IDs are 8-digit, purely numeric, SAP-personnel-number style: ranges are
+    disjoint, so the leading digit alone identifies the worker type.
+    range_start/range_end/next_sequence replace the old prefix/padding scheme
+    (no alphabetic prefix exists any more)."""
+    employment_type          = serializers.ChoiceField(choices=User.EMPLOYMENT_TYPE_CHOICES)
+    employment_type_display  = serializers.CharField(source='get_employment_type_display', read_only=True)
     format_description       = serializers.SerializerMethodField()
     usage_percent            = serializers.SerializerMethodField()
     is_exhausted             = serializers.SerializerMethodField()
+    has_issued_ids           = serializers.SerializerMethodField()
+    next_sequence            = serializers.IntegerField(min_value=0, required=False)
 
     class Meta:
         model  = EmployeeCodeSeries
         fields = [
-            'employment_type', 'employment_type_display', 'range_start', 'range_end',
-            'next_sequence', 'format_description', 'usage_percent', 'is_exhausted',
+            'id', 'employment_type', 'employment_type_display', 'name', 'is_active', 'range_start', 'range_end',
+            'next_sequence', 'format_description', 'usage_percent', 'is_exhausted', 'has_issued_ids',
         ]
-        read_only_fields = ['employment_type', 'employment_type_display', 'format_description', 'usage_percent', 'is_exhausted']
+        read_only_fields = ['id', 'employment_type_display', 'format_description', 'usage_percent', 'is_exhausted', 'has_issued_ids']
 
     def get_format_description(self, obj) -> str:
         if obj.next_sequence > obj.range_end:
@@ -1446,15 +1460,24 @@ class EmployeeCodeSeriesSerializer(serializers.ModelSerializer):
     def get_is_exhausted(self, obj) -> bool:
         return obj.is_exhausted
 
+    def get_has_issued_ids(self, obj) -> bool:
+        return bool(_issued_ids_in(obj.range_start, obj.range_end)) or obj.next_sequence > obj.range_start + 1
+
     def validate_range_start(self, value):
         if value < 0:
             raise serializers.ValidationError('Range start cannot be negative.')
         return value
 
     def validate(self, attrs):
-        range_start = attrs.get('range_start', getattr(self.instance, 'range_start', None))
-        range_end   = attrs.get('range_end', getattr(self.instance, 'range_end', None))
-        next_sequence = attrs.get('next_sequence', getattr(self.instance, 'next_sequence', None))
+        instance = self.instance
+        employment_type = attrs.get('employment_type', getattr(instance, 'employment_type', None))
+        if instance is not None and employment_type != instance.employment_type:
+            raise serializers.ValidationError({'employment_type': 'A range keeps its employment type. Add a new range for another type instead.'})
+        range_start = attrs.get('range_start', getattr(instance, 'range_start', None))
+        range_end   = attrs.get('range_end', getattr(instance, 'range_end', None))
+        if instance is None and range_start is not None and 'next_sequence' not in attrs:
+            attrs['next_sequence'] = range_start + 1   # a new range starts at its first number
+        next_sequence = attrs.get('next_sequence', getattr(instance, 'next_sequence', None))
 
         if range_start is not None and range_end is not None and range_start >= range_end:
             raise serializers.ValidationError({'range_end': 'Range end must be greater than range start.'})
@@ -1468,29 +1491,33 @@ class EmployeeCodeSeriesSerializer(serializers.ModelSerializer):
                     ),
                 })
 
-        # Ranges must not overlap between worker types.
+        # Ranges never overlap: not between worker types, and not between two ranges of the same type.
         if range_start is not None and range_end is not None:
-            qs = EmployeeCodeSeries.objects.exclude(pk=getattr(self.instance, 'pk', None))
+            qs = EmployeeCodeSeries.objects.exclude(pk=getattr(instance, 'pk', None))
             overlapping = qs.filter(range_start__lt=range_end, range_end__gt=range_start).first()
             if overlapping:
                 raise serializers.ValidationError({
-                    'range_start': f'This range overlaps {overlapping.get_employment_type_display()}\'s range ({overlapping.range_start}-{overlapping.range_end}).',
+                    'range_start': f"This range overlaps {overlapping.get_employment_type_display()}'s range ({overlapping.range_start}-{overlapping.range_end}).",
                 })
 
-        # A range cannot be edited in a way that invalidates IDs already issued.
-        employment_type = getattr(self.instance, 'employment_type', None)
-        if employment_type and range_start is not None and range_end is not None:
-            issued = User.objects.filter(employee_type=employment_type, employee_id__regex=r'^\d+$').exclude(employee_id='')
-            # employee_id is a CharField — compare as int, not lexicographically.
-            issued_ids = [int(v) for v in issued.values_list('employee_id', flat=True)]
+        # An edit may not strand IDs this range already issued outside it.
+        if instance is not None and range_start is not None and range_end is not None:
+            issued_ids = _issued_ids_in(instance.range_start, instance.range_end)
             if issued_ids:
                 lo, hi = min(issued_ids), max(issued_ids)
                 if lo <= range_start or hi > range_end:
                     raise serializers.ValidationError({
-                        'range_start': f'{employment_type} already has issued IDs from {lo} to {hi} — the new range must fully contain them.',
+                        'range_start': f'{instance.employment_type} already has issued IDs from {lo} to {hi} in this range — the new range must fully contain them.',
                     })
 
         return attrs
+
+
+def _issued_ids_in(range_start: int, range_end: int) -> list[int]:
+    """Employee IDs already held that fall inside (range_start, range_end]. employee_id is a CharField, so compare as
+    int, not lexicographically."""
+    held = User.objects.filter(employee_id__regex=r'^\d+$').values_list('employee_id', flat=True)
+    return [number for number in (int(value) for value in held) if range_start < number <= range_end]
 
 
 class PermissionTemplateSerializer(serializers.ModelSerializer):
@@ -1935,11 +1962,10 @@ class HireActionDocumentSerializer(serializers.ModelSerializer):
             return None
         return request.build_absolute_uri(f'/api/hire-actions/{obj.hire_action_id}/documents/{obj.pk}/')
 
-    # A genuine ID-card photo or scan is never this small — catches a blank
-    # page, a 1x1 placeholder image, or a truncated upload that technically
-    # passes the format check above but clearly isn't a real document.
-    MIN_FILE_SIZE = 2 * 1024
-
+    # No minimum-size rule here: a 2 KB floor rejected genuine small,
+    # compressed scans and PDFs during onboarding, and EmployeeDocument (what
+    # this file becomes at Stage 2) never had one. Empty files are still
+    # refused and the magic-byte content check still rejects non-documents.
     def validate_file(self, value):
         import os
         if not getattr(value, 'name', None):
@@ -1954,10 +1980,6 @@ class HireActionDocumentSerializer(serializers.ModelSerializer):
         if value.size > EmployeeDocument.MAX_FILE_SIZE:
             raise serializers.ValidationError(
                 f'File size {value.size / (1024 * 1024):.1f} MB exceeds the 5 MB limit.'
-            )
-        if value.size < self.MIN_FILE_SIZE:
-            raise serializers.ValidationError(
-                'This file is too small to be a real document scan or photo. Please check the file and try again.'
             )
         value.name = os.path.basename(value.name).strip()
         return value
@@ -2026,6 +2048,14 @@ class EducationExperienceFieldConfigSerializer(serializers.ModelSerializer):
         model  = EducationExperienceFieldConfig
         fields = ['id', 'list_type', 'field_key', 'label', 'visible', 'required', 'order']
         read_only_fields = ['id', 'list_type', 'field_key', 'label', 'order']
+
+
+class OnboardingRequirementSettingsSerializer(serializers.ModelSerializer):
+    """The two onboarding rules HR can switch on/off (see OnboardingRequirementSettings)."""
+    class Meta:
+        model  = OnboardingRequirementSettings
+        fields = ['annual_ctc_required', 'education_entry_required', 'updated_at']
+        read_only_fields = ['updated_at']
 
 
 class OnboardingFieldConfigCreateSerializer(serializers.Serializer):

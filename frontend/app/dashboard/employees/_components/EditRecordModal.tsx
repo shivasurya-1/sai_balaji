@@ -78,7 +78,9 @@ import { STEPS as HIRE_STEPS } from "../../hire/[hireActionId]/_components/_wiza
 import StatutoryAccountsStep, { EMPTY_STATUTORY, type StatutoryDraft } from "../../hire/[hireActionId]/_components/StatutoryAccountsStep";
 import { EMPTY_EMPLOYMENT, type EmploymentDraft } from "../../hire/[hireActionId]/_components/EmploymentStep";
 import EditRecordEmploymentStep from "./EditRecordEmploymentStep";
-import DocumentsChecklistStep, { EMPTY_VERIFICATION, type VerificationDraft } from "../../hire/[hireActionId]/_components/DocumentsChecklistStep";
+import DocumentsChecklistStep, { docItemsFromConfig, EMPTY_VERIFICATION, type VerificationDraft } from "../../hire/[hireActionId]/_components/DocumentsChecklistStep";
+import type { DocumentTypeConfig } from "@/types/documentTypeConfig";
+import { useFetch } from "@/hooks/useFetch";
 import EmergencyContactsList, { type EmergencyContactEntry } from "../../hire/[hireActionId]/_components/EmergencyContactsList";
 import AddressFields, { EMPTY_ADDRESS_EXTRAS, type AddressExtras, type AddressFormFields } from "../../hire/[hireActionId]/_components/AddressFields";
 import { type FamilyEntry, type NomineeEntry } from "@/app/onboarding/_components/FamilyNominationStep";
@@ -240,6 +242,9 @@ interface EditRecordModalProps {
 
 export default function EditRecordModal({ employee, onClose, onChanged }: EditRecordModalProps) {
   const t = useT();
+  // The Documents checklist lists and marks documents as Settings → Document types says, the same as the Hire wizard.
+  const { data: docTypeConfig } = useFetch<DocumentTypeConfig[]>(API.onboarding.documentTypeConfig);
+  const docItems = useMemo(() => docItemsFromConfig(Array.isArray(docTypeConfig) ? docTypeConfig : null), [docTypeConfig]);
   const { showToast } = useToast();
   // The shared Modal component doesn't lock body scroll on its own — with
   // tall content (this modal has a lot), the page behind it could also
@@ -1464,6 +1469,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
 
               {step === 6 && (
                 <DocumentsChecklistStep
+                  items={docItems}
                   documents={hireDocs}
                   uploading={uploadingDocType}
                   error={docUploadError}

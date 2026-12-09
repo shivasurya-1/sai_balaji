@@ -278,7 +278,8 @@ class EmployeeDetailView(APIView):
             # Sai Balaji: a new designation is a promotion. Head Office HR raises it and Admin or SuperAdmin approves it
             # (services_personnel_actions); only they may change a designation directly.
             from apps.accounts.services_personnel_actions import can_approve_promotions
-            new_title = position_obj.job_template.name if position_obj.job_template_id else position_obj.title
+            from apps.accounts.services_placement import position_designation
+            new_title = position_designation(position_obj)
             if new_title != (employee.designation or '') and not can_approve_promotions(request.user):
                 return error('A change of designation is a promotion: raise it for Admin approval.', http_status=403)
             # Org Assignment asks for a vacant seat in another unit, so nobody is pushed out (see the helper).

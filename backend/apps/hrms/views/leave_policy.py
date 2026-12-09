@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Q, Sum
 from django.http import HttpResponse
 from django.utils import timezone
@@ -40,6 +40,7 @@ from ..serializers import (
     LeavePolicyUpdateSerializer,
     LeaveRequestCreateSerializer,
     LeaveRequestSerializer,
+    leave_type_key_for,
 )
 
 if TYPE_CHECKING:
@@ -122,7 +123,9 @@ class LeavePolicyView(RouteMatchedMethodsMixin, APIView):
         }
         for lt, kwargs in defaults.items():
             if lt not in existing:
-                LeavePolicy.objects.create(leave_type=lt, **kwargs)
+                # get_or_create, not create: two first page loads at once must
+                # not trip the unique key and fail the GET.
+                LeavePolicy.objects.get_or_create(leave_type=lt, defaults=kwargs)
 
     def get(self, request):
         self._ensure_policies()
@@ -160,10 +163,16 @@ class LeavePolicyView(RouteMatchedMethodsMixin, APIView):
             return error(first_error(serializer.errors))
         data  = serializer.validated_data
         label = data.pop('leave_type_label')
-        leave_type_key = label.lower().replace(' ', '_').replace('-', '_')
-        policy = LeavePolicy.objects.create(
-            leave_type=leave_type_key, leave_type_label=label, **data
-        )
+        leave_type_key = leave_type_key_for(label)
+        # The serializer's name check and this insert are separate steps; a
+        # double-click can race them, so the unique key is the final guard.
+        try:
+            with transaction.atomic():
+                policy = LeavePolicy.objects.create(
+                    leave_type=leave_type_key, leave_type_label=label, **data
+                )
+        except IntegrityError:
+            return error('A leave type with this name already exists.')
         from core.cache_service import LeavePolicyCacheService
         LeavePolicyCacheService.invalidate(leave_type_key)
         logger.info('Created leave type "%s" by %s', leave_type_key, request.user.email)

@@ -4,23 +4,30 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 const mock = vi.hoisted(() => ({ rows: null as Array<Record<string, unknown>> | null, error: null as string | null }));
 const put = vi.hoisted(() => vi.fn());
+const patchCall = vi.hoisted(() => vi.fn());
+const post = vi.hoisted(() => vi.fn());
+const remove = vi.hoisted(() => vi.fn());
+const confirm = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
-vi.mock("@/lib/clientApi", () => ({ default: { put } }));
-vi.mock("@/lib/api/endpoints", () => ({ API: { settings: { employeeCodeSeries: "/series/", employeeCodeSeriesDetail: (type: string) => `/series/${type}/` } } }));
+vi.mock("@/lib/clientApi", () => ({ default: { put, patch: patchCall, post, delete: remove } }));
+vi.mock("@/components/DialogProvider", () => ({ confirmDialog: confirm }));
+vi.mock("@/lib/api/endpoints", () => ({ API: { settings: { employeeCodeSeries: "/series/", employeeCodeSeriesDetail: (key: string) => `/series/${key}/` } } }));
 vi.mock("@/hooks/useFetch", () => ({ useFetch: () => ({ data: mock.rows, loading: !mock.rows && !mock.error, error: mock.error, refetch: vi.fn() }) }));
 
 import { findOverlaps, healthOf, idsLeft, sortRows, summarise, usageColour, validateSeries, type SeriesRow } from "./_components/employeeCodeView";
 import EmployeeCodePage from "./page";
 
+const ID_OF: Record<string, number> = { permanent: 1, contract: 2, intern: 3 };
 const ROW = (type: string, name: string, start: number, overrides: Record<string, unknown> = {}) => ({
-  employment_type: type, employment_type_display: name, range_start: start, range_end: start + 9_999_999, next_sequence: start + 1, format_description: "", usage_percent: 0, is_exhausted: false, ...overrides,
+  id: ID_OF[type] ?? 9, employment_type: type, employment_type_display: name, name: "", is_active: true, has_issued_ids: false,
+  range_start: start, range_end: start + 9_999_999, next_sequence: start + 1, format_description: "", usage_percent: 0, is_exhausted: false, ...overrides,
 });
 
 beforeEach(() => {
   mock.rows = [ROW("permanent", "Permanent", 10000000, { next_sequence: 10000003 }), ROW("contract", "Contract", 20000000), ROW("intern", "Intern", 50000000, { usage_percent: 95 })];
-  mock.error = null; put.mockReset(); push.mockReset();
+  mock.error = null; put.mockReset(); push.mockReset(); patchCall.mockReset(); post.mockReset(); remove.mockReset(); confirm.mockReset();
 });
 afterEach(cleanup);
 
@@ -127,20 +134,20 @@ describe("the Employee ID Ranges page", () => {
     render(<EmployeeCodePage />);
     fireEvent.change(box("Permanent", "Next number"), { target: { value: "10000010" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Permanent" }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith("/series/permanent/", { range_start: 10000000, range_end: 19999999, next_sequence: 10000010 }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith("/series/1/", { range_start: 10000000, range_end: 19999999, next_sequence: 10000010 }));
     await waitFor(() => expect(row("Permanent").getByText("Saved")).toBeTruthy());
     expect(put).toHaveBeenCalledTimes(1);
   });
 
   it("saves every changed row with Save all, and leaves unchanged rows alone", async () => {
-    put.mockImplementation((url: string) => Promise.resolve({ data: { data: url.includes("permanent") ? ROW("permanent", "Permanent", 10000000, { next_sequence: 10000010 }) : ROW("contract", "Contract", 20000000, { next_sequence: 20000005 }) } }));
+    put.mockImplementation((url: string) => Promise.resolve({ data: { data: url.includes("/1/") ? ROW("permanent", "Permanent", 10000000, { next_sequence: 10000010 }) : ROW("contract", "Contract", 20000000, { next_sequence: 20000005 }) } }));
     render(<EmployeeCodePage />);
     fireEvent.change(box("Permanent", "Next number"), { target: { value: "10000010" } });
     fireEvent.change(box("Contract", "Next number"), { target: { value: "20000005" } });
     expect(screen.getByText("2 unsaved changes")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save all" }));
     await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
-    expect(put.mock.calls.map(call => call[0]).sort()).toEqual(["/series/contract/", "/series/permanent/"]);
+    expect(put.mock.calls.map(call => call[0]).sort()).toEqual(["/series/1/", "/series/2/"]);
     await waitFor(() => expect(screen.queryByText(/unsaved change/)).toBeNull());
   });
 
@@ -171,5 +178,45 @@ describe("the Employee ID Ranges page", () => {
     render(<EmployeeCodePage />);
     expect(screen.getByRole("alert").textContent).toContain("Could not load");
     expect(screen.queryByRole("button", { name: /Back/ })).toBeNull();
+  });
+
+  it("adds a range for a chosen worker type", async () => {
+    post.mockResolvedValue({ data: { data: {} } });
+    render(<EmployeeCodePage />);
+    fireEvent.click(screen.getByRole("button", { name: /Add range/ }));
+    const form = within(screen.getByRole("region", { name: "Add range" }));
+    fireEvent.change(form.getByLabelText("Worker type"), { target: { value: "intern" } });
+    fireEvent.change(form.getByLabelText("Name (optional)"), { target: { value: "Interns 2027" } });
+    fireEvent.change(form.getByLabelText("Range from"), { target: { value: "51000000" } });
+    fireEvent.change(form.getByLabelText("Range to"), { target: { value: "51000999" } });
+    fireEvent.click(form.getByRole("button", { name: "Add range" }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/series/", { employment_type: "intern", name: "Interns 2027", range_start: 51000000, range_end: 51000999 }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Add range" })).toBeNull());
+  });
+
+  it("keeps the add form open with the server's reason when it refuses", async () => {
+    post.mockRejectedValue({ response: { data: { message: "Please fix the errors below.", data: { range_start: ["This range overlaps Permanent's range (10000000-19999999)."] } } } });
+    render(<EmployeeCodePage />);
+    fireEvent.click(screen.getByRole("button", { name: /Add range/ }));
+    const form = within(screen.getByRole("region", { name: "Add range" }));
+    fireEvent.change(form.getByLabelText("Range from"), { target: { value: "15000000" } });
+    fireEvent.change(form.getByLabelText("Range to"), { target: { value: "15000999" } });
+    fireEvent.click(form.getByRole("button", { name: "Add range" }));
+    await waitFor(() => expect(form.getByRole("alert").textContent).toContain("overlaps Permanent"));
+  });
+
+  it("deactivates a range, and offers Delete only for a range that never issued an ID", async () => {
+    mock.rows = [ROW("permanent", "Permanent", 10000000, { has_issued_ids: true }), ROW("contract", "Contract", 20000000)];
+    patchCall.mockResolvedValue({ data: { data: ROW("permanent", "Permanent", 10000000, { has_issued_ids: true, is_active: false }) } });
+    render(<EmployeeCodePage />);
+    expect(screen.queryByRole("button", { name: "Delete Permanent" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate Permanent" }));
+    await waitFor(() => expect(patchCall).toHaveBeenCalledWith("/series/1/", { is_active: false }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Activate Permanent" })).toBeTruthy());
+    confirm.mockResolvedValue(true);
+    remove.mockResolvedValue({ data: {} });
+    fireEvent.click(screen.getByRole("button", { name: "Delete Contract" }));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("/series/2/"));
+    await waitFor(() => expect(screen.queryByRole("row", { name: "Contract" })).toBeNull());
   });
 });

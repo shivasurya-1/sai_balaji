@@ -10,24 +10,50 @@ import { useEffect, useRef } from "react";
 import DocUploadButton, { type HireDocument } from "@/components/DocUploadButton";
 import DateInput from "@/components/shared/DateInput";
 import { useT } from "@/hooks/useI18n";
+import type { DocumentTypeConfig } from "@/types/documentTypeConfig";
 
 export type { HireDocument };
 
-interface DocItem { key: string; label: string; required: boolean; category: string }
+export interface DocItem { key: string; label: string; required: boolean; category: string }
 
-const DOC_ITEMS: DocItem[] = [
-  { key: "pan_card",         label: "PAN Card",           required: true,  category: "Identity" },
-  { key: "aadhaar_card",     label: "Aadhaar Card",       required: true,  category: "Identity" },
-  { key: "passport_photo",   label: "Passport",           required: false, category: "Identity" },
-  { key: "tenth_certificate", label: "10th Certificate", required: true, category: "Education & Experience" },
-  { key: "twelfth_certificate", label: "12th Certificate", required: true, category: "Education & Experience" },
-  { key: "degree_certificate", label: "Degree Certificate", required: true, category: "Education & Experience" },
-  { key: "experience_letter", label: "Experience Letter", required: false, category: "Education & Experience" },
-  { key: "cancelled_cheque", label: "Cancelled Cheque",   required: false, category: "Financial" },
-  { key: "latest_payslips",  label: "Latest Payslips",    required: false, category: "Financial" },
-  { key: "signed_offer_letter", label: "Signed Offer Letter", required: false, category: "Onboarding" },
-  { key: "address_proof",    label: "Address Proof",      required: false, category: "Onboarding" },
+const CATEGORY_ORDER = ["Identity", "Education & Experience", "Financial", "Onboarding", "Additional documents"];
+
+// Which section each built-in type is listed under, and the checklist used only if Settings → Document types could not be
+// loaded. What is required is NOT decided here: it comes from that setting (docItemsFromConfig), the same rule the backend's
+// hire gate applies, so a document HR makes optional or hides there stops being demanded here too.
+const BUILT_IN_DOCS: Omit<DocItem, "required">[] = [
+  { key: "pan_card",            label: "PAN Card",            category: "Identity" },
+  { key: "aadhaar_card",        label: "Aadhaar Card",        category: "Identity" },
+  { key: "passport_photo",      label: "Passport Photo",      category: "Identity" },
+  { key: "tenth_certificate",   label: "10th Certificate",    category: "Education & Experience" },
+  { key: "twelfth_certificate", label: "12th Certificate",    category: "Education & Experience" },
+  { key: "degree_certificate",  label: "Degree Certificate",  category: "Education & Experience" },
+  { key: "experience_letter",   label: "Experience Letter",   category: "Education & Experience" },
+  { key: "cancelled_cheque",    label: "Cancelled Cheque",    category: "Financial" },
+  { key: "latest_payslips",     label: "Latest Payslips",     category: "Financial" },
+  { key: "signed_offer_letter", label: "Signed Offer Letter", category: "Onboarding" },
+  { key: "address_proof",       label: "Address Proof",       category: "Onboarding" },
 ];
+const CATEGORY_BY_KEY: Record<string, string> = Object.fromEntries(BUILT_IN_DOCS.map(d => [d.key, d.category]));
+
+/** The checklist rows from Settings → Document types: visible types only, with HR's label and required flag. `null` (the
+ *  setting could not be loaded) falls back to the built-in list with nothing required; the backend still checks at hire. */
+export function docItemsFromConfig(config: DocumentTypeConfig[] | null): DocItem[] {
+  if (!config) return BUILT_IN_DOCS.map(d => ({ ...d, required: false }));
+  const categoryRank = (key: string) => CATEGORY_ORDER.indexOf(CATEGORY_BY_KEY[key] ?? "Additional documents");
+  return config
+    .filter(c => c.visible)
+    .sort((a, b) => categoryRank(a.type_key) - categoryRank(b.type_key) || a.order - b.order)
+    .map(c => ({
+      key: c.type_key, label: c.label, required: c.required,
+      category: CATEGORY_BY_KEY[c.type_key] ?? "Additional documents",
+    }));
+}
+
+/** The documents that gate Next, the sidebar count and the Review step: exactly the rows marked with an asterisk. */
+export function requiredDocsOf(items: DocItem[]): { key: string; label: string }[] {
+  return items.filter(d => d.required).map(d => ({ key: d.key, label: d.label }));
+}
 
 /** The document type a qualification's certificate is filed under: SSC is the 10th certificate, Intermediate the 12th, anything else the
  *  degree certificate. The Education step uses it when a certificate is attached to an entry, so this step recognises it. */
@@ -37,15 +63,14 @@ export function certificateTypeForLevel(level: string): string {
   return "degree_certificate";
 }
 
-export const REQUIRED_DOC_KEYS = DOC_ITEMS.filter(d => d.required).map(d => d.key);
-export const REQUIRED_DOC_LABELS: Record<string, string> = Object.fromEntries(DOC_ITEMS.map(d => [d.key, d.label]));
-
 export interface VerificationDraft {
   verification_status: string; verification_completed_on: string; verification_provider: string;
 }
 export const EMPTY_VERIFICATION: VerificationDraft = { verification_status: "not_initiated", verification_completed_on: "", verification_provider: "" };
 
 interface Props {
+  /** The checklist rows, from docItemsFromConfig. */
+  items: DocItem[];
   documents: HireDocument[];
   uploading: string | null;
   error: string;
@@ -66,15 +91,15 @@ interface Props {
 // addition to, not instead of, uploading one directly here.
 const PER_ENTRY_TYPES = new Set(["degree_certificate", "tenth_certificate", "twelfth_certificate", "experience_letter"]);
 
-export default function DocumentsChecklistStep({ documents, uploading, error, onUpload, onDelete, verification, onVerificationChange, hasExperienceEntries, missing = {} }: Props) {
+export default function DocumentsChecklistStep({ items: allItems, documents, uploading, error, onUpload, onDelete, verification, onVerificationChange, hasExperienceEntries, missing = {} }: Props) {
   const t = useT();
   // The Experience Letter is only asked for once an employer is listed — but a letter that is already on file must
   // always be shown (Edit full record opens employees whose experience was never entered as separate rows).
   const hasExperienceLetter = documents.some(d => d.document_type === "experience_letter");
-  const items = DOC_ITEMS.filter(d => d.key !== "experience_letter" || hasExperienceEntries || hasExperienceLetter);
+  const items = allItems.filter(d => d.key !== "experience_letter" || hasExperienceEntries || hasExperienceLetter);
   const categories = Array.from(new Set(items.map(d => d.category)));
-  // Any uploaded type this checklist has no row for (a custom or older document type) is listed too, never hidden.
-  const knownKeys = new Set(DOC_ITEMS.map(d => d.key));
+  // Any uploaded type this checklist has no row for (a hidden, custom or older document type) is listed too, never hidden.
+  const knownKeys = new Set(items.map(d => d.key));
   const otherDocuments = documents.filter(d => !knownKeys.has(d.document_type) && !d.entry_ref);
   const docFor = (key: string) => documents.find(d => d.document_type === key && !d.entry_ref);
   const entryDocsFor = (key: string) => documents.filter(d => d.document_type === key && d.entry_ref);

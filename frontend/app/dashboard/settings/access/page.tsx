@@ -121,7 +121,7 @@ export default function AccessSettingsPage() {
       <div className="grid gap-2 rounded-xl border border-[var(--outline-v)] bg-[var(--bg-low)] p-3 text-xs leading-5 text-[var(--on-variant)] sm:grid-cols-3">
         <p><strong className="text-[var(--on-bg)]">{t("Everyone")}</strong> — {t("what every employee can do, no matter their position.")}</p>
         <p><strong className="text-[var(--on-bg)]">{t("One person")}</strong> — {t("extra access for just one specific employee, on top of their position.")}</p>
-        <p><strong className="text-[var(--on-bg)]">{t("Bulk apply (Templates)")}</strong> — {t("give the same permissions to many positions at once, e.g. every manager.")}</p>
+        <p><strong className="text-[var(--on-bg)]">{t("Roles")}</strong> — {t("give the same permissions to many positions at once, e.g. every manager.")}</p>
       </div>
 
       <div className="tabs" role="tablist">
@@ -132,7 +132,7 @@ export default function AccessSettingsPage() {
           <i className="ti ti-user-check mr-1.5" />{t("One person")}
         </button>
         <button role="tab" aria-selected={tab === "templates"} className={`tab${tab === "templates" ? " active" : ""}`} onClick={() => setTab("templates")}>
-          <i className="ti ti-stack-2 mr-1.5" />{t("Bulk apply (Templates)")}
+          <i className="ti ti-stack-2 mr-1.5" />{t("Roles")}
         </button>
       </div>
 

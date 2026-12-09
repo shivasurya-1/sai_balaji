@@ -158,6 +158,36 @@ def validate_receipt_file(file) -> None:
 # ─── Leave serializers ────────────────────────────────────────────────────────
 
 _LEAVE_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z -]*$")
+_LEAVE_SEPARATORS_RE = re.compile(r"[\s-]+")
+
+
+def leave_type_key_for(label: str) -> str:
+    """The stored LeavePolicy.leave_type for a display name. Runs of spaces and
+    hyphens collapse to one underscore, so "Study  Leave" and "Study - Leave"
+    give the same key as "Study Leave" (and match the frontend's key preview)."""
+    return _LEAVE_SEPARATORS_RE.sub('_', label.strip().lower()).strip('_')
+
+
+def _leave_name_signature(name: str) -> str:
+    """Compare-key for spotting duplicates by meaning: case, separators and a
+    trailing "leave" are ignored, so "casual leave", "Casual-Leave" and
+    "Casual" all clash with the built-in "Casual Leave" (key "casual")."""
+    signature = leave_type_key_for(name)
+    if signature.endswith('_leave') and signature != '_leave':
+        signature = signature[: -len('_leave')]
+    return signature
+
+
+def leave_type_name_taken(label: str) -> bool:
+    """True when any existing leave type (active or not, built-in or custom)
+    already has this name or key."""
+    wanted = _leave_name_signature(label)
+    builtin_labels = dict(LEAVE_TYPE_CHOICES)
+    for key, stored_label in LeavePolicy.objects.values_list('leave_type', 'leave_type_label'):
+        names = {key, stored_label or builtin_labels.get(key, '')}
+        if any(name and _leave_name_signature(name) == wanted for name in names):
+            return True
+    return False
 
 _POLICY_RULE_FIELDS = [
     # Application Rules
@@ -259,15 +289,16 @@ class LeavePolicyCreateSerializer(serializers.Serializer):
     allow_leave_combination   = serializers.BooleanField(default=False, required=False)
 
     def validate_leave_type_label(self, value):
-        value = value.strip()
+        value = ' '.join(value.split())
         if not value:
             raise serializers.ValidationError('Display name cannot be empty.')
         if not _LEAVE_NAME_RE.match(value):
             raise serializers.ValidationError(
                 'Display name can only contain letters, spaces, and hyphens — no numbers or special characters.'
             )
-        key = value.lower().replace(' ', '_').replace('-', '_')
-        if LeavePolicy.objects.filter(leave_type=key).exists():
+        if not leave_type_key_for(value):
+            raise serializers.ValidationError('Display name must contain letters.')
+        if leave_type_name_taken(value):
             raise serializers.ValidationError('A leave type with this name already exists.')
         return value
 

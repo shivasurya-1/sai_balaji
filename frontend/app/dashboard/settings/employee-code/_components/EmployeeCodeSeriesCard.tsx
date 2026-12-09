@@ -1,28 +1,44 @@
 "use client";
 
-// Per-employment-type numeric ID ranges (SAP-personnel-number style): each type owns a disjoint 8-digit range server-side (see
-// EmployeeCodeSeries.generate_employee_id_for_type). This shows the totals, a map of the whole number space, and a table to edit each range.
+// Numeric employee-ID ranges per worker type (SAP-personnel-number style): ranges never overlap, and a type may have several, used
+// lowest first (see EmployeeCodeSeries.generate_employee_id_for_type). This shows the totals, a map of the whole number space, a form to
+// add a range, and a table to edit, deactivate or delete each one.
 
 import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
 import { useEmployeeSeries } from "@/hooks/useEmployeeSeries";
+import { confirmDialog } from "@/components/DialogProvider";
+import AddRangeForm from "./AddRangeForm";
 import RangeMap from "./RangeMap";
 import SeriesTable from "./SeriesTable";
-import { findOverlaps, sortRows, summarise, tint, type SortDirection, type SortKey } from "./employeeCodeView";
+import { findOverlaps, rangeKey, rangeLabel, sortRows, summarise, tint, type SeriesRow, type SortDirection, type SortKey } from "./employeeCodeView";
 
 const SHIMMER = { background: "linear-gradient(90deg, #eceff6 25%, #f7f8fc 50%, #eceff6 75%)", backgroundSize: "300% 100%", animation: "ann-shimmer 1.4s linear infinite" } as const;
 
 export default function EmployeeCodeSeriesCard() {
   const t = useT();
-  const { rows, loadError, drafts, dirtyTypes, setField, reset, save, saveAll, resetAll } = useEmployeeSeries();
+  const { rows, loadError, drafts, dirtyKeys, setField, reset, save, saveAll, resetAll, setActive, addRange, deleteRange } = useEmployeeSeries();
   const [sort, setSort] = useState<{ key: SortKey; direction: SortDirection }>({ key: "range_start", direction: "asc" });
   const [isSavingAll, setIsSavingAll] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const shown = rows ? sortRows(rows, sort.key, sort.direction) : [];
-  const ranges = (rows ?? []).filter(row => drafts[row.employment_type]).map(row => {
-    const form = drafts[row.employment_type].form;
-    return { type: row.employment_type, label: row.employment_type_display, start: form.range_start, end: form.range_end, next: form.next_sequence };
+  const ranges = (rows ?? []).filter(row => drafts[rangeKey(row)]).map(row => {
+    const form = drafts[rangeKey(row)].form;
+    return { type: rangeKey(row), label: rangeLabel(row), start: form.range_start, end: form.range_end, next: form.next_sequence };
   });
+  const workerTypes = Array.from(new Map((rows ?? []).map(row => [row.employment_type, row.employment_type_display])).entries())
+    .map(([value, label]) => ({ value, label }));
+
+  async function onToggleActive(row: SeriesRow) {
+    setActionError(await setActive(rangeKey(row), !row.is_active));
+  }
+
+  async function onDelete(row: SeriesRow) {
+    if (!(await confirmDialog(t("Delete the range {start} – {end} ({name})? This can't be undone.", { start: row.range_start, end: row.range_end, name: rangeLabel(row) })))) return;
+    setActionError(await deleteRange(rangeKey(row)));
+  }
   const overlaps = findOverlaps(ranges);
   const totals = rows ? summarise(rows) : null;
 
@@ -49,25 +65,28 @@ export default function EmployeeCodeSeriesCard() {
 
       {overlaps.size > 0 && (
         <div role="alert" style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 12, fontSize: 13, color: "var(--on-bg)", background: tint("#DC2626", 0.08), border: `1px solid ${tint("#DC2626", 0.28)}` }}>
-          <i className="ti ti-alert-triangle" aria-hidden="true" style={{ color: "#DC2626" }} /> {t("Two worker types share some of the same numbers. Change a range so they no longer overlap before saving.")}
+          <i className="ti ti-alert-triangle" aria-hidden="true" style={{ color: "#DC2626" }} /> {t("Two ranges share some of the same numbers. Change a range so they no longer overlap before saving.")}
         </div>
       )}
 
       {rows && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
           <p style={{ margin: 0, fontSize: 12.5, color: "var(--on-variant)", maxWidth: 760, lineHeight: 1.5 }}>
-            {t("Every ID is 8 digits and purely numeric. Each worker type has its own range, so the first digit tells you the type. The ID is picked automatically at hire; changing someone's type later does not change their existing ID.")}
+            {t("Every ID is 8 digits and purely numeric. Each worker type has its own ranges, so the first digit tells you the type. The ID is picked automatically at hire from the type's lowest active range with numbers left; changing someone's type later does not change their existing ID. A range that has issued IDs can be deactivated but not deleted.")}
           </p>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {dirtyTypes.length > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: "#EA580C" }}>{dirtyTypes.length === 1 ? t("{count} unsaved change", { count: dirtyTypes.length }) : t("{count} unsaved changes", { count: dirtyTypes.length })}</span>}
-            <button type="button" className="btn btn-ghost btn-sm" disabled={dirtyTypes.length === 0 || isSavingAll} onClick={resetAll}>{t("Reset all")}</button>
-            <button type="button" className="btn btn-filled btn-sm" disabled={dirtyTypes.length === 0 || isSavingAll} onClick={onSaveAll}>{isSavingAll ? t("Saving…") : t("Save all")}</button>
+            {dirtyKeys.length > 0 && <span style={{ fontSize: 12, fontWeight: 700, color: "#EA580C" }}>{dirtyKeys.length === 1 ? t("{count} unsaved change", { count: dirtyKeys.length }) : t("{count} unsaved changes", { count: dirtyKeys.length })}</span>}
+            <button type="button" className="btn btn-ghost btn-sm" disabled={isAdding} onClick={() => setIsAdding(true)}><i className="ti ti-plus" aria-hidden="true" /> {t("Add range")}</button>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={dirtyKeys.length === 0 || isSavingAll} onClick={resetAll}>{t("Reset all")}</button>
+            <button type="button" className="btn btn-filled btn-sm" disabled={dirtyKeys.length === 0 || isSavingAll} onClick={onSaveAll}>{isSavingAll ? t("Saving…") : t("Save all")}</button>
           </div>
         </div>
       )}
 
       {!rows && !loadError && <div aria-label={t("Loading")} style={{ ...SHIMMER, height: 320, borderRadius: 16 }} />}
-      {rows && rows.length > 0 && <SeriesTable rows={shown} drafts={drafts} overlaps={overlaps} sort={sort} onSort={onSort} onField={setField} onSave={save} onReset={reset} />}
+      {isAdding && <AddRangeForm types={workerTypes} onAdd={addRange} onClose={() => setIsAdding(false)} />}
+      {actionError && <div role="alert" className="alert alert-error mb-16"><i className="ti ti-alert-circle" /> <div>{actionError}</div></div>}
+      {rows && rows.length > 0 && <SeriesTable rows={shown} drafts={drafts} overlaps={overlaps} sort={sort} onSort={onSort} onField={setField} onSave={save} onReset={reset} onToggleActive={onToggleActive} onDelete={onDelete} />}
       {rows && rows.length === 0 && <div style={{ textAlign: "center", padding: "40px 16px", color: "var(--on-variant)" }}>{t("No worker types are set up yet.")}</div>}
     </>
   );

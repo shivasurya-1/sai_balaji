@@ -9,6 +9,8 @@ import {
   EMAIL_RE, IFSC_RE, MAX_NATIONAL_PHONE_DIGITS, MAX_PLAUSIBLE_AGE_YEARS, MIN_HIRE_AGE_YEARS, MIN_NATIONAL_PHONE_DIGITS,
   MS_PER_YEAR, NAME_RE, PAN_RE,
 } from "@/app/dashboard/hire/[hireActionId]/_components/_wizardData"
+import { educationExperienceMissing } from "@/lib/onboardingRequirements"
+import type { EducationExperienceFieldConfigResponse, OnboardingRequirementSettings } from "@/types/onboardingFieldConfig"
 
 export interface StepIssue {
   /** Which field the problem belongs to. The wizard finds it again through data-hw-field="<field>". */
@@ -34,7 +36,12 @@ export interface HireSnapshot {
   }
   familyEntries: { name: string; date_of_birth: string }[]
   nomineeEntries: { scheme: string; share_percentage: string }[]
-  educationEntries: { institution?: string }[]
+  educationEntries: object[]
+  experienceEntries: object[]
+  /** Settings → Onboarding fields → Education & Experience (per-field Required toggles). */
+  eduExpFieldConfig: EducationExperienceFieldConfigResponse
+  /** Settings → Onboarding fields switches: CTC required, at least one qualification required. */
+  requirements: OnboardingRequirementSettings
   documentTypes: string[]
   requiredDocuments: { key: string; label: string }[]
   phoneDigits: (phone: string) => number
@@ -89,7 +96,12 @@ function validateEmployment(s: HireSnapshot): StepIssue[] {
   if (!s.employment.employment_type) issues.push({ field: "employment_type", message: tr("Select an employment type.") })
   if (!s.employment.branch) issues.push({ field: "branch", message: tr("Select a branch.") })
   if (s.employment.work_email.trim() && !EMAIL_RE.test(s.employment.work_email.trim())) issues.push({ field: "work_email", message: tr("Enter a valid work email address.") })
-  if (s.employment.annual_ctc.trim() && Number(s.employment.annual_ctc) <= 0) issues.push({ field: "annual_ctc", message: tr("Annual fixed CTC must be greater than zero, or left blank.") })
+  const ctc = s.employment.annual_ctc.trim()
+  if (!ctc && s.requirements.annual_ctc_required) issues.push({ field: "annual_ctc", message: tr("Annual fixed CTC is required.") })
+  else if (ctc && Number(ctc) <= 0) {
+    const message = s.requirements.annual_ctc_required ? tr("Annual fixed CTC must be greater than zero.") : tr("Annual fixed CTC must be greater than zero, or left blank.")
+    issues.push({ field: "annual_ctc", message })
+  }
   return issues
 }
 
@@ -133,9 +145,9 @@ function validateFamily(s: HireSnapshot): StepIssue[] {
 }
 
 function validateEducation(s: HireSnapshot): StepIssue[] {
-  // The sidebar already marks this step as needing one entry, and the Review step refuses a hire without one.
-  if (s.educationEntries.some(entry => entry.institution?.trim())) return []
-  return [{ field: "education", message: tr("Add at least one qualification, with the institution, before continuing.") }]
+  // What Settings → Onboarding fields asks for; the same list feeds the sidebar count and the Review step.
+  return educationExperienceMissing(s.educationEntries, s.experienceEntries, s.eduExpFieldConfig, s.requirements)
+    .map(issue => ({ field: issue.list, message: tr("{item} is required.", { item: issue.message }) }))
 }
 
 function validateDocuments(s: HireSnapshot): StepIssue[] {

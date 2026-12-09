@@ -8,6 +8,7 @@ import SearchableSelect from "@/components/SearchableSelect";
 import { confirmDialog } from "@/components/DialogProvider";
 import { useT } from "@/hooks/useI18n";
 import HolderAvatar from "./HolderAvatar";
+import DesignationSelect from "./DesignationSelect";
 
 interface Props {
   selected: Selected;
@@ -100,7 +101,7 @@ function PositionRow({ p, onSelect, onAssign }: { p: Position; onSelect: () => v
           {!p.is_active && <span className="badge" style={{ background: "var(--bg-low)", color: "var(--on-variant)", fontSize: 9.5, fontWeight: 650, padding: "2px 7px", borderRadius: 5 }}>{t("Inactive")}</span>}
         </div>
         <div style={{ fontSize: 11.5, color: "var(--on-variant)", marginTop: 2 }}>
-          {p.job_template_name ?? "—"}{p.grade ? ` · ${p.grade}` : ""}{p.branch_name ? ` · ${p.branch_name}` : ""}
+          {p.designation_name ?? p.job_template_name ?? "—"}{p.grade ? ` · ${p.grade}` : ""}{p.branch_name ? ` · ${p.branch_name}` : ""}
         </div>
       </div>
       {p.holder_name ? (
@@ -387,6 +388,10 @@ export default function OrgDetail({
             />
           </div>
         </div>
+        <DesignationSelect
+          value={p.designation_ref ?? ""} disabled={!canEdit}
+          onChange={v => onPositionField(p.id, "designation_ref", v || null)}
+        />
         <div style={{ marginTop: 4 }}>
           <ToggleSwitch
             checked={p.is_chief}

@@ -27,7 +27,8 @@ import PhoneInput, { nationalDigitCount, isPlausibleNationalNumber } from "@/com
 import LanguagesSelect from "@/components/LanguagesSelect";
 import CountrySelect from "@/components/CountrySelect";
 import type { ProfileForm } from "@/app/onboarding/_types";
-import type { OnboardingFieldConfigByStep, EducationExperienceFieldConfigResponse } from "@/types/onboardingFieldConfig";
+import type { OnboardingFieldConfigByStep, EducationExperienceFieldConfigResponse, OnboardingRequirementSettings } from "@/types/onboardingFieldConfig";
+import { DEFAULT_ONBOARDING_REQUIREMENTS, educationExperienceMissing } from "@/lib/onboardingRequirements";
 import DynamicStepFields from "@/app/onboarding/_components/DynamicStepFields";
 import EducationChecklist, { type EducationEntry } from "@/app/onboarding/_components/EducationChecklist";
 import ExperienceList, { type ExperienceEntry } from "@/app/onboarding/_components/ExperienceList";
@@ -46,7 +47,8 @@ import EmploymentStep, { EMPTY_EMPLOYMENT, type EmploymentDraft } from "./Employ
 import ApprovalAssignmentFields from "@/components/approvals/ApprovalAssignmentFields";
 import BasicPayStep, { EMPTY_BASIC_PAY, type BasicPayDraft } from "./BasicPayStep";
 import StatutoryAccountsStep, { EMPTY_STATUTORY, type StatutoryDraft } from "./StatutoryAccountsStep";
-import DocumentsChecklistStep, { certificateTypeForLevel, REQUIRED_DOC_KEYS, REQUIRED_DOC_LABELS, EMPTY_VERIFICATION, type VerificationDraft, type HireDocument } from "./DocumentsChecklistStep";
+import DocumentsChecklistStep, { certificateTypeForLevel, docItemsFromConfig, requiredDocsOf, EMPTY_VERIFICATION, type VerificationDraft, type HireDocument } from "./DocumentsChecklistStep";
+import type { DocumentTypeConfig } from "@/types/documentTypeConfig";
 import ReviewStep from "./ReviewStep";
 import DateInput from "@/components/shared/DateInput";
 import HireCompletionPanel from "./HireCompletionPanel";
@@ -198,6 +200,12 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
 
   const [fieldConfig, setFieldConfig] = useState<OnboardingFieldConfigByStep>({});
   const [eduExpFieldConfig, setEduExpFieldConfig] = useState<EducationExperienceFieldConfigResponse>({ education: [], experience: [] });
+  // Settings → Document types decides which documents are listed and which are required (null: it could not be loaded).
+  const [docTypeConfig, setDocTypeConfig] = useState<DocumentTypeConfig[] | null>(null);
+  const docItems = useMemo(() => docItemsFromConfig(docTypeConfig), [docTypeConfig]);
+  const requiredDocs = useMemo(() => requiredDocsOf(docItems), [docItems]);
+  // Settings → Onboarding fields switches: CTC required at hire, at least one qualification required.
+  const [requirements, setRequirements] = useState<OnboardingRequirementSettings>(DEFAULT_ONBOARDING_REQUIREMENTS);
 
   const [hiring, setHiring] = useState(false);
   const [completedHire, setCompletedHire] = useState<{ faceId: FaceIdHireSummary; code: string; reportingManager: { name: string | null; source: string } | null } | null>(null);
@@ -271,7 +279,10 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       clientApi.get<{ data: OnboardingFieldConfigByStep }>(API.onboarding.fieldConfig),
       clientApi.get<{ data: EducationExperienceFieldConfigResponse }>(API.onboarding.educationExperienceFieldConfig),
       clientApi.get<{ data: HireDocument[] }>(API.hireActions.documents(hireActionId)),
-    ]).then(([a, fc, efc, docs]) => {
+      // A failed load must not stop the wizard opening: the checklist then falls back to nothing required.
+      clientApi.get<{ data: DocumentTypeConfig[] }>(API.onboarding.documentTypeConfig).catch(() => null),
+      clientApi.get<{ data: OnboardingRequirementSettings }>(API.onboarding.requirements).catch(() => null),
+    ]).then(([a, fc, efc, docs, dtc, req]) => {
       const data = a.data.data;
       setAction(data);
       knownDraftRef.current = (data.draft_data as Record<string, unknown> | undefined) ?? {};
@@ -279,6 +290,10 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       setFieldConfig(fc.data?.data ?? {});
       setEduExpFieldConfig(efc.data?.data ?? { education: [], experience: [] });
       setDocuments(docs.data?.data ?? []);
+      const docTypes = dtc?.data?.data;
+      setDocTypeConfig(Array.isArray(docTypes) ? docTypes : null);
+      const loadedRequirements = req?.data?.data;
+      if (loadedRequirements && typeof loadedRequirements.annual_ctc_required === "boolean") setRequirements(loadedRequirements);
 
       const d = data.draft_data || {};
       setSalutation(String(d.salutation ?? ""));
@@ -444,8 +459,9 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     return {
       firstName, middleName, lastName, dateOfBirth: form.date_of_birth, gender: form.gender, nationality, email, phone,
       alternateMobile: identityExtras.alternate_mobile, employment, statutory, familyEntries, nomineeEntries, educationEntries,
+      experienceEntries, eduExpFieldConfig, requirements,
       documentTypes: documents.map(d => d.document_type),
-      requiredDocuments: REQUIRED_DOC_KEYS.map(key => ({ key, label: REQUIRED_DOC_LABELS[key] ?? key })),
+      requiredDocuments: requiredDocs,
       phoneDigits: nationalDigitCount, isPlausiblePhone: isPlausibleNationalNumber, now: new Date(),
     };
   }
@@ -733,6 +749,12 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   // kept showing a green check and counting toward the progress % forever.
   // Steps not listed here (Basic Pay, Assets — genuinely no required
   // fields) fall back to the old highestSaved-based "done" in the sidebar.
+  // One list for Next, the sidebar count and the Review step, so the three never disagree (and match the server's check).
+  const educationExperienceIssues = useMemo(
+    () => educationExperienceMissing(educationEntries, experienceEntries, eduExpFieldConfig, requirements),
+    [educationEntries, experienceEntries, eduExpFieldConfig, requirements],
+  );
+
   const missingByStep = useMemo(() => {
     const m: Record<number, string[]> = {};
     // All 7 fields the step's own sidebar badge (STEPS[0].required) has
@@ -748,6 +770,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     m[1] = [
       !employment.employment_type && tr("Employment type"),
       !employment.branch && tr("Branch"),
+      requirements.annual_ctc_required && !employment.annual_ctc.trim() && tr("Annual fixed CTC"),
     ].filter(Boolean) as string[];
     m[3] = [
       !statutory.pan_number.trim() && tr("PAN"),
@@ -756,17 +779,18 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       !statutory.account_number.trim() && tr("Account number"),
       !statutory.ifsc_code.trim() && tr("IFSC code"),
     ].filter(Boolean) as string[];
-    m[5] = educationEntries.some(e => e.institution?.trim()) ? [] : [tr("At least one education entry")];
+    m[5] = educationExperienceIssues.map(issue => issue.message);
     m[6] = (() => {
       const uploadedTypes = new Set(documents.map(d => d.document_type));
-      return REQUIRED_DOC_KEYS.filter(k => !uploadedTypes.has(k)).map(k => tr(REQUIRED_DOC_LABELS[k] ?? k));
+      return requiredDocs.filter(d => !uploadedTypes.has(d.key)).map(d => tr(d.label));
     })();
     return m;
   }, [
     firstName, lastName, form.date_of_birth, form.gender, nationality, email, phone,
     employment.employment_type, employment.branch,
     statutory.pan_number, statutory.aadhaar_number, statutory.account_holder_name,
-    statutory.account_number, statutory.ifsc_code, educationEntries, documents,
+    statutory.account_number, statutory.ifsc_code, educationExperienceIssues, documents, requiredDocs,
+    employment.annual_ctc, requirements.annual_ctc_required,
   ]);
 
   if (loading || !action) {
@@ -1112,6 +1136,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
           {tab === 1 && (
             <EmploymentStep
               value={employment} onChange={setEmployment} onSetEmploymentType={setEmploymentType} errors={issueMessages}
+              ctcRequired={requirements.annual_ctc_required}
               reservedEmployeeId={action.reserved_employee_id}
               positionTitle={action.position_title} orgUnitName={action.org_unit_name} grade={action.grade}
               costCenter=""
@@ -1160,6 +1185,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
               <div {...fieldProps("education")}>
               <FieldError message={issueMessages.education} />
               <EducationChecklist
+                atLeastOneRequired={requirements.education_entry_required}
                 entries={educationEntries} fieldConfig={eduExpFieldConfig.education}
                 onAdd={() => setEducationEntries(p => [...p, { id: nextTempId(), level: "", custom_level_label: "", institution: "", specialization: "", percentage: "", start_date: "", end_date: "", is_highest: false }])}
                 onFieldChange={(id, field, value) => setEducationEntries(p => p.map(e => e.id === id ? { ...e, [field]: value } : e))}
@@ -1196,6 +1222,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
 
           {tab === 6 && (
             <DocumentsChecklistStep
+              items={docItems}
               documents={documents}
               uploading={docUploading}
               error={docError}
@@ -1234,7 +1261,9 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
               panNumber={statutory.pan_number} aadhaarNumber={statutory.aadhaar_number}
               familyEntries={familyEntries} nomineeEntries={nomineeEntries}
               educationEntries={educationEntries} experienceEntries={experienceEntries} assetEntries={assetEntries}
-              uploadedDocTypes={new Set(documents.map(d => d.document_type))} requiredDocTypes={REQUIRED_DOC_KEYS}
+              educationExperienceIssues={educationExperienceIssues.map(issue => issue.message)}
+              ctcRequired={requirements.annual_ctc_required}
+              uploadedDocTypes={new Set(documents.map(d => d.document_type))} requiredDocs={requiredDocs}
               onHire={handleHire} hiring={hiring} hireError={hireError}
             />
           )}

@@ -5,14 +5,26 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 // The REAL checklist; only the upload button (which needs the upload machinery) is a stub.
 vi.mock("@/components/DocUploadButton", () => ({ default: ({ label }: { label: string }) => <button type="button">Upload {label}</button> }));
 
-import DocumentsChecklistStep, { certificateTypeForLevel, EMPTY_VERIFICATION, REQUIRED_DOC_KEYS } from "./DocumentsChecklistStep";
+import DocumentsChecklistStep, { certificateTypeForLevel, docItemsFromConfig, requiredDocsOf, EMPTY_VERIFICATION, type DocItem } from "./DocumentsChecklistStep";
+import type { DocumentTypeConfig } from "@/types/documentTypeConfig";
 
 afterEach(() => cleanup());
 
-function mount() {
+/** Settings → Document types as a fresh install seeds it (the migrations' defaults). */
+const row = (type_key: string, label: string, order: number, required: boolean, visible = true): DocumentTypeConfig => ({
+  type_key, label, order, required, visible, allow_multiple: false, is_custom: false, is_locked: false, updated_at: "2026-12-01",
+});
+const SEEDED: DocumentTypeConfig[] = [
+  row("pan_card", "PAN Card", 0, true), row("aadhaar_card", "Aadhaar Card", 1, true), row("degree_certificate", "Degree Certificate", 2, true),
+  row("experience_letter", "Experience Letter", 3, false), row("passport_photo", "Passport Photo", 4, false), row("cancelled_cheque", "Cancelled Cheque", 5, false),
+  row("latest_payslips", "Latest Payslips", 7, false), row("signed_offer_letter", "Signed Offer Letter", 8, false), row("address_proof", "Address Proof", 9, false),
+  row("tenth_certificate", "10th Certificate", 10, true), row("twelfth_certificate", "12th Certificate", 11, true),
+];
+
+function mount(items: DocItem[] = docItemsFromConfig(SEEDED)) {
   return render(
     <DocumentsChecklistStep
-      documents={[]} uploading={null} error="" onUpload={vi.fn()} onDelete={vi.fn()}
+      items={items} documents={[]} uploading={null} error="" onUpload={vi.fn()} onDelete={vi.fn()}
       verification={EMPTY_VERIFICATION} onVerificationChange={vi.fn()} hasExperienceEntries
     />,
   );
@@ -22,7 +34,7 @@ function mount() {
 const rowOf = (label: string) => screen.getByText(label).closest("div.flex.items-center.justify-between") as HTMLElement;
 
 const REQUIRED = ["PAN Card", "Aadhaar Card", "10th Certificate", "12th Certificate", "Degree Certificate"];
-const OPTIONAL = ["Passport", "Experience Letter", "Cancelled Cheque", "Latest Payslips", "Signed Offer Letter", "Address Proof"];
+const OPTIONAL = ["Passport Photo", "Experience Letter", "Cancelled Cheque", "Latest Payslips", "Signed Offer Letter", "Address Proof"];
 
 describe("Hire wizard > Documents step labels", () => {
   it("never shows the word 'Required' as a pill any more", () => {
@@ -45,26 +57,41 @@ describe("Hire wizard > Documents step labels", () => {
     expect(within(rowOf(label)).queryByTitle("Required")).toBeNull();
   });
 
-  it("the Cancelled Cheque and the Signed Offer Letter are both optional, so they carry no mark", () => {
-    mount();
-    for (const label of ["Cancelled Cheque", "Signed Offer Letter"]) {
-      expect(within(rowOf(label)).queryByText("Optional")).toBeNull();
-    }
-  });
-
-  it("shows exactly five asterisks, one per required document", () => {
+  it("shows exactly one asterisk per required document", () => {
     mount();
     expect(screen.getAllByTitle("Required")).toHaveLength(REQUIRED.length);
   });
 });
 
-describe("Hire wizard > required documents that gate Next and the Review step", () => {
-  it("are the five marked with an asterisk, so an optional document can never block a hire", () => {
-    expect([...REQUIRED_DOC_KEYS].sort()).toEqual(
+describe("Hire wizard > required documents follow Settings → Document types", () => {
+  it("with the seeded settings, gate on the five marked with an asterisk", () => {
+    expect(requiredDocsOf(docItemsFromConfig(SEEDED)).map(d => d.key).sort()).toEqual(
       ["aadhaar_card", "degree_certificate", "pan_card", "tenth_certificate", "twelfth_certificate"],
     );
-    expect(REQUIRED_DOC_KEYS).not.toContain("cancelled_cheque");
-    expect(REQUIRED_DOC_KEYS).not.toContain("signed_offer_letter");
+  });
+
+  it("stop demanding a document HR made optional, and drop one HR hid", () => {
+    const edited = SEEDED.map(c =>
+      c.type_key === "twelfth_certificate" ? { ...c, required: false }
+      : c.type_key === "tenth_certificate" ? { ...c, visible: false }
+      : c);
+    const items = docItemsFromConfig(edited);
+    const required = requiredDocsOf(items).map(d => d.key);
+    expect(required).not.toContain("twelfth_certificate");
+    expect(required).not.toContain("tenth_certificate");
+    mount(items);
+    expect(within(rowOf("12th Certificate")).queryByTitle("Required")).toBeNull();
+    expect(screen.queryByText("10th Certificate")).toBeNull();
+  });
+
+  it("demand a custom document type HR added as required, under Additional documents", () => {
+    const items = docItemsFromConfig([...SEEDED, { ...row("police_verification", "Police Verification", 12, true), is_custom: true }]);
+    expect(requiredDocsOf(items).map(d => d.key)).toContain("police_verification");
+    expect(items.find(d => d.key === "police_verification")?.category).toBe("Additional documents");
+  });
+
+  it("demand nothing when the settings could not be loaded (the backend still checks at hire)", () => {
+    expect(requiredDocsOf(docItemsFromConfig(null))).toEqual([]);
   });
 });
 
@@ -74,7 +101,7 @@ describe("Hire wizard > a certificate attached on the Education & experience ste
   });
   const mountWith = (documents: ReturnType<typeof entryDoc>[]) => render(
     <DocumentsChecklistStep
-      documents={documents} uploading={null} error="" onUpload={vi.fn()} onDelete={vi.fn()}
+      items={docItemsFromConfig(SEEDED)} documents={documents} uploading={null} error="" onUpload={vi.fn()} onDelete={vi.fn()}
       verification={EMPTY_VERIFICATION} onVerificationChange={vi.fn()} hasExperienceEntries
     />,
   );
