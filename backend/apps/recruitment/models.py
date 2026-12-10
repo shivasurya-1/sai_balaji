@@ -227,7 +227,8 @@ from apps.recruitment.models_v2b import CandidateDuplicateMerge, CandidateConsen
 class InterviewFeedback(models.Model):
     """One interviewer's structured feedback on one candidate: a 1-5 rating, a recommendation and written comments.
 
-    HR reads every entry before deciding; a candidate cannot be marked Selected until at least one has been submitted.
+    HR reads every entry before deciding. A candidate cannot be marked Selected without at least one entry: when no
+    interviewer has submitted one, the remarks HR writes while selecting are saved as an entry (recorded_by_hr, no rating).
     An interviewer can only ever reach the candidates assigned to them (Candidate.interviewer).
     """
     RECOMMEND = 'recommend'
@@ -244,7 +245,8 @@ class InterviewFeedback(models.Model):
     candidate = models.ForeignKey(Candidate, on_delete=models.CASCADE, related_name='feedback')
     interviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='interview_feedback')
     interviewer_name = models.CharField(max_length=200, blank=True)  # kept even if the interviewer's account is later removed
-    rating = models.PositiveSmallIntegerField(choices=RATING_CHOICES)
+    rating = models.PositiveSmallIntegerField(choices=RATING_CHOICES, null=True, blank=True)  # null only when recorded_by_hr
+    recorded_by_hr = models.BooleanField(default=False)  # HR's remarks at selection, not an interviewer's own feedback
     recommendation = models.CharField(max_length=20, choices=RECOMMENDATION_CHOICES)
     comments = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
@@ -258,4 +260,5 @@ class InterviewFeedback(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f'{self.interviewer_name or "Interviewer"} on {self.candidate_id}: {self.rating}/5 ({self.recommendation})'
+        rating = f'{self.rating}/5' if self.rating is not None else 'recorded by HR'
+        return f'{self.interviewer_name or "Interviewer"} on {self.candidate_id}: {rating} ({self.recommendation})'

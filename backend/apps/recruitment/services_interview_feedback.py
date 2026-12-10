@@ -3,7 +3,8 @@ Interviewer feedback, and the two rules built on it.
 
   - An interviewer reaches only the candidates assigned to them (Candidate.interviewer): nothing else about other candidates,
     other interviewers' feedback, or the rest of the pipeline is visible to them.
-  - HR can read every entry, and a candidate cannot be marked Selected until at least one interviewer has submitted feedback.
+  - HR can read every entry, and a candidate cannot be marked Selected without feedback: an interviewer's entry, or, when no
+    interviewer has submitted one (or none was assigned), the remarks HR writes while selecting, saved as an entry.
 
 Submitting the first feedback for a scheduled interview moves the candidate from "Interview Scheduled" to "Interview Done".
 """
@@ -89,8 +90,27 @@ def feedback_summary(candidate: Candidate) -> dict:
     }
 
 
-def selection_refusal(candidate: Candidate) -> str | None:
-    """Why `candidate` cannot be marked Selected yet, or None."""
-    if not InterviewFeedback.objects.filter(candidate=candidate).exists():
-        return 'At least one interviewer must submit feedback before this candidate can be marked Selected.'
-    return None
+def selection_refusal(candidate: Candidate, remarks: str = '') -> str | None:
+    """Why `candidate` cannot be marked Selected yet, or None. Without any feedback entry, HR's remarks must be written."""
+    if InterviewFeedback.objects.filter(candidate=candidate).exists():
+        return None
+    if len((remarks or '').strip()) >= MIN_COMMENT_LENGTH:
+        return None
+    return (f'No interviewer has submitted feedback for this candidate. Write the interview feedback in the remarks box '
+            f'(at least {MIN_COMMENT_LENGTH} characters) to select them.')
+
+
+def record_hr_selection_feedback(candidate: Candidate, hr_user, remarks: str) -> InterviewFeedback | None:
+    """When a candidate is selected with no feedback on record, save HR's remarks as the feedback (no rating), so every
+    selection keeps a written reason. Does nothing when an interviewer's feedback already exists."""
+    if InterviewFeedback.objects.filter(candidate=candidate).exists():
+        return None
+    who = hr_user.full_name or hr_user.email
+    feedback, _ = InterviewFeedback.objects.update_or_create(
+        candidate=candidate, interviewer=hr_user,
+        defaults={'interviewer_name': who, 'rating': None, 'recommendation': InterviewFeedback.RECOMMEND,
+                  'comments': remarks.strip()[:MAX_COMMENT_LENGTH], 'recorded_by_hr': True},
+    )
+    CandidateLog.objects.create(candidate=candidate, log_type=CandidateLog.TYPE_INFO, title='Interview feedback recorded by HR',
+                                description=f'By {who}, while selecting the candidate (no interviewer feedback on record).')
+    return feedback

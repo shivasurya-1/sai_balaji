@@ -3,7 +3,9 @@ export type FeedbackRecommendation = "recommend" | "hold" | "not_recommend";
 export interface FeedbackEntry {
   id: string;
   interviewer: string;
-  rating: number;
+  /** 1-5; null when HR recorded the feedback while selecting (no interviewer feedback was on record). */
+  rating: number | null;
+  recorded_by_hr?: boolean;
   recommendation: FeedbackRecommendation;
   recommendation_label: string;
   comments: string;

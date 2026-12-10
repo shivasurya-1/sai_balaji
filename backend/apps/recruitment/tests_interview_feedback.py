@@ -2,7 +2,8 @@
 HR-led recruitment: interviewer feedback, the status flow built on it, and who is told about what.
 
   - an interviewer sees and acts on only the interviews assigned to them;
-  - HR reads all feedback and a candidate cannot be Selected without at least one entry;
+  - HR reads all feedback and a candidate cannot be Selected without at least one entry (HR's selection remarks count
+    when no interviewer has submitted any);
   - statuses move in a fixed order (no jump to Selected without an interview);
   - the interviewer receives the scheduling email, and candidate emails come from the acting HR user (Reply-To + contact).
 """
@@ -154,6 +155,41 @@ class StatusFlowTests(_FeedbackFixtures):
         self.assertEqual(self._move(self.candidate, Candidate.STATUS_SELECTED).status_code, 200)
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, Candidate.STATUS_SELECTED)
+
+    def _select_with_remarks(self, candidate: Candidate, remarks: str):
+        return _client(self.hr).patch(reverse('candidate-status', args=[candidate.pk]),
+                                      {'status': Candidate.STATUS_SELECTED, 'remarks': remarks}, format='json')
+
+    def test_without_interviewer_feedback_hr_remarks_are_recorded_as_the_feedback(self, _mail):
+        Candidate.objects.filter(pk=self.candidate.pk).update(status=Candidate.STATUS_INTERVIEW_DONE)
+        response = self._select_with_remarks(self.candidate, 'Good communication; cleared the technical round.')
+        self.assertEqual(response.status_code, 200, response.content)
+        entry = InterviewFeedback.objects.get(candidate=self.candidate)
+        self.assertTrue(entry.recorded_by_hr)
+        self.assertIsNone(entry.rating)
+        self.assertEqual(entry.interviewer, self.hr)
+        self.assertEqual(entry.comments, 'Good communication; cleared the technical round.')
+        summary = _client(self.hr).get(reverse('candidate-feedback', args=[self.candidate.pk])).json()['data']
+        self.assertTrue(summary['feedback'][0]['recorded_by_hr'])
+        self.assertEqual(summary['summary']['count'], 1)
+
+    def test_too_short_remarks_do_not_count_as_feedback(self, _mail):
+        Candidate.objects.filter(pk=self.candidate.pk).update(status=Candidate.STATUS_INTERVIEW_DONE)
+        response = self._select_with_remarks(self.candidate, '  ok  ')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('remarks', response.json()['message'])
+        self.assertFalse(InterviewFeedback.objects.filter(candidate=self.candidate).exists())
+
+    def test_a_candidate_with_no_assigned_interviewer_can_still_be_selected(self, _mail):
+        Candidate.objects.filter(pk=self.candidate.pk).update(status=Candidate.STATUS_INTERVIEW_DONE, interviewer=None)
+        self.assertEqual(self._select_with_remarks(self.candidate, 'Interviewed by the branch head in person.').status_code, 200)
+
+    def test_with_interviewer_feedback_remarks_stay_optional_and_nothing_is_added(self, _mail):
+        Candidate.objects.filter(pk=self.candidate.pk).update(status=Candidate.STATUS_INTERVIEW_DONE)
+        InterviewFeedback.objects.create(candidate=self.candidate, interviewer=self.interviewer, interviewer_name='Ivan', **GOOD)
+        self.assertEqual(self._select_with_remarks(self.candidate, '').status_code, 200)
+        self.assertEqual(InterviewFeedback.objects.filter(candidate=self.candidate).count(), 1)
+        self.assertFalse(InterviewFeedback.objects.filter(candidate=self.candidate, recorded_by_hr=True).exists())
 
     def test_a_candidate_cannot_jump_to_selected_without_an_interview(self, _mail):
         for before in (Candidate.STATUS_PENDING, Candidate.STATUS_SCREENING, Candidate.STATUS_INTERVIEW_SCHEDULED):

@@ -47,7 +47,7 @@ export default function MyInterviewsPage() {
             </div>
             {interview.my_feedback && (
               <p style={{ margin: "0 0 8px" }}>
-                {t("Your feedback: {rating}/5, {recommendation}", { rating: interview.my_feedback.rating, recommendation: interview.my_feedback.recommendation_label })}
+                {t("Your feedback: {rating}/5, {recommendation}", { rating: interview.my_feedback.rating ?? "—", recommendation: interview.my_feedback.recommendation_label })}
               </p>
             )}
             {interview.can_submit ? (

@@ -32,7 +32,8 @@ def _feedback_dict(entry: InterviewFeedback) -> dict:
     return {
         'id': str(entry.pk), 'interviewer': entry.interviewer_name, 'rating': entry.rating,
         'recommendation': entry.recommendation, 'recommendation_label': entry.get_recommendation_display(),
-        'comments': entry.comments, 'submitted_at': entry.created_at, 'updated_at': entry.updated_at,
+        'comments': entry.comments, 'recorded_by_hr': entry.recorded_by_hr,
+        'submitted_at': entry.created_at, 'updated_at': entry.updated_at,
     }
 
 

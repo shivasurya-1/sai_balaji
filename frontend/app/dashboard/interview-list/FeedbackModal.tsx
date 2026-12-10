@@ -31,11 +31,13 @@ export function FeedbackModal({ candidateId, candidateName, onClose }: FeedbackM
               })}
             </p>
           ) : (
-            <p style={{ margin: 0 }}>{t("No interviewer has submitted feedback yet. A candidate cannot be marked Selected until at least one has.")}</p>
+            <p style={{ margin: 0 }}>{t("No interviewer has submitted feedback yet. To select this candidate, write the interview feedback in the remarks box when marking them Selected.")}</p>
           )}
           {data.feedback.map(entry => (
             <article key={entry.id} style={{ border: "1px solid var(--outline-variant, #ddd)", borderRadius: 8, padding: 12 }}>
-              <strong>{entry.interviewer}</strong> — {entry.rating}/5, {entry.recommendation_label}
+              <strong>{entry.interviewer}</strong> — {entry.recorded_by_hr || entry.rating == null
+                ? t("recorded by HR while selecting")
+                : `${entry.rating}/5, ${entry.recommendation_label}`}
               <p style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>{entry.comments}</p>
             </article>
           ))}

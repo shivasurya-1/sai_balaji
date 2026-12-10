@@ -7,6 +7,11 @@ import { buildEmailPreview, CompanyInfo, renderTemplateVars } from "@/lib/emailP
 import { Candidate, EmailTemplate, MODE_LABELS, RECRUITMENT_API } from "./_data";
 import clientApi from "@/lib/clientApi";
 import { useT } from "@/hooks/useI18n";
+import { useFetch } from "@/hooks/useFetch";
+import type { CandidateFeedbackData } from "@/types/interviewFeedback";
+
+/** Same minimum as the backend (services_interview_feedback.MIN_COMMENT_LENGTH). */
+export const MIN_SELECTION_REMARKS_LENGTH = 10;
 
 interface Props {
   candidate:    Candidate;
@@ -26,6 +31,10 @@ export function MarkCandidateModal({ candidate, targetStatus, onClose, onConfirm
   const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
   const [company,          setCompany]          = useState<CompanyInfo | null>(null);
   const [serverContext,    setServerContext]    = useState<Record<string, string>>({});
+  const { data: feedbackData } = useFetch<CandidateFeedbackData>(isSelect ? API.recruitment.candidateFeedback(candidate.id) : null);
+  // With no interviewer feedback on record, HR's remarks become the feedback, so they are required for Selected.
+  const isRemarksRequired = isSelect && feedbackData?.summary.count === 0;
+  const isRemarksTooShort = isRemarksRequired && remarks.trim().length < MIN_SELECTION_REMARKS_LENGTH;
 
   // The template is fixed by status — "selected" always sends candidate_selected,
   // "rejected" always sends candidate_rejected. No manual override.
@@ -143,7 +152,7 @@ export function MarkCandidateModal({ candidate, targetStatus, onClose, onConfirm
           <button
             className={`btn ${isSelect ? "btn-success" : "btn-danger"}`}
             onClick={handleConfirm}
-            disabled={saving || loadingTemplates || !selectedTemplate}
+            disabled={saving || loadingTemplates || !selectedTemplate || isRemarksTooShort}
           >
             {saving
               ? <><i className="ti ti-loader-2 spin" /> {t("Sending…")}</>
@@ -188,7 +197,12 @@ export function MarkCandidateModal({ candidate, targetStatus, onClose, onConfirm
 
       {/* Remarks */}
       <div className="field-group mb-16">
-        <label className="field-label">{t("Interview feedback / remarks")}</label>
+        <label className="field-label">
+          {t("Interview feedback / remarks")}
+          {isRemarksRequired
+            ? <span style={{ color: "var(--error)" }}> *</span>
+            : <span style={{ fontWeight: 400, color: "var(--on-variant)" }}> {t("(optional)")}</span>}
+        </label>
         <textarea
           className="field-input"
           rows={2}
@@ -196,6 +210,11 @@ export function MarkCandidateModal({ candidate, targetStatus, onClose, onConfirm
           value={remarks}
           onChange={e => setRemarks(e.target.value)}
         />
+        {isRemarksRequired && (
+          <p style={{ fontSize: 11.5, color: "var(--on-variant)", margin: "4px 0 0" }}>
+            {t("No interviewer has submitted feedback yet, so these remarks are saved as the interview feedback. Write at least {count} characters.", { count: MIN_SELECTION_REMARKS_LENGTH })}
+          </p>
+        )}
       </div>
 
       {/* Full email preview with company branding */}
