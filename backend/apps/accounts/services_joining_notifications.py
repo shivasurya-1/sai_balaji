@@ -59,8 +59,15 @@ def _text(employee: User, role: str, joined_on: datetime.date) -> tuple[str, str
     if role == 'employee':
         return ('Welcome - your joining date is here',
                 f'Today ({joined_on:%d %b %Y}) is your joining date. You can now use attendance, leave and the rest of your workspace.')
+    as_role = f' as {employee.designation}' if (employee.designation or '').strip() else ''
+    if role == 'manager':
+        # Written for the person, not for HR: why they are told (they are the reporting manager) and nothing internal. Without
+        # this, a site supervisor holding an ordinary Employee role read the bare HR notice as one sent to them by mistake.
+        return (f'New team member: {name}',
+                f'{name} ({employee.employee_id}) joined your team on {joined_on:%d %b %Y}{as_role}. You are their reporting manager.')
     return (f'{name} has joined',
-            f'{name} ({employee.employee_id}) joined on {joined_on:%d %b %Y}. Their onboarding status is {employee.onboarding_status}.')
+            f'{name} ({employee.employee_id}) joined on {joined_on:%d %b %Y}{as_role}. '
+            f'Onboarding: {employee.get_onboarding_status_display()}.')
 
 
 def _reference(employee: User, role: str) -> str:

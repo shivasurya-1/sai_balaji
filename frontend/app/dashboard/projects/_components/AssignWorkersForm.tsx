@@ -52,14 +52,14 @@ export default function AssignWorkersForm({ projectId, onAssigned }: Props) {
   }
 
   return (
-    <div className="border border-[var(--outline-v)] rounded-xl p-4 flex flex-col gap-3">
-      <div className="text-sm font-semibold text-[var(--on-bg)]">{t("Assign or move workers to this site")}</div>
-      {saveError && <div className="text-xs text-[var(--error)]">{saveError}</div>}
-      <EmployeePickerField value={null} onChange={add} />
+    <div className="border border-[color:var(--outline-v)] rounded-xl p-4 flex flex-col gap-3">
+      <div className="text-sm font-semibold text-[color:var(--on-bg)]">{t("Assign or move workers to this site")}</div>
+      {saveError && <div className="text-xs text-[color:var(--error)]">{saveError}</div>}
+      <EmployeePickerField value={null} onChange={add} placeholder={t("Search employees to assign…")} />
       {picked.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {picked.map(employee => (
-            <span key={employee.uuid} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[var(--bg-mid)] text-xs">
+            <span key={employee.uuid} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[color:var(--bg-mid)] text-xs">
               {employee.name} ({employee.code})
               <button aria-label={t("Remove {name}", { name: employee.name })} onClick={() => setPicked(picked.filter(item => item.uuid !== employee.uuid))}>
                 <i className="ti ti-x text-xs" />

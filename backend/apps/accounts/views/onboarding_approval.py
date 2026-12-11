@@ -126,6 +126,7 @@ from apps.accounts.utils import send_otp_email, send_template_email, send_test_e
 logger = logging.getLogger(__name__)
 
 from apps.accounts.views.shared import *  # noqa: F401,F403
+from apps.accounts.services_frontend_url import frontend_origin_or_blank
 
 # ─── Onboarding — HR management (pipeline + approvals queue + approve/reject) ──
 
@@ -254,7 +255,7 @@ class OnboardingApprovalView(APIView):
 
         company      = Company.objects.first()
         company_name = company.company_name if company else ''
-        portal_url   = (company.portal_url if company else '') or ''
+        portal_url   = frontend_origin_or_blank()  # checked address, '' when not configured (never a broken http:/// link)
 
         if decision == 'approve':
             from apps.recruitment.models import Candidate

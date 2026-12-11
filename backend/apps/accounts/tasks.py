@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 from apps.accounts.tasks_employee_import import (  # noqa: E402,F401
     purge_old_import_jobs, requeue_stale_import_invites, requeue_stale_import_jobs, run_employee_import_job, send_import_invite,
 )
+from apps.accounts.services_frontend_url import frontend_origin_or_blank
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=300)
@@ -47,7 +48,7 @@ def send_onboarding_submitted_notification_task(self, user_id):
 
             company      = Company.objects.first()
             company_name = company.company_name if company else ''
-            portal_url   = (company.portal_url if company else '') or ''
+            portal_url   = frontend_origin_or_blank()  # checked address, '' when not configured (never a broken http:/// link)
             email_context = {
                 'candidate_name':  submitter.full_name or submitter.email,
                 'candidate_email': submitter.email,
@@ -183,7 +184,7 @@ def send_onboarding_approved_notification_task(self, user_id, assigned_assessmen
             target       = User.objects.get(pk=user_id)
             company      = Company.objects.first()
             company_name = company.company_name if company else ''
-            portal_url   = (company.portal_url if company else '') or ''
+            portal_url   = frontend_origin_or_blank()  # checked address, '' when not configured (never a broken http:/// link)
             assessments_portal_url = f'{portal_url.rstrip("/")}/onboarding/assessments' if portal_url else ''
             assessments  = list(Assessment.objects.filter(pk__in=assigned_assessment_ids or []))
         except User.DoesNotExist:

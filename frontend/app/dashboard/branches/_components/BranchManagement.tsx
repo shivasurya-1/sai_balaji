@@ -318,7 +318,8 @@ export default function BranchManagement() {
       branch_name:    editForm.branch_name.trim(),
       address:        editForm.address.trim(),
       state:          editForm.state,
-      region:         editForm.region ? Number(editForm.region) : null,
+      // Region ids are UUIDs: Number() turned them into NaN, which JSON sends as null and so cleared the region.
+      region:         editForm.region || null,
       gst_registration: editForm.gst_registration || null,
       status:         editForm.status,
       is_headquarter: editForm.is_headquarter,

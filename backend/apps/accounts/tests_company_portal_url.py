@@ -118,3 +118,32 @@ class CompanyPortalUrlApiTests(TestCase):
         self.assertIn('Company settings', str(caught.exception))                 # tells the administrator where to fix it
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(PasswordResetToken.objects.filter(user=user).count(), 0)   # no unusable token was created
+
+
+class DeploymentOriginFallbackTests(TestCase):
+    """A blank portal URL falls back to the deployment's own frontend address, but only when that is unambiguous."""
+
+    def setUp(self):
+        Company.objects.create(company_name='Fallback Co', portal_url='')
+
+    def test_a_single_https_frontend_origin_is_used_when_the_portal_url_is_blank(self):
+        from apps.accounts.services_frontend_url import frontend_url
+        with self.settings(CORS_ALLOWED_ORIGINS=['https://hrms.example.com']):
+            self.assertEqual(frontend_url('/onboarding/start/x/'), 'https://hrms.example.com/onboarding/start/x/')
+
+    def test_several_https_origins_are_ambiguous_so_nothing_is_guessed(self):
+        from apps.accounts.services_frontend_url import frontend_origin
+        with self.settings(CORS_ALLOWED_ORIGINS=['https://a.example.com', 'https://b.example.com']):
+            with self.assertRaises(PortalUrlNotConfigured):
+                frontend_origin()
+
+    def test_a_plain_http_origin_is_never_used_as_the_fallback(self):
+        from apps.accounts.services_frontend_url import frontend_origin_or_blank
+        with self.settings(CORS_ALLOWED_ORIGINS=['http://hrms.example.com']):
+            self.assertEqual(frontend_origin_or_blank(), '')
+
+    def test_the_saved_portal_url_wins_over_the_fallback(self):
+        from apps.accounts.services_frontend_url import frontend_origin
+        Company.objects.update(portal_url='https://portal.example.com')
+        with self.settings(CORS_ALLOWED_ORIGINS=['https://hrms.example.com']):
+            self.assertEqual(frontend_origin(), 'https://portal.example.com')

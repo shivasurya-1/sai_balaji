@@ -51,8 +51,9 @@ import DocumentsChecklistStep, { certificateTypeForLevel, docItemsFromConfig, re
 import type { DocumentTypeConfig } from "@/types/documentTypeConfig";
 import ReviewStep from "./ReviewStep";
 import DateInput from "@/components/shared/DateInput";
-import HireCompletionPanel from "./HireCompletionPanel";
+import HireCompletionPanel, { type WelcomeEmailStatus } from "./HireCompletionPanel";
 import type { FaceIdHireSummary } from "@/types/faceId";
+import type { Position } from "@/types/orgStructure";
 import { MARITAL_STATUS_OPTIONS } from "@/lib/maritalStatus";
 import {
   EMPTY_FORM,
@@ -208,7 +209,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   const [requirements, setRequirements] = useState<OnboardingRequirementSettings>(DEFAULT_ONBOARDING_REQUIREMENTS);
 
   const [hiring, setHiring] = useState(false);
-  const [completedHire, setCompletedHire] = useState<{ faceId: FaceIdHireSummary; code: string; reportingManager: { name: string | null; source: string } | null } | null>(null);
+  const [completedHire, setCompletedHire] = useState<{ faceId: FaceIdHireSummary; code: string; reportingManager: { name: string | null; source: string } | null; welcomeEmail: WelcomeEmailStatus | null; biometricOnly: boolean } | null>(null);
   const [hireError, setHireError] = useState<string | null>(null);
 
   // QA report #37 — the error banner rendered at the top of the step, so
@@ -317,6 +318,17 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
         ...(d as Partial<EmploymentDraft>),
         employment_type: data.employment_type,
       }));
+      // The seat being filled usually already belongs to a branch: start Branch from it rather than asking again. Only while
+      // Branch is still empty, so a branch saved in the draft or picked meanwhile is never overwritten. Reading the seat needs
+      // org-chart access; without it Branch simply stays empty for HR to pick, as before.
+      if (!String(d.branch ?? "") && data.position) {
+        clientApi.get<{ data: Position }>(API.orgStructure.positions.detail(data.position))
+          .then(response => {
+            const branchName = response.data.data?.branch_name;
+            if (branchName) setEmployment(e => (e.branch ? e : { ...e, branch: branchName }));
+          })
+          .catch(() => { /* optional prefill: Branch stays empty and is picked by hand */ });
+      }
       setBasicPay(b => ({ ...b, ...(d as Partial<BasicPayDraft>) }));
       setStatutory(s => ({ ...s, ...(d as Partial<StatutoryDraft>) }));
       // Family is repaired BEFORE nominees so that if a duplicate family id
@@ -727,10 +739,10 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
         setHireError(t("Your entries could not be saved, so nothing was hired. {message}", { message: parsed.message }));
         return;
       }
-      const response = await clientApi.post<{ data?: { face_id?: FaceIdHireSummary; reserved_employee_id?: string; reporting_manager?: { name: string | null; source: string } } }>(API.hireActions.complete(hireActionId));
+      const response = await clientApi.post<{ data?: { face_id?: FaceIdHireSummary; reserved_employee_id?: string; reporting_manager?: { name: string | null; source: string }; welcome_email?: WelcomeEmailStatus; biometric_only?: boolean } }>(API.hireActions.complete(hireActionId));
       const faceId = response.data?.data?.face_id;
       // Show the completion screen (with the Face ID next step); closing the wizard happens from there.
-      if (faceId) setCompletedHire({ faceId, code: response.data?.data?.reserved_employee_id ?? "", reportingManager: response.data?.data?.reporting_manager ?? null });
+      if (faceId) setCompletedHire({ faceId, code: response.data?.data?.reserved_employee_id ?? "", reportingManager: response.data?.data?.reporting_manager ?? null, welcomeEmail: response.data?.data?.welcome_email ?? null, biometricOnly: response.data?.data?.biometric_only ?? false });
       else onHired();
     } catch (e) {
       setHireError((e as { message?: string })?.message || t("Could not hire this employee."));
@@ -820,6 +832,8 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
         employeeCode={completedHire.code}
         faceId={completedHire.faceId}
         reportingManager={completedHire.reportingManager}
+        welcomeEmail={completedHire.welcomeEmail}
+        biometricOnly={completedHire.biometricOnly}
         onDone={onHired}
       />
     );
@@ -1137,6 +1151,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
             <EmploymentStep
               value={employment} onChange={setEmployment} onSetEmploymentType={setEmploymentType} errors={issueMessages}
               ctcRequired={requirements.annual_ctc_required}
+              dateOfJoining={action.effective_from}
               reservedEmployeeId={action.reserved_employee_id}
               positionTitle={action.position_title} orgUnitName={action.org_unit_name} grade={action.grade}
               costCenter=""

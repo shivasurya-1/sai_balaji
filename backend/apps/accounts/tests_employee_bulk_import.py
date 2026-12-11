@@ -46,6 +46,11 @@ def _workbook(rows: list[dict], headers: list[str] | None = None) -> bytes:
     return buffer.getvalue()
 
 
+def _letters(n: int) -> str:
+    """A number spelled with letters (1 -> "b", 12 -> "bc"): imported names may not contain digits."""
+    return ''.join('abcdefghij'[int(digit)] for digit in str(n))
+
+
 def _upload(content: bytes, name: str = 'import.xlsx') -> SimpleUploadedFile:
     return SimpleUploadedFile(name, content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
@@ -82,7 +87,7 @@ class _ImportCase(TestCase):
 
     def row(self, n: int = 1, **overrides) -> dict:
         row = {
-            'first_name': f'Asha{n}', 'last_name': 'Verma', 'email': f'asha{n}@import.test', 'date_of_joining': '2026-11-10',
+            'first_name': f'Asha{_letters(n)}', 'last_name': 'Verma', 'email': f'asha{n}@import.test', 'date_of_joining': '2026-11-10',
             'branch': 'IMP-HYD', 'org_unit': 'Import Unit', 'position': f'Analyst {n}',
         }
         row.update(overrides)
@@ -196,6 +201,16 @@ class PreviewTests(_ImportCase):
         errors = ' '.join(self.preview(self.hr, [bad]).json()['data']['rows'][0]['errors'])
         for fragment in ('First Name', 'Date of Joining', 'Mobile Number', 'Employment Type', 'Gender', 'Blood Group', 'PIN Code', 'Date of Birth', 'Personal Email'):
             self.assertIn(fragment, errors)
+
+    def test_a_number_in_a_name_is_refused_but_initials_and_hyphens_are_not(self):
+        for bad in ('Ravi123', '12345'):
+            errors = ' '.join(self.preview(self.hr, [self.row(1, first_name=bad)]).json()['data']['rows'][0]['errors'])
+            self.assertIn('First Name may only contain letters', errors, bad)
+        errors = ' '.join(self.preview(self.hr, [self.row(1, last_name='4')]).json()['data']['rows'][0]['errors'])
+        self.assertIn('Last Name may only contain letters', errors)
+        for good in ('K. Ravi', 'B.Surya', "D'Souza", 'Anne-Marie'):
+            row = self.preview(self.hr, [self.row(1, first_name=good)]).json()['data']['rows'][0]
+            self.assertFalse([e for e in row['errors'] if 'First Name' in e], good)
 
     def test_date_of_birth_is_read_as_dd_mm_yyyy(self):
         from apps.accounts.services_employee_import import _dob_date
@@ -316,7 +331,7 @@ class CommitTests(_ImportCase):
         self.assertEqual((data['created'], data['invites_total'], data['invites_sent'], data['invite_failures']), (2, 2, 2, []))
         self.assertEqual(invite.call_count, 2)
         first = User.objects.get(email='asha1@import.test')
-        self.assertEqual((first.full_name, first.branch, first.phone, first.employee_type, first.designation), ('Asha1 Verma', 'Import Hyderabad', '9876543210', 'Contract', 'Analyst 1'))
+        self.assertEqual((first.full_name, first.branch, first.phone, first.employee_type, first.designation), ('Ashab Verma', 'Import Hyderabad', '9876543210', 'Contract', 'Analyst 1'))
         self.assertTrue(first.must_change_password)
         self.assertEqual(first.onboarding_status, User.ONBOARDING_PENDING)
         # The frontend only routes to the onboarding wizard when this is set; otherwise an imported employee skips it.

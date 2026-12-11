@@ -8,6 +8,7 @@ import { API } from "@/lib/api/endpoints";
 import { rowsOf } from "@/lib/listResponse";
 import SearchableSelect from "@/components/SearchableSelect";
 import { useT } from "@/hooks/useI18n";
+import ProbationRuleField from "@/components/ProbationRuleField";
 
 export interface EmploymentDraft {
   employment_type: string;
@@ -82,11 +83,13 @@ interface Props {
   errors?: Record<string, string>;
   /** Settings → Onboarding fields → Employment: Annual fixed CTC is required (shows the red asterisk). */
   ctcRequired?: boolean;
+  /** The hire's joining date (the hire action's effective date), used to show when probation ends. */
+  dateOfJoining?: string;
 }
 
 export default function EmploymentStep({
   value, onChange, onSetEmploymentType, reservedEmployeeId,
-  positionTitle, orgUnitName, grade, costCenter, approverSection, errors = {}, ctcRequired = false }: Props) {
+  positionTitle, orgUnitName, grade, costCenter, approverSection, errors = {}, ctcRequired = false, dateOfJoining = "" }: Props) {
   const t = useT();
   /** Marks a field's wrapper so the wizard can find it, and so it shows red while it has a message. */
   const mark = (field: string) => ({ className: "f hw-field", "data-hw-field": field, "data-hw-invalid": errors[field] ? ("true" as const) : undefined });
@@ -179,13 +182,7 @@ export default function EmploymentStep({
             </div>
           )}
         </div>
-        <div className="f">
-          <label>{t("Probation period")}</label>
-          <select value={value.probation_period_months} onChange={e => set("probation_period_months", e.target.value)} className="finput" style={{ cursor: "pointer" }}>
-            <option value="">{t("None")}</option>
-            {[3, 6, 12].map(m => <option key={m} value={m}>{t("{count} months", { count: m })}</option>)}
-          </select>
-        </div>
+        <ProbationRuleField dateOfJoining={dateOfJoining} />
         <div className="f">
           <label>{t("Notice period")}</label>
           <select value={value.notice_period_days} onChange={e => set("notice_period_days", e.target.value)} className="finput" style={{ cursor: "pointer" }}>

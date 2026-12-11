@@ -65,8 +65,12 @@ export default function ClockInButton({ onPunchSuccess, variant = "default" }: P
     if (ok) onPunchSuccess?.();
   }
 
+  // Until today's session has loaded (or if it failed to load) we cannot know whether punching here is allowed at all: a
+  // biometric-only installation must never show a Punch in button, even for a moment, so nothing is shown until we know.
+  if (!session) return null;
+
   // Biometric-only installations: attendance comes from the thumb devices, so there is nothing to press here.
-  if (session?.biometric_only) {
+  if (session.biometric_only) {
     if (variant === "ess") return null;
     return (
       <div role="status" style={{

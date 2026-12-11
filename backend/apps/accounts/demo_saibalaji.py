@@ -87,9 +87,10 @@ def seniority(designation: str) -> int:
 def preset_for(designation: str) -> str:
     """The role preset a seat gets, by designation."""
     upper = designation.upper()
-    if upper in {'PROJECT MANAGER', 'APM'}:
+    # The client treats a site Incharge as the project's manager (decision 2026-12-10).
+    if upper in {'PROJECT MANAGER', 'APM', 'INCHARGE'}:
         return 'Project Manager'
-    if 'SR HR' in upper:
+    if 'SR HR' in upper or 'SENIOR HR' in upper:
         return 'Head Office HR'
     if any(word in upper for word in ('GENERAL MANAGER', 'AVP', 'VP ', 'VP CONTRACTS', 'PROCUREMENT HEAD')):
         return 'Management'

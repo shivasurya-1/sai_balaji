@@ -26,7 +26,7 @@ function WorkerChip({ worker }: { worker: ShiftWorker }) {
   const t = useT();
   const status = STATUS_LABEL[worker.status];
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--outline-v)] px-2 py-0.5 text-xs">
+    <span className="inline-flex items-center gap-1 rounded-full border border-[color:var(--outline-v)] px-2 py-0.5 text-xs">
       {worker.name}
       {status && <span style={{ color: status.colour }}>· {t(status.text)}</span>}
     </span>
@@ -77,23 +77,23 @@ export default function ProjectShiftsModal({ project, canManage, onClose }: Prop
         {t("Day")}
         <DateInput value={day} onChange={setDay} className={INPUT} />
       </div>
-      {loading && <p className="text-sm text-[var(--on-variant)]">{t("Loading…")}</p>}
+      {loading && <p className="text-sm text-[color:var(--on-variant)]">{t("Loading…")}</p>}
       <div className="flex flex-col gap-3">
         {(availability?.shifts ?? []).map(shift => (
-          <div key={shift.id} className="rounded-xl border border-[var(--outline-v)] p-3">
+          <div key={shift.id} className="rounded-xl border border-[color:var(--outline-v)] p-3">
             <div className="flex justify-between text-sm font-semibold">
-              <span>{shift.name} <span className="font-normal text-[var(--on-variant)]">{shift.start_time}–{shift.end_time}</span></span>
+              <span>{shift.name} <span className="font-normal text-[color:var(--on-variant)]">{shift.start_time}–{shift.end_time}</span></span>
               <span style={{ color: shift.short_by ? "var(--error)" : "var(--on-variant)" }}>
                 {shift.workers_needed ? t("{available} of {needed} available", { available: shift.available, needed: shift.workers_needed }) : t("{count} on shift", { count: shift.workers.length })}
               </span>
             </div>
             <div className="mt-2 flex flex-wrap gap-1">
-              {shift.workers.length === 0 ? <span className="text-xs text-[var(--on-variant)]">{t("Nobody on this shift.")}</span>
+              {shift.workers.length === 0 ? <span className="text-xs text-[color:var(--on-variant)]">{t("Nobody on this shift.")}</span>
                 : shift.workers.map(worker => <WorkerChip key={worker.id} worker={worker} />)}
             </div>
           </div>
         ))}
-        <div className="rounded-xl border border-dashed border-[var(--outline-v)] p-3">
+        <div className="rounded-xl border border-dashed border-[color:var(--outline-v)] p-3">
           <div className="text-sm font-semibold">{t("Not on a shift")} ({free.length})</div>
           <div className="mt-2 flex flex-wrap gap-1">{free.map(worker => <WorkerChip key={worker.id} worker={worker} />)}</div>
         </div>
@@ -119,7 +119,7 @@ export default function ProjectShiftsModal({ project, canManage, onClose }: Prop
               <input className={INPUT} type="time" value={newShift.start_time} onChange={e => setNewShift({ ...newShift, start_time: e.target.value })} />
               <input className={INPUT} type="time" value={newShift.end_time} onChange={e => setNewShift({ ...newShift, end_time: e.target.value })} />
             </div>
-            <label className="text-xs text-[var(--on-variant)]">{t("Workers needed")}
+            <label className="text-xs text-[color:var(--on-variant)]">{t("Workers needed")}
               <input className={INPUT} type="number" min={0} value={newShift.workers_needed} onChange={e => setNewShift({ ...newShift, workers_needed: Number(e.target.value) })} />
             </label>
             <button className="btn btn-ghost" disabled={!newShift.name.trim()} onClick={create}><i className="ti ti-plus" /> {t("Add shift")}</button>

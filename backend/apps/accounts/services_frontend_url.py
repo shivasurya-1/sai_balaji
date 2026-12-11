@@ -46,18 +46,44 @@ def check_portal_url(value: str) -> str:
     return f'{parts.scheme}://{parts.netloc}{parts.path.rstrip("/")}'
 
 
+def _deployment_origin() -> str:
+    """The deployment's own frontend address, from CORS_ALLOWED_ORIGINS (the frontend that calls this API), when there is
+    exactly one usable https one. Used only while the company portal URL is blank, so a new installation's emails still carry
+    working links instead of "http:///onboarding/...". Blank when it cannot be decided safely."""
+    candidates = []
+    for origin in getattr(settings, 'CORS_ALLOWED_ORIGINS', []) or []:
+        try:
+            cleaned = check_portal_url(origin)
+        except ValueError:
+            continue
+        if cleaned.startswith('https://'):
+            candidates.append(cleaned)
+    return candidates[0] if len(set(candidates)) == 1 else ''
+
+
 def frontend_origin() -> str:
-    """The checked portal address from the company settings. Raises PortalUrlNotConfigured when it cannot be used."""
+    """The checked portal address: the company setting, else the deployment's own frontend address. Raises
+    PortalUrlNotConfigured when neither can be used."""
     from apps.accounts.models import Company
 
     company = Company.objects.first()
     value = company.portal_url if company else ''
     if not (value or '').strip():
+        value = _deployment_origin()
+    if not value:
         raise PortalUrlNotConfigured('The company portal URL is not set. An administrator must set it in Company settings before invitation links can be sent.')
     try:
         return check_portal_url(value)
     except ValueError as exc:
         raise PortalUrlNotConfigured(f'The company portal URL cannot be used: {exc}') from exc
+
+
+def frontend_origin_or_blank() -> str:
+    """frontend_origin(), or '' when it is not configured: for emails whose link is a convenience, not the point of the email."""
+    try:
+        return frontend_origin()
+    except PortalUrlNotConfigured:
+        return ''
 
 
 def frontend_url(path: str) -> str:

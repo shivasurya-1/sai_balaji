@@ -198,7 +198,7 @@ class ConcurrentImportTests(TransactionTestCase):
 
         def content(tag):
             return _workbook([
-                {'first_name': f'Racer{tag}{n}', 'last_name': 'Test', 'email': f'racer{tag}{n}@race.test', 'date_of_joining': '2026-11-10',
+                {'first_name': f'Racer{tag}{"xy"[n - 1]}', 'last_name': 'Test', 'email': f'racer{tag}{n}@race.test', 'date_of_joining': '2026-11-10',
                  'branch': 'RC-HYD', 'org_unit': 'Race Unit', 'position': TITLE} for n in (1, 2)])
         barrier, outcomes = threading.Barrier(2), []
 

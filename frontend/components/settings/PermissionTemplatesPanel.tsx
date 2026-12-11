@@ -177,9 +177,12 @@ export default function PermissionTemplatesPanel({ catalogue, canEdit }: Props) 
       {applying && (
         <ApplyTemplateModal
           template={applying}
+          catalogue={catalogue}
           onClose={() => setApplying(null)}
           onApplied={count => {
             setApplying(null);
+            // The cards show how many positions use each role ("Not applied yet" at 0): reload so they update now.
+            refetch();
             showToast(count === 1 ? t("Applied to {count} position.", { count }) : t("Applied to {count} positions.", { count }), "success");
           }}
         />

@@ -4,6 +4,7 @@
 // need to be made twice and risk the two editors silently diverging.
 
 import type { PermissionCatalogueItem } from "@/types/orgStructure";
+import { SWITCHED_OFF_PERMISSION_MODULES } from "@/lib/features";
 
 /** Adds/removes a whole batch of codenames from a granted set in one update — the "select all in this module" action. */
 export function toggleManyInSet(granted: Set<string>, codenames: string[], isOn: boolean): Set<string> {
@@ -22,6 +23,8 @@ export function filterCatalogueForMatrix(
 ) {
   const term = search.trim().toLowerCase();
   const modules = Object.entries(catalogue)
+    // Modules switched off in this installation (lib/features.ts) are not offered.
+    .filter(([module]) => !SWITCHED_OFF_PERMISSION_MODULES.has(module))
     .map(([module, items]) => [
       module,
       term

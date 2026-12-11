@@ -124,7 +124,10 @@ export default function ClockWidget() {
           </div>
         </div>
 
-        {session?.biometric_only ? (
+        {!session ? (
+          // Not loaded yet (or failed): no Punch in button until we know whether this installation punches here at all.
+          <div role="status" aria-busy="true" style={{ minHeight: 44, marginBottom: 16 }} />
+        ) : session.biometric_only ? (
           <div
             role="status"
             style={{

@@ -390,6 +390,23 @@ select.finput{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://w
 .modal-head{flex:none}
 .wiz-main,.wiz-nav{min-height:0}
 .stephead,.wizmobile{flex:none}
+/* Onboarding step flow (app/onboarding/_components/OnboardingStepFlow.tsx): circles that fill green as steps are saved. */
+.obflow{flex:none;padding:14px 24px 4px}
+.obflow-track{display:flex;list-style:none;margin:0;padding:0}
+.obflow-item{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+.obflow-item:not(:last-child)::after{content:"";position:absolute;top:14px;left:calc(50% + 18px);right:calc(-50% + 18px);height:2px;border-radius:2px;background:var(--line);transition:background .3s ease}
+.obflow-item.linked::after{background:var(--ok)}
+.obflow-dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:var(--surface);color:var(--faint);font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;transition:background .3s ease,border-color .3s ease,color .3s ease}
+.obflow-dot:disabled{cursor:default;opacity:.6}
+.obflow-dot:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.obflow-dot .ti{font-size:15px}
+.obflow-item.on .obflow-dot{border-color:var(--brand);color:var(--brand-ink);box-shadow:0 0 0 4px var(--brand-tint)}
+.obflow-item.done .obflow-dot{background:var(--ok);border-color:var(--ok);color:var(--onbrand)}
+.obflow-label{font-size:11px;line-height:1.25;color:var(--muted);text-align:center;max-width:100%;padding:0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.obflow-item.on .obflow-label{color:var(--brand-ink);font-weight:700}
+.obflow-item.done .obflow-label{color:var(--ok)}
+@media (max-width:600px){ .obflow{padding:12px 14px 2px} .obflow-label{display:none} .obflow-item.on .obflow-label{display:block;position:absolute;top:36px;white-space:nowrap;overflow:visible} .obflow-track{padding-bottom:18px} }
+@media (prefers-reduced-motion: reduce){ .obflow-item::after,.obflow-dot{transition:none} }
 .draftwrap{display:inline-block;position:relative}
 .draftpop{background:var(--surface);border:1px solid var(--line);z-index:60;border-radius:12px;width:340px;max-height:320px;padding:7px;position:absolute;top:calc(100% + 6px);left:0;overflow-y:auto;box-shadow:0 16px 40px #0000002e}
 .draftrow{border-radius:9px;justify-content:space-between;align-items:center;gap:9px;padding:8px 9px;display:flex}

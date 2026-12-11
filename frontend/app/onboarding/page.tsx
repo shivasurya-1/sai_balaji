@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
+import axios from "axios";
 import clientApi, { markIntentionalLogout, refreshAccessToken } from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { getStoredUser, setOnboardingStatus, clearAuth } from "@/lib/auth";
@@ -23,6 +24,7 @@ import IdentityHeader from "./_components/IdentityHeader";
 import TabDocuments, { type UploadedDoc } from "./_components/TabDocuments";
 import TabFaceId from "./_components/TabFaceId";
 import OnboardingSidebar from "./_components/OnboardingSidebar";
+import OnboardingStepFlow from "./_components/OnboardingStepFlow";
 import EducationChecklist, { type EducationEntry } from "./_components/EducationChecklist";
 import ExperienceList, { type ExperienceEntry } from "./_components/ExperienceList";
 import FamilyNominationStep, { type FamilyEntry, type NomineeEntry } from "./_components/FamilyNominationStep";
@@ -779,7 +781,7 @@ export default function OnboardingPage() {
   // click), and any failure is swallowed silently rather than shown as an
   // error — Save & Continue remains the one place that actually blocks
   // navigation or reports a problem.
-  const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved" | "incomplete" | "error">("idle");
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True from an edit until its save was sent, so leaving the step, hiding the tab or closing the page can send it at once.
   const hasPendingAutosaveRef = useRef(false);
@@ -806,9 +808,10 @@ export default function OnboardingPage() {
       await clientApi.patch(API.onboarding.profileStep(currentStep.step), { ...form, ...customForStep });
       setAutosaveStatus("saved");
       setTimeout(() => setAutosaveStatus(s => (s === "saved" ? "idle" : s)), 3000);
-    } catch {
+    } catch (err) {
       // Never silent: the person must know this step is not saved yet (Save & Continue will report the exact reason).
-      setAutosaveStatus("error");
+      // A 422 is the server saying required fields are still blank, not a network problem, so it must not read as one.
+      setAutosaveStatus(axios.isAxiosError(err) && err.response?.status === 422 ? "incomplete" : "error");
     }
   }
 
@@ -1076,6 +1079,7 @@ export default function OnboardingPage() {
         <OnboardingSidebar steps={steps} currentStep={tab} highestSaved={highestSaved} onStepClick={i => { if (i <= highestSaved + 1) setTab(i); }} />
 
         <div className="wiz-main">
+          <OnboardingStepFlow steps={steps} currentStep={tab} highestSaved={highestSaved} onStepClick={i => { if (i <= highestSaved + 1) setTab(i); }} />
           <div className="stephead">
             <div>
               <h3>{t(steps[tab].label)}</h3>
@@ -1085,6 +1089,8 @@ export default function OnboardingPage() {
               <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: ".78rem", color: autosaveStatus === "saved" ? "var(--success)" : autosaveStatus === "error" ? "var(--error)" : "var(--on-variant)" }}>
                 {autosaveStatus === "saving"
                   ? <><i className="ti ti-loader-2 animate-spin" style={{ fontSize: 13 }} /> {t("Saving…")}</>
+                  : autosaveStatus === "incomplete"
+                  ? <><i className="ti ti-info-circle" style={{ fontSize: 13 }} /> {t("Fill in the required fields (*) to save this step")}</>
                   : autosaveStatus === "error"
                   ? <><i className="ti ti-alert-triangle" style={{ fontSize: 13 }} /> {t("Not saved yet. Check your connection; Save & Continue will retry")}</>
                   : <><i className="ti ti-cloud-check" style={{ fontSize: 13 }} /> {t("All changes saved")}</>

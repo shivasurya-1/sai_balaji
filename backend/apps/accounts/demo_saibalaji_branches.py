@@ -1,6 +1,6 @@
 """
-Builders for `seed_saibalaji_branches`: the Sai Balaji branches outside the roster (Bengaluru, Mumbai, Pune, Visakhapatnam,
-Gurugram, the Power Control LLP unit) plus the head-office payroll seats, from seed_data/saibalaji_branches_demo.json.
+Builders for `seed_saibalaji_branches`: the Sai Balaji branches outside the roster (Bengaluru, Mumbai, Pune, the Power
+Control LLP unit; Visakhapatnam and Gurugram are Head Office project sites) plus the head-office payroll seats, from seed_data/saibalaji_branches_demo.json.
 Project sites (a project is a location) are in demo_saibalaji_sites.
 
 DEMO DATA ONLY. Every person is invented (@example.com, codes SB-<branch><nnn>). Real project names (the client's list and
@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 DATA_FILE = Path(__file__).resolve().parent / 'seed_data' / 'saibalaji_branches_demo.json'
 GROUP_UNIT = 'Sai Balaji Group'
 PROJECT_START = date(2025, 4, 1)
+PORTFOLIO_END = date(2026, 3, 31)
 
 
 def load_spec() -> dict:
@@ -66,7 +67,8 @@ def ensure_seats(unit: OrgUnit, branch: Branch, row: list, scope: str) -> list:
             # One chief per unit (DB constraint): the branch head, unless the unit already has one.
             is_chief=preset == 'Branch Admin' and not Position.objects.filter(org_unit=unit, is_chief=True).exists(),
             can_manage_team=preset in ('Branch Admin', 'Project Manager'), can_manage_branch=preset == 'Branch Admin',
-            data_scope=scope)
+            # Monthly CTC 0 = a W-coded site worker: attendance only, paid outside the app.
+            exclude_from_payroll=not _ctc, data_scope=scope)
         if template is not None:
             from apps.accounts.services_permission_templates import apply_template
             apply_template(template, [seat], None)
@@ -106,10 +108,11 @@ def ensure_person(code: str, name: tuple, branch: Branch, seat: Position, monthl
     )
     User.objects.filter(pk=user.pk).update(account_activated_at=timezone.now())  # payroll counts activated accounts only
     assign_position(user, seat, effective_from=joined)
-    EmployeeSalaryConfig.objects.create(
-        employee=user, annual_ctc=monthly_ctc * 12, salary_structure=structure, effective_from=min(joined, date(2026, 4, 1)),
-        reason=EmployeeSalaryConfig.REASON_INITIAL, pf_mode=EmployeeSalaryConfig.PF_MODE_CAPPED,
-        esi_mode=EmployeeSalaryConfig.ESI_MODE_STATE)
+    if monthly_ctc:  # W-coded site workers (CTC 0) are paid outside the app: no salary set up
+        EmployeeSalaryConfig.objects.create(
+            employee=user, annual_ctc=monthly_ctc * 12, salary_structure=structure, effective_from=min(joined, date(2026, 4, 1)),
+            reason=EmployeeSalaryConfig.REASON_INITIAL, pf_mode=EmployeeSalaryConfig.PF_MODE_CAPPED,
+            esi_mode=EmployeeSalaryConfig.ESI_MODE_STATE)
     from apps.attendance.services_hr import bulk_assign_weekly_off
     bulk_assign_weekly_off([code], policy, joined)
     return user, True
@@ -117,11 +120,12 @@ def ensure_person(code: str, name: tuple, branch: Branch, seat: Position, monthl
 
 # ── projects ──────────────────────────────────────────────────────────────────
 def ensure_portfolio_projects(branch: Branch, prefix: str, names: list, actor) -> list:
-    """The public portfolio (saibalajiinfra.com) as project records of the branch."""
+    """The public portfolio (saibalajiinfra.com) as project records of the branch. These are past work, so they are stored as
+    Completed: nobody can be assigned to them and they need no Project Manager."""
     projects = []
     for index, name in enumerate(names, start=1):
         project, _ = Project.objects.get_or_create(code=f'{prefix}-{index:02d}', defaults=dict(
-            name=name, branch=branch, start_date=PROJECT_START,
+            name=name, branch=branch, start_date=PROJECT_START, end_date=PORTFOLIO_END, status=Project.STATUS_COMPLETED,
             site_address=f'{name}, {branch.city.name if branch.city_id else branch.address}', created_by=actor))
         projects.append(project)
     return projects

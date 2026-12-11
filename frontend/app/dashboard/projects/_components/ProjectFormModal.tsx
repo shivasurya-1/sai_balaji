@@ -69,15 +69,15 @@ export default function ProjectFormModal({ editing, onClose, onSaved }: Props) {
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-      <div className="bg-[var(--surface)] rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--outline-v)]">
-          <span className="text-sm font-bold text-[var(--on-bg)]">{editing ? t("Edit project") : t("Add project")}</span>
-          <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[var(--bg-mid)]" aria-label={t("Close")}>
+      <div className="bg-[color:var(--surface)] rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[color:var(--outline-v)]">
+          <span className="text-sm font-bold text-[color:var(--on-bg)]">{editing ? t("Edit project") : t("Add project")}</span>
+          <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[color:var(--bg-mid)]" aria-label={t("Close")}>
             <i className="ti ti-x text-sm" />
           </button>
         </div>
         <div className="px-6 py-5 flex flex-col gap-4">
-          {saveError && <div className="text-xs text-[var(--error)] bg-[var(--error-c)] border border-[var(--error)] rounded-lg px-3 py-2">{saveError}</div>}
+          {saveError && <div className="text-xs text-[color:var(--error)] bg-[color:var(--error-c)] border border-[color:var(--error)] rounded-lg px-3 py-2">{saveError}</div>}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={LABEL}>{t("Project code *")}</label>
@@ -119,17 +119,17 @@ export default function ProjectFormModal({ editing, onClose, onSaved }: Props) {
           </div>
           <div>
             <label className={LABEL}>{t("Project Manager")}{editing?.project_manager_name ? ` (${editing.project_manager_name})` : ""}</label>
-            <EmployeePickerField value={manager} onChange={setManager} />
+            <EmployeePickerField value={manager} onChange={setManager} placeholder={t("Search an employee by name or ID…")} />
           </div>
-          <fieldset className="border border-[var(--outline-v)] rounded-xl p-3 flex flex-col gap-3">
-            <legend className="text-xs font-semibold text-[var(--on-variant)] px-1">{t("Site geofence for mobile punch-in")}</legend>
+          <fieldset className="border border-[color:var(--outline-v)] rounded-xl p-3 flex flex-col gap-3">
+            <legend className="text-xs font-semibold text-[color:var(--on-variant)] px-1">{t("Site geofence for mobile punch-in")}</legend>
             <div className="grid grid-cols-3 gap-3">
               <input className={INPUT} placeholder={t("Latitude")} value={form.latitude ?? ""} onChange={e => setField("latitude", e.target.value || null)} />
               <input className={INPUT} placeholder={t("Longitude")} value={form.longitude ?? ""} onChange={e => setField("longitude", e.target.value || null)} />
               <input className={INPUT} type="number" min={10} placeholder={t("Radius (m)")} value={form.geofence_radius_meters}
                 onChange={e => setField("geofence_radius_meters", Number(e.target.value) || 0)} />
             </div>
-            <label className="flex items-center gap-2 text-sm text-[var(--on-bg)]">
+            <label className="flex items-center gap-2 text-sm text-[color:var(--on-bg)]">
               <input type="checkbox" checked={form.geofencing_enabled} onChange={e => setField("geofencing_enabled", e.target.checked)} />
               {t("Only allow punch-in inside this radius")}
             </label>

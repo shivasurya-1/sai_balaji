@@ -29,7 +29,7 @@ from apps.accounts.serializers import HireActionDocumentSerializer
 from apps.accounts.serializers_profile_photo import ProfilePhotoUploadSerializer
 from apps.accounts.services_hire_drafts import discard_draft, existing_employee_match
 from apps.accounts.services_hire_draft_fields import validate_draft_fields
-from apps.accounts.services_hire_documents import DraftNoLongerOpen, store_document
+from apps.accounts.services_hire_documents import DraftNoLongerOpen, SameFileOtherType, find_other_type, store_document
 from apps.accounts.services_hire_duplicates import check_hire_duplicates
 from core.storage import StorageUnavailable
 from apps.accounts.services_placement import assign_position
@@ -373,16 +373,9 @@ class HireActionDocumentListCreateView(APIView):
         # different document types (e.g. the PAN photo re-used for Aadhaar).
         content_hash = hashlib.sha256(file_obj.read()).hexdigest()
         file_obj.seek(0)
-        dup = HireActionDocument.objects.filter(
-            hire_action=action, content_hash=content_hash,
-        ).exclude(document_type=doc_type).first()
+        dup = find_other_type(action, doc_type, content_hash)
         if dup:
-            dup_label = _get_document_type_config(dup.document_type)
-            dup_label = dup_label.label if dup_label else dup.document_type
-            return error(
-                f'This file is already uploaded as "{dup_label}". '
-                f'Upload the correct document for {type_config.label} instead.',
-            )
+            return error(_same_file_message(dup.document_type, type_config.label))
 
         # A per-entry attachment (one certificate per education entry) replaces only that entry's file; a one-slot type replaces
         # its previous file; a multi-file type keeps all. The rules and the concurrency guarantees live in the service.
@@ -394,6 +387,8 @@ class HireActionDocumentListCreateView(APIView):
         except StorageUnavailable:
             return error('The file storage did not respond in time, so nothing was saved. Please upload the file again.',
                          http_status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except SameFileOtherType as clash:
+            return error(_same_file_message(clash.document_type, type_config.label))
         except DraftNoLongerOpen:
             return error('Hire action not found or already completed.', http_status=status.HTTP_404_NOT_FOUND)
 
@@ -465,3 +460,9 @@ class HireActionDocumentDetailView(APIView):
         # "document not found" could not be explained from the logs.
         logger.info('Hire action document %s (%s) deleted for %s by %s', doc_id, doc.document_type, pk, request.user.email)
         return success('Document deleted.')
+
+
+def _same_file_message(existing_type: str, wanted_label: str) -> str:
+    existing = _get_document_type_config(existing_type)
+    existing_label = existing.label if existing else existing_type
+    return f'This file is already uploaded as "{existing_label}". Upload the correct document for {wanted_label} instead.'

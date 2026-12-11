@@ -7,13 +7,13 @@
 
 import { useMemo } from "react";
 import DateInput from "@/components/shared/DateInput";
+import ProbationRuleField from "@/components/ProbationRuleField";
 import { useT } from "@/hooks/useI18n";
 import type { EmploymentDraft } from "../../hire/[hireActionId]/_components/EmploymentStep";
 import { useEmploymentLookups } from "@/hooks/useEmploymentLookups";import { EMPLOYMENT_TYPES } from "@/lib/employmentType";
 
 const WORK_MODES: [string, string][] = [["office", "Office"], ["hybrid", "Hybrid"], ["remote", "Remote"]];
 const ATTENDANCE_SCHEMES: [string, string][] = [["standard", "Standard – Office"], ["flexible", "Flexible"], ["shift_based", "Shift-based"]];
-const PROBATION_MONTHS = [3, 6, 12];
 const NOTICE_DAYS = [15, 30, 45, 60, 90];
 
 interface Props {
@@ -21,12 +21,6 @@ interface Props {
   onChange: (next: EmploymentDraft) => void;
   positionTitle: string;
   orgUnitName: string;
-}
-
-function addMonthsIso(isoDate: string, months: number): string {
-  if (!isoDate || !months) return "";
-  const [year, month, day] = isoDate.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1 + months, day)).toISOString().slice(0, 10);
 }
 
 function Required() { return <span className="req">*</span>; }
@@ -47,8 +41,6 @@ export default function EditRecordEmploymentStep({ value, onChange, positionTitl
   const unitName = selectedPosition?.org_unit_name ?? orgUnitName;
   const band = selectedPosition ? [selectedPosition.grade, selectedPosition.job_template_name].filter(Boolean).join(" · ") : "";
 
-  const confirmationDate = addMonthsIso(value.date_of_joining ?? "", Number(value.probation_period_months) || 0);
-
   return (
     <div className="mstep on">
       <div className="sechead">{t("JOB DETAILS")}</div>
@@ -64,13 +56,7 @@ export default function EditRecordEmploymentStep({ value, onChange, positionTitl
             {value.employment_type && !EMPLOYMENT_TYPES.includes(value.employment_type) && <option value={value.employment_type}>{value.employment_type}</option>}
             {EMPLOYMENT_TYPES.map(type => <option key={type} value={type}>{t(type)}</option>)}
           </select></div>
-        <div className="f"><label>{t("Probation period")}</label>
-          <select className="finput" value={value.probation_period_months} onChange={e => set("probation_period_months", e.target.value)}>
-            <option value="">{t("None")}</option>
-            {PROBATION_MONTHS.map(months => <option key={months} value={months}>{t("{count} months", { count: months })}</option>)}
-          </select></div>
-        <div className="f"><label>{t("Confirmation date")} <Tag text={t("AUTO")} /></label>
-          <DateInput className="finput auto" readOnly value={confirmationDate} onChange={() => {}} /></div>
+        <ProbationRuleField dateOfJoining={value.date_of_joining ?? ""} />
         <div className="f"><label>{t("Notice period")}</label>
           <select className="finput" value={value.notice_period_days} onChange={e => set("notice_period_days", e.target.value)}>
             <option value="">{t("None")}</option>

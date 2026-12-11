@@ -52,6 +52,15 @@ export default function ApprovalRuleEditor({ editing, workflowCount, applyAll, s
         </div>
       </div>
 
+      {/* Approvers are people, not positions: a named person must hold a seat whose role can approve this kind of request.
+          Without this note an empty list looked like the org chart's positions were simply missing. */}
+      <p className="hint" style={{ margin: "0 0 14px", fontSize: 12, color: "var(--on-variant)" }}>
+        <i className="ti ti-info-circle" />{" "}
+        {editing.eligible.length === 0
+          ? t("No one can be named as a specific approver yet. Only a person whose position can approve this kind of request is listed: in the Org chart, place someone in a position with the Head Office HR, Branch Admin or Project Manager role (or give the position the approve permission), and they appear here.")
+          : t("{count} people can be named as a specific approver: those whose position can approve this kind of request. A vacant position has nobody to name.", { count: editing.eligible.length })}
+      </p>
+
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
         {workflowCount > 1
           ? <label className="module-check"><input type="checkbox" checked={applyAll} onChange={event => onApplyAll(event.target.checked)} /><span>{t("Apply these approvers to all {count} workflows", { count: workflowCount })}</span></label>

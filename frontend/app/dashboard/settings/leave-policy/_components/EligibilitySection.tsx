@@ -31,6 +31,10 @@ type EligibilityListKey =
   | "applicable_designations"
   | "applicable_employment_types";
 
+function uniqueNames(names: string[]): string[] {
+  return Array.from(new Set(names.filter(Boolean))).sort((a, b) => a.localeCompare(b));
+}
+
 interface Props {
   rules: PolicyRuleFields;
   setField: <K extends keyof PolicyRuleFields>(key: K, value: PolicyRuleFields[K]) => void;
@@ -49,10 +53,15 @@ export default function EligibilitySection({ rules, setField }: Props) {
   // the same names positions give their holders.
   const departments  = (Array.isArray(unitData) ? unitData : (unitData?.results ?? [])).filter(u => u.is_department_level);
   const designationNames = designationNameOptions(designationList, rules.applicable_designations);
+  // Policies match departments and branches by NAME, and several companies have a unit with the same name (e.g. "Accounts &
+  // Audit" under each company), so each name is one option. Listing every unit repeated the name, which broke React keys
+  // and the Select All count.
+  const branchNames     = uniqueNames(branches.map(b => b.branch_name));
+  const departmentNames = uniqueNames(departments.map(d => d.name));
 
   const groups: { key: EligibilityListKey; options: string[] }[] = [
-    { key: "applicable_branches",         options: branches.map(b => b.branch_name) },
-    { key: "applicable_departments",      options: departments.map(d => d.name) },
+    { key: "applicable_branches",         options: branchNames },
+    { key: "applicable_departments",      options: departmentNames },
     { key: "applicable_designations",     options: designationNames },
     { key: "applicable_employment_types", options: EMPLOYMENT_TYPE_OPTIONS },
   ];
@@ -88,13 +97,13 @@ export default function EligibilitySection({ rules, setField }: Props) {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 24px" }}>
           <MultiCheckRow
             label={t("Applicable Branches")}
-            options={branches.map(b => b.branch_name)}
+            options={branchNames}
             selected={rules.applicable_branches}
             onChange={v => setField("applicable_branches", v)}
           />
           <MultiCheckRow
             label={t("Org Units")}
-            options={departments.map(d => d.name)}
+            options={departmentNames}
             selected={rules.applicable_departments}
             onChange={v => setField("applicable_departments", v)}
           />

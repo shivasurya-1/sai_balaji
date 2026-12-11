@@ -7,6 +7,7 @@ import { API } from "@/lib/api/endpoints";
 import { useToast } from "@/components/ToastProvider";
 import DateInput from "@/components/shared/DateInput";
 import { useProjectWorkers } from "@/hooks/useProjects";
+import { formatDate } from "@/lib/formatDate";
 import type { Project } from "@/types/projects";
 import AssignWorkersForm from "./AssignWorkersForm";
 import { INPUT, apiErrorMessage, todayIso } from "./projectUi";
@@ -43,24 +44,24 @@ export default function ProjectWorkersModal({ project, canManage, onClose, onCha
   const rows = data?.results ?? [];
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-      <div className="bg-[var(--surface)] rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--outline-v)]">
-          <span className="text-sm font-bold text-[var(--on-bg)]">{t("Workers at {name}", { name: project.name })}</span>
-          <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[var(--bg-mid)]" aria-label={t("Close")}>
+      <div className="bg-[color:var(--surface)] rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[color:var(--outline-v)]">
+          <span className="text-sm font-bold text-[color:var(--on-bg)]">{t("Workers at {name}", { name: project.name })}</span>
+          <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[color:var(--bg-mid)]" aria-label={t("Close")}>
             <i className="ti ti-x text-sm" />
           </button>
         </div>
         <div className="px-6 py-5 flex flex-col gap-4">
           {canManage && <AssignWorkersForm projectId={project.id} onAssigned={reload} />}
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-[var(--on-variant)]">{t("Working here on")}</span>
+            <span className="text-[color:var(--on-variant)]">{t("Working here on")}</span>
             <div className="w-44"><DateInput className={INPUT} value={on} onChange={value => { setOn(value || todayIso()); setPage(1); }} /></div>
             <span className="ml-auto font-semibold">{t("{count} worker(s)", { count: data?.count ?? 0 })}</span>
           </div>
-          {error && <div className="text-xs text-[var(--error)]">{error}</div>}
+          {error && <div className="text-xs text-[color:var(--error)]">{error}</div>}
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs text-[var(--on-variant)]">
+              <tr className="text-left text-xs text-[color:var(--on-variant)]">
                 <th className="py-2">{t("Employee")}</th>
                 <th className="py-2">{t("At this site since")}</th>
                 <th className="py-2">{t("Until")}</th>
@@ -68,13 +69,13 @@ export default function ProjectWorkersModal({ project, canManage, onClose, onCha
               </tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan={4} className="py-4 text-center text-[var(--on-variant)]">{t("Loading…")}</td></tr>}
-              {!loading && rows.length === 0 && <tr><td colSpan={4} className="py-4 text-center text-[var(--on-variant)]">{t("Nobody works at this site on this date.")}</td></tr>}
+              {loading && <tr><td colSpan={4} className="py-4 text-center text-[color:var(--on-variant)]">{t("Loading…")}</td></tr>}
+              {!loading && rows.length === 0 && <tr><td colSpan={4} className="py-4 text-center text-[color:var(--on-variant)]">{t("Nobody works at this site on this date.")}</td></tr>}
               {rows.map(row => (
-                <tr key={row.id} className="border-t border-[var(--outline-v)]">
-                  <td className="py-2">{row.employee_name} <span className="text-xs text-[var(--on-variant)]">{row.employee_code}</span></td>
-                  <td className="py-2">{row.effective_from}</td>
-                  <td className="py-2">{row.effective_to ?? "—"}</td>
+                <tr key={row.id} className="border-t border-[color:var(--outline-v)]">
+                  <td className="py-2">{row.employee_name} <span className="text-xs text-[color:var(--on-variant)]">{row.employee_code}</span></td>
+                  <td className="py-2">{formatDate(row.effective_from)}</td>
+                  <td className="py-2">{row.effective_to ? formatDate(row.effective_to) : "—"}</td>
                   {canManage && (
                     <td className="py-2 text-right">
                       {row.effective_to === null && (

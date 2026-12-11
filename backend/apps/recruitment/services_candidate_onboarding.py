@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 
 from apps.accounts.models import AuditLog, Company, PasswordResetToken
+from apps.accounts.services_frontend_url import PortalUrlNotConfigured
 from apps.accounts.services_onboarding_link import expiry_label, issue_onboarding_link
 from apps.accounts.utils import send_template_email
 from apps.recruitment.models import CandidateEmail, CandidateLog
@@ -44,11 +45,15 @@ def send_onboarding_link(candidate, portal_user, actor, *, ip_address: str | Non
     """Issue a fresh one-time link for `portal_user` and email it. Returns True when the email left the server."""
     portal_user.hr = actor
     portal_user.save(update_fields=['hr', 'updated_at'])
-    token, url = issue_onboarding_link(portal_user)
     company = Company.objects.first()
     company_name = company.company_name if company else ''
     sent = False
+    token = None
+    failure = 'check SMTP settings'
     try:
+        # Raises PortalUrlNotConfigured (no token issued, nothing sent) when there is no usable portal address, instead of
+        # emailing a link that opens "http:///onboarding/start/...".
+        token, url = issue_onboarding_link(portal_user)
         send_template_email(
             recipient_email=candidate.email, template_name=TEMPLATE, module='recruitment', triggered_by=actor,
             context={'candidate_name': candidate.name, 'position': candidate.position_applied, 'company_name': company_name,
@@ -56,6 +61,9 @@ def send_onboarding_link(candidate, portal_user, actor, *, ip_address: str | Non
             reply_to=actor.email or None, hr_contact=hr_contact_of(actor),
         )
         sent = True
+    except PortalUrlNotConfigured as exc:
+        failure = str(exc)
+        logger.warning('Onboarding link not sent to candidate %s: %s', candidate.pk, exc)
     except Exception:
         logger.exception('Failed to send the onboarding link to %s', candidate.email)
     CandidateEmail.objects.create(
@@ -67,10 +75,12 @@ def send_onboarding_link(candidate, portal_user, actor, *, ip_address: str | Non
     if sent:
         title = 'Onboarding link resent' if resend else 'Onboarding link sent'
     else:
-        title = 'Onboarding link email failed: check SMTP settings'
+        title = f'Onboarding link email failed: {failure}'
     CandidateLog.objects.create(
         candidate=candidate, log_type=CandidateLog.TYPE_SUCCESS if sent else CandidateLog.TYPE_WARN, title=title,
-        description=f'To {candidate.email}, by {who}. One-time link, expires {expiry_label(token)}. No account is activated until HR approves.',
+        description=(f'To {candidate.email}, by {who}. '
+                     + (f'One-time link, expires {expiry_label(token)}. ' if token is not None else 'No link was issued. ')
+                     + 'No account is activated until HR approves.'),
     )
     AuditLog.objects.create(
         user=actor, action='onboarding_link_resent' if resend else 'onboarding_link_sent', module='recruitment',

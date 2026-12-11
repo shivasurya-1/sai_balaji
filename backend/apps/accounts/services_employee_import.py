@@ -34,7 +34,9 @@ EMPLOYEES_SHEET = 'Employees'
 
 PHONE_RE = re.compile(r'^(?:\+?91)?\d{10}$')
 _PHONE_FORMATTING_RE = re.compile(r'[\s\-()./]')
-NAME_RE = re.compile(r"^[A-Za-z0-9]+(?:[ '\-][A-Za-z0-9]+)*$")
+# A person's name: letters only, words joined by a space, hyphen or apostrophe, and a dot after an initial ("K. Ravi",
+# "B.Surya"). Digits are refused, so a number typed into a name column is caught before anyone is created.
+NAME_RE = re.compile(r"^[A-Za-z]+(?:(?:[ '\-]|\. ?)[A-Za-z]+)*\.?$")
 EMAIL_RE = re.compile(
     r'^[A-Za-z0-9][A-Za-z0-9._%+-]*@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$'
 )
@@ -323,7 +325,7 @@ def _validate_one(lookups: _Lookups, row: int, values: dict) -> RowResult:
             result.errors.append(f'{header} is required.')
     for key, label in (('first_name', 'First Name'), ('last_name', 'Last Name')):
         if values.get(key) and not NAME_RE.match(values[key]):
-            result.errors.append(f'{label} may only contain letters, numbers, spaces, hyphens and apostrophes.')
+            result.errors.append(f'{label} may only contain letters, spaces, dots, hyphens and apostrophes (no numbers).')
     email = values.get('email', '')
     if email and not EMAIL_RE.match(email):
         result.errors.append('Work Email is not a valid email address.')

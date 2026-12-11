@@ -403,7 +403,14 @@ class ResetPasswordView(APIView):
             return error('This reset token has already been used or has expired.')
 
         user = token_obj.user
-        is_activation = token_obj.purpose == PasswordResetToken.PURPOSE_INVITE
+        # A never-activated account that still owes its first password and has no activation in progress (bulk-imported
+        # employees; a pending activation is completed by services_onboarding at first login) is activated by a forgot-password
+        # token as well as the invite: when the invite link failed they reach this through "Forgot password", and without this
+        # they stayed "Awaiting activation" for good even after logging in and completing their details.
+        is_activation = token_obj.purpose == PasswordResetToken.PURPOSE_INVITE or (
+            token_obj.purpose == PasswordResetToken.PURPOSE_RESET and not user.activation_pending
+            and user.must_change_password and user.account_activated_at is None
+        )
 
         update_fields = ['password', 'must_change_password', 'failed_login_attempts', 'locked_until']
         with transaction.atomic():

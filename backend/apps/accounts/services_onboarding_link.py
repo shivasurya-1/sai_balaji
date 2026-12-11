@@ -17,7 +17,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from apps.accounts.models import Company, PasswordResetToken, User
+from apps.accounts.models import PasswordResetToken, User
 
 DEFAULT_VALIDITY_HOURS = 168
 
@@ -27,11 +27,14 @@ def link_validity_hours() -> float:
 
 
 def issue_onboarding_link(user: User) -> tuple[PasswordResetToken, str]:
-    """A fresh link for `user` (any older unused one stops working). Returns (token, url)."""
+    """A fresh link for `user` (any older unused one stops working). Returns (token, url).
+
+    The address is checked first (services_frontend_url): with no usable portal URL this raises PortalUrlNotConfigured before a
+    token is issued, instead of emailing "http:///onboarding/start/..." that no browser can open."""
+    from apps.accounts.services_frontend_url import frontend_origin
+    origin = frontend_origin()
     token = PasswordResetToken.create_for_user(user, purpose=PasswordResetToken.PURPOSE_ONBOARDING, validity_hours=link_validity_hours())
-    company = Company.objects.first()
-    base = ((company.portal_url if company else '') or '').rstrip('/')
-    return token, f'{base}/onboarding/start/{token.id}/'
+    return token, f'{origin}/onboarding/start/{token.id}/'
 
 
 def expiry_label(token: PasswordResetToken) -> str:

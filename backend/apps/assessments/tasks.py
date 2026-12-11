@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 
 from celery import shared_task
+from apps.accounts.services_frontend_url import frontend_origin_or_blank
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,7 @@ def send_assessment_assignment_emails_task(self, assignment_ids: list, template_
 
         company      = Company.objects.first()
         company_name = company.company_name if company else ''
-        portal_url   = (company.portal_url if company else '') or ''
+        portal_url   = frontend_origin_or_blank()  # checked address, '' when not configured (never a broken http:/// link)
 
         attempted = 0
         skipped   = 0

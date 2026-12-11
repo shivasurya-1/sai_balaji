@@ -46,7 +46,7 @@ describe("AddPositionModal: the seat picks a designation", () => {
   it("fills an empty title from the designation and sends it", async () => {
     const select = renderModal();
     fireEvent.change(select, { target: { value: "d1" } });
-    expect((screen.getByPlaceholderText("e.g. Senior ABAP Consultant") as HTMLInputElement).value).toBe("Site Engineer");
+    expect((screen.getByPlaceholderText("e.g. Site Engineer") as HTMLInputElement).value).toBe("Site Engineer");
     fireEvent.click(screen.getByRole("button", { name: "Create position" }));
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(post.mock.calls[0][1]).toEqual(expect.objectContaining({ designation_ref: "d1", title: "Site Engineer" }));

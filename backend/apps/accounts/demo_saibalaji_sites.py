@@ -70,7 +70,8 @@ def ensure_current_projects(spec: dict, branch: Branch, prefix: str, actor) -> d
         project, _ = Project.objects.get_or_create(code=f'{prefix}-P{index:02d}', defaults=dict(
             name=item['name'], branch=branch, start_date=PROJECT_START, end_date=COMPLETED_END if is_done else None,
             status=Project.STATUS_COMPLETED if is_done else Project.STATUS_ACTIVE,
-            site_address=f"{item['name']}, {item['city']} (client: {item['client']})", created_by=actor))
+            site_address=f"{item['name']}, {item['city']}" + (f" (client: {item['client']})" if item['client'] else ''),
+            created_by=actor))
         out[item['name']] = project
     return out
 
@@ -93,8 +94,8 @@ def set_site_managers(people: list) -> None:
 
 
 def assign_sites(people: list, site_projects: dict, pool_projects: list, actor) -> int:
-    """Site crews go to their own project; the branch's Site Execution pool is spread over its ongoing projects, or over
-    the portfolio records when the branch has no ongoing work."""
+    """Site crews go to their own project; the branch's Site Execution pool is spread over its ongoing projects. The portfolio
+    records are completed, so a branch with no ongoing work keeps its pool unassigned."""
     from apps.hrms.services_project_sites import assign_to_project
     pool = [u for u, row in people if row[1] == 'Site Execution']
     targets = list(site_projects.values()) or pool_projects

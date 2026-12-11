@@ -117,6 +117,26 @@ class ActivationRoutesTests(_ActivationCase):
         self.assertTrue(is_onboarding(pending))
 
 
+class BulkImportedAccountTests(_ActivationCase):
+    """Bulk import emails the invite without raising the activation-pending flag and leaves a forced change owed."""
+
+    def _imported(self, email: str) -> User:
+        return make_user(
+            email, employee_id='IMP001', full_name='Bulk Imported', password=None, must_change_password=True,
+            onboarding_status=User.ONBOARDING_COMPLETE, activation_pending=False, account_activated_at=None,
+        )
+
+    def test_a_forgot_password_reset_activates_an_imported_account_that_never_used_its_invite(self):
+        user = self._imported('act_import@test.com')
+        response = _reset_password(self._token(user, PasswordResetToken.PURPOSE_RESET))
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(_login(user.email, NEW_PASSWORD).status_code, 200)
+        user.refresh_from_db()
+        self.assertIsNotNone(user.account_activated_at)
+        self.assertFalse(user.must_change_password)
+        self.assertEqual(self._status(user), 'active')
+
+
 class AlreadyActiveEmployeeResetTests(_ActivationCase):
     def test_a_forgot_password_reset_changes_nothing_about_the_lifecycle(self):
         activated = timezone.now() - datetime.timedelta(days=90)

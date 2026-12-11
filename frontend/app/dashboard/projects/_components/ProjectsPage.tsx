@@ -10,6 +10,7 @@ import ProjectWorkersModal from "./ProjectWorkersModal";
 import ProjectShiftsModal from "./ProjectShiftsModal";
 import { INPUT } from "./projectUi";
 import PageTitle from "@/components/shared/PageTitle";
+import { formatDate } from "@/lib/formatDate";
 
 const STATUS_LABEL: Record<Project["status"], string> = { active: "Active", on_hold: "On hold", completed: "Completed" };
 
@@ -47,11 +48,11 @@ export default function ProjectsPage() {
         </select>
       </div>
 
-      {error && <div className="text-sm text-[var(--error)] mb-3">{error}</div>}
-      <div className="bg-[var(--surface)] rounded-2xl border border-[var(--outline-v)] overflow-x-auto">
+      {error && <div className="text-sm text-[color:var(--error)] mb-3">{error}</div>}
+      <div className="bg-[color:var(--surface)] rounded-2xl border border-[color:var(--outline-v)] overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-[var(--on-variant)] bg-[var(--bg-mid)]">
+            <tr className="text-left text-xs text-[color:var(--on-variant)] bg-[color:var(--bg-mid)]">
               <th className="px-4 py-3">{t("Project")}</th>
               <th className="px-4 py-3">{t("Branch")}</th>
               <th className="px-4 py-3">{t("Project Manager")}</th>
@@ -62,14 +63,14 @@ export default function ProjectsPage() {
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={7} className="px-4 py-6 text-center text-[var(--on-variant)]">{t("Loading…")}</td></tr>}
-            {!loading && rows.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-[var(--on-variant)]">{t("No projects yet.")}</td></tr>}
+            {loading && <tr><td colSpan={7} className="px-4 py-6 text-center text-[color:var(--on-variant)]">{t("Loading…")}</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-[color:var(--on-variant)]">{t("No projects yet.")}</td></tr>}
             {rows.map(project => (
-              <tr key={project.id} className="border-t border-[var(--outline-v)]">
-                <td className="px-4 py-3"><div className="font-semibold">{project.name}</div><div className="text-xs text-[var(--on-variant)]">{project.code}</div></td>
+              <tr key={project.id} className="border-t border-[color:var(--outline-v)]">
+                <td className="px-4 py-3"><div className="font-semibold">{project.name}</div><div className="text-xs text-[color:var(--on-variant)]">{project.code}</div></td>
                 <td className="px-4 py-3">{project.branch_name}</td>
                 <td className="px-4 py-3">{project.project_manager_name || "—"}</td>
-                <td className="px-4 py-3 text-xs">{project.start_date} → {project.end_date ?? t("open")}</td>
+                <td className="px-4 py-3 text-xs">{formatDate(project.start_date)} → {project.end_date ? formatDate(project.end_date) : t("open")}</td>
                 <td className="px-4 py-3">{project.headcount}</td>
                 <td className="px-4 py-3">{t(STATUS_LABEL[project.status])}{project.geofencing_enabled && <i className="ti ti-map-pin ml-1" title={t("Geofence on")} />}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">

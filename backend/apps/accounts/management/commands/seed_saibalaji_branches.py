@@ -3,7 +3,7 @@ Management command: seed_saibalaji_branches
 
 DEMO DATA ONLY: for a development database, never a live client installation. Completes the Sai Balaji demo company built
 by `seed_saibalaji_demo` (the Hyderabad roster) with the rest of the group:
-  1. company profile, the Bengaluru / Mumbai / Pune / Visakhapatnam / Gurugram branches and the Power Control LLP unit with
+  1. company profile, the Bengaluru / Mumbai / Pune branches (Visakhapatnam and Gurugram are Head Office project sites) and the Power Control LLP unit with
      their departments (through `seed_company_structure` and seed_data/saibalaji_setup.json);
   2. a region per state;
   3. seats and invented staff per branch (seed_data/saibalaji_branches_demo.json), with salary, weekly off and managers.

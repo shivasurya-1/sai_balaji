@@ -12,17 +12,27 @@ import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { useFetch } from "@/hooks/useFetch";
 import Modal from "@/components/Modal";
-import type { Position } from "@/types/orgStructure";
+import type { PermissionCatalogueItem, Position } from "@/types/orgStructure";
 import type { PermissionTemplate } from "./permissionTemplateTypes";
 import BackButton from "@/components/shared/BackButton";
 
 interface Props {
   template:  PermissionTemplate;
+  catalogue: Record<string, PermissionCatalogueItem[]>;
   onClose:   () => void;
   onApplied: (count: number) => void;
 }
 
-export default function ApplyTemplateModal({ template, onClose, onApplied }: Props) {
+/** What a codename lets someone do, in words: the catalogue's description, else "module: action". */
+function describePermission(codename: string, catalogue: Record<string, PermissionCatalogueItem[]>): string {
+  for (const [module, items] of Object.entries(catalogue)) {
+    const item = items.find(entry => entry.codename === codename);
+    if (item) return item.description || `${module.replace(/_/g, " ")}: ${item.action.replace(/_/g, " ")}`;
+  }
+  return codename;
+}
+
+export default function ApplyTemplateModal({ template, catalogue, onClose, onApplied }: Props) {
   const t = useT();
   const { data: positionsData, error: loadError } = useFetch<{ results: Position[] }>(
     `${API.orgStructure.positions.list}?page_size=1000`,
@@ -118,9 +128,15 @@ export default function ApplyTemplateModal({ template, onClose, onApplied }: Pro
           {template.permission_codenames.length === 0 ? (
             <span className="text-xs text-[var(--on-variant)]">{t("No module permissions.")}</span>
           ) : (
-            template.permission_codenames.map(codename => (
-              <span key={codename} className="rounded-full bg-[var(--bg-low)] px-2.5 py-1 font-mono text-[11px] text-[var(--on-variant)]">{codename}</span>
-            ))
+            template.permission_codenames.map(codename => {
+              const label = describePermission(codename, catalogue);
+              return (
+                <span key={codename} className="rounded-full px-2.5 py-1 text-xs" style={{ background: "var(--bg-low)", color: "var(--on-bg)" }}>
+                  {label}
+                  {label !== codename && <span className="ml-1.5 font-mono text-[10px]" style={{ color: "var(--on-variant)" }}>{codename}</span>}
+                </span>
+              );
+            })
           )}
         </div>
 

@@ -1,6 +1,9 @@
 "use client";
 
 import { useT } from "@/hooks/useI18n";
+import { useFetch } from "@/hooks/useFetch";
+import { API } from "@/lib/api/endpoints";
+import type { TodaySession } from "@/types/attendance";
 
 // One tap submits the phrase exactly like a typed command (onSubmitText),
 // so it goes through the real /voice/parse/ pipeline — not a shortcut, not
@@ -41,15 +44,20 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { label: "My Attendance",   labelHi: "मेरी उपस्थिति",             phrase: "show my attendance summary", icon: "ti-clipboard-list" },
 ];
 
+const PUNCH_PHRASES = new Set(["punch in", "punch out"]);
+
 interface QuickActionChipsProps {
   onPick: (phrase: string) => void;
 }
 
 export default function QuickActionChips({ onPick }: QuickActionChipsProps) {
   const t = useT();
+  // Biometric-only installations punch on the devices, so the voice Punch in / Punch out shortcuts are not offered there.
+  const { data: today } = useFetch<TodaySession>(API.attendance.today);
+  const actions = today?.biometric_only ? QUICK_ACTIONS.filter(action => !PUNCH_PHRASES.has(action.phrase)) : QUICK_ACTIONS;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-      {QUICK_ACTIONS.map(action => (
+      {actions.map(action => (
         <button
           key={action.phrase}
           onClick={() => onPick(action.phrase)}

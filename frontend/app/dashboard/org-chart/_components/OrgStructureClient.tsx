@@ -122,8 +122,10 @@ export default function OrgStructureClient({ initialSelectedUnitId }: { initialS
     setSaveStatus({ state: "error", message: (err as { message?: string })?.message ?? t("Failed to save — try again.") });
   }
 
-  async function load() {
-    setLoading(true);
+  // A background refresh (after creating a unit or position) keeps the page and the current selection on screen;
+  // only the first load shows the full-page "Loading…" state.
+  async function load(options: { background?: boolean } = {}) {
+    if (!options.background) setLoading(true);
     setLoadError(null);
     try {
       const [unitsRes, posRes, jobsRes] = await Promise.all([
@@ -540,7 +542,13 @@ export default function OrgStructureClient({ initialSelectedUnitId }: { initialS
           units={units}
           parentId={addUnitParent === "new" ? null : addUnitParent}
           onClose={() => setAddUnitParent(null)}
-          onCreated={unit => { setAddUnitParent(null); setSelected({ type: "unit", id: unit.id }); load(); }}
+          onCreated={unit => {
+            // A sub-unit made from a unit's panel keeps that parent open, so "+ Sub-unit" again adds a sibling, not a grandchild.
+            const parentId = addUnitParent === "new" ? null : addUnitParent;
+            setAddUnitParent(null);
+            if (!parentId) setSelected({ type: "unit", id: unit.id });
+            load({ background: true });
+          }}
         />
       )}
       {addPositionUnit !== null && (
@@ -550,7 +558,7 @@ export default function OrgStructureClient({ initialSelectedUnitId }: { initialS
           branches={branches}
           hasChief={positions.some(p => p.org_unit === addPositionUnit && p.is_chief)}
           onClose={() => setAddPositionUnit(null)}
-          onCreated={position => { setAddPositionUnit(null); setSelected({ type: "position", id: position.id }); load(); }}
+          onCreated={() => { setAddPositionUnit(null); load({ background: true }); }}
         />
       )}
       {moveFromUnitId !== null && (

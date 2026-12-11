@@ -93,7 +93,7 @@ export default function ManageJobTemplatesModal({ jobs, canEdit, onClose, onChan
               className={`field-input${addError ? " field-error" : ""}`}
               value={name}
               onChange={e => { setName(e.target.value); setAddError(null); }}
-              placeholder={t("e.g. Senior ABAP Consultant")}
+              placeholder={t("e.g. Site Engineer")}
             />
             {addError && <p className="field-error-msg">{addError}</p>}
           </div>

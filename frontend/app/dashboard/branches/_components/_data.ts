@@ -14,7 +14,7 @@ export interface CityObj {
 }
 
 export interface RegionObj {
-  id: number;
+  id: string;  // UUID
   code: string;
   name: string;
   is_active: boolean;
@@ -32,7 +32,8 @@ export interface Branch {
   state_name:     string;
   city:           number;
   city_name:      string;
-  region?:        number | null;
+  /** Region ids are UUID strings (branch.Region.id), never numbers. */
+  region?:        string | null;
   region_name?:   string | null;
   gst_registration:       string | null;
   gst_registration_gstin: string | null;

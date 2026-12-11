@@ -28,6 +28,22 @@ class DraftNoLongerOpen(Exception):
     """The hire was completed or discarded while the file was uploading."""
 
 
+class SameFileOtherType(Exception):
+    """The same bytes are already stored under another document type (e.g. the PAN photo uploaded again as Aadhaar)."""
+
+    def __init__(self, document_type: str):
+        super().__init__(document_type)
+        self.document_type = document_type
+
+
+def find_other_type(action: HireAction, document_type: str, content_hash: str, exclude_pk=None) -> HireActionDocument | None:
+    """The row holding these exact bytes under a different document type, if any."""
+    rows = HireActionDocument.objects.filter(hire_action=action, content_hash=content_hash).exclude(document_type=document_type)
+    if exclude_pk is not None:
+        rows = rows.exclude(pk=exclude_pk)
+    return rows.first()
+
+
 def _discard_stored_files(names: list[str]) -> None:
     storage = HireActionDocument._meta.get_field('file').storage
     for name in names:
@@ -64,8 +80,14 @@ def store_document(action: HireAction, serializer, *, document_type: str, entry_
 
     replaced_names: list[str] = []
     still_open = True
+    clash = None
     with transaction.atomic():
         still_open = HireAction.objects.select_for_update().filter(pk=action.pk, status=HireAction.STATUS_DRAFT).exists()
+        # Checked again under the draft's lock: the view's earlier check cannot see an upload of the same file to another slot
+        # that is still in flight (PAN and Aadhaar picked together), so both used to be accepted.
+        clash = find_other_type(action, document_type, content_hash, exclude_pk=doc.pk) if still_open else None
+        if clash is not None:
+            still_open = False
         slot = _slot(action, document_type, entry_ref, allow_multiple) if still_open else None
         if slot is not None:
             rows = list(slot.order_by('-uploaded_at', '-id'))
@@ -76,10 +98,13 @@ def store_document(action: HireAction, serializer, *, document_type: str, entry_
         if replaced_names:
             transaction.on_commit(lambda: _start_cleanup(replaced_names))
     if not still_open:
-        # The hire was completed or discarded while this file uploaded: drop what was just stored rather than leave it orphaned.
+        # The hire was completed or discarded while this file uploaded, or the same file landed under another type meanwhile:
+        # drop what was just stored rather than leave it orphaned.
         name = doc.file.name
         doc.delete()
         _start_cleanup([name])
+        if clash is not None:
+            raise SameFileOtherType(clash.document_type)
         raise DraftNoLongerOpen()
     return doc, True
 

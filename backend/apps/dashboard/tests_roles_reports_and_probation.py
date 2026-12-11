@@ -113,3 +113,31 @@ class Stage3RoleReportsKpiAndTemplateTests(TestCase):
         self.assertEqual(tpl['structure_name'], 'S3 Site Engineer Template')
         self.assertEqual(tpl['earnings'], ['Basic', 'HRA'])
         self.assertIn('Provident Fund (PF)', tpl['deductions'])
+
+
+class PerformanceOverviewProbationDueTests(TestCase):
+    """The performance overview's "Probation reviews" row uses the company probation rule (Settings → Leave rules, 200 days for
+    Sai Balaji), the same end date leave and payroll use, not the per-person month count."""
+
+    def test_due_date_follows_the_company_probation_days(self):
+        from apps.dashboard.views.module_overviews import PerformanceOverviewView
+        from apps.hrms.models_leave_rules import LeaveRuleSettings
+        from apps.performance.models import ReviewCycle
+        today = date.today()
+        LeaveRuleSettings.current()
+        LeaveRuleSettings.objects.update(probation_days=200)
+        ReviewCycle.objects.create(name='Cycle', period_start=today - timedelta(days=30), period_end=today + timedelta(days=30),
+                                   self_review_due=today + timedelta(days=10), manager_review_due=today + timedelta(days=20),
+                                   status='active')
+        admin = make_user('perf.admin@example.com', is_superuser=True, full_name='Perf Admin', employment_status='active')
+        joined = today - timedelta(days=150)
+        make_user('probationer@example.com', full_name='New Joiner', date_of_joining=joined,
+                  employment_status='probation', probation_period_months=3)
+        request = APIRequestFactory().get('/dashboard/module/performance-overview/')
+        force_authenticate(request, user=admin)
+        response = PerformanceOverviewView.as_view()(request)
+        self.assertEqual(response.status_code, 200)
+        rows = [row for row in response.data['data']['overview_rows'] if row['name'] == 'Probation reviews']
+        self.assertEqual(len(rows), 1)
+        due = joined + timedelta(days=199)
+        self.assertEqual(rows[0]['status_label'], f"Due {due.day} {due.strftime('%b')}")

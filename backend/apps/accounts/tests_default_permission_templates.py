@@ -52,6 +52,11 @@ class PresetDefinitionTests(SimpleTestCase):
         self.assertIn('leave.approve', codenames('Head Office HR'))
         self.assertIn('leave.approve', codenames('Branch Admin'))
 
+    def test_head_office_hr_controls_the_structure(self):
+        # Migration 0239 adds the same rights to an existing installation's preset.
+        structure = {'org_chart.view', 'org_structure.create', 'org_structure.edit', 'branches.view', 'projects.manage'}
+        self.assertLessEqual(structure, codenames('Head Office HR'))
+
     def test_scope_flags(self):
         self.assertTrue(PRESETS['Project Manager']['can_manage_team'])
         self.assertTrue(PRESETS['Branch Admin']['can_manage_branch'])

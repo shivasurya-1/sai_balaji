@@ -20,7 +20,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.factories import make_role, make_user
-from apps.accounts.models import AuditLog, OrgUnit, PasswordResetToken, Position, User
+from apps.accounts.models import AuditLog, Company, OrgUnit, PasswordResetToken, Position, User
 from apps.accounts.services_onboarding import start_onboarding
 from apps.recruitment.models import Candidate, CandidateEmail
 
@@ -36,6 +36,7 @@ def _activation_stub(user, **_kwargs):
 class _RecruitmentPathFixtures(TestCase):
     def setUp(self):
         cache.clear()
+        Company.objects.create(company_name='Test Co', portal_url='https://aira.nxsys.in')     # links are only built from a valid portal address
         self.hr = make_user('olink_hr@test.com', employee_id='OL001', full_name='Hema HR',
                             role=make_role('olink_hr', permission_codenames=['recruitment.edit', 'recruitment.view', 'onboarding.approve']))
         self.hr_client = APIClient()

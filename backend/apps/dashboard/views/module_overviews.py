@@ -272,16 +272,18 @@ class PerformanceOverviewView(APIView):
                 'link': '/dashboard/performance',
             })
 
-            # Real probation employee closest to their computed confirmation
-            # due date (date_of_joining + probation_period_months, both set
-            # on the Hire wizard's Employment step) — the most urgent one.
+            # The probation employee whose probation ends soonest. The end comes from the company rule (Settings → Leave
+            # rules → probation days, plus any extension from a probation review), the same date leave and payroll use; it
+            # used to be joining date + the per-person month count × 30, which nothing else read.
+            from apps.hrms.services_leave_rules import probation_end, rules as leave_rules
+            rule_row = leave_rules()
             probation_rows = []
             for u in User.objects.filter(
-                is_active=True, employment_status=User.EMPLOYMENT_STATUS_PROBATION,
-                date_of_joining__isnull=False, probation_period_months__isnull=False,
-            ):
-                due = u.date_of_joining + datetime.timedelta(days=u.probation_period_months * 30)
-                probation_rows.append((due, u))
+                is_active=True, employment_status=User.EMPLOYMENT_STATUS_PROBATION, date_of_joining__isnull=False,
+            ).only('id', 'full_name', 'date_of_joining', 'probation_end_override'):
+                due = probation_end(u, rule_row)
+                if due is not None:
+                    probation_rows.append((due, u))
             if probation_rows:
                 probation_rows.sort(key=lambda t: t[0])
                 due, u = probation_rows[0]

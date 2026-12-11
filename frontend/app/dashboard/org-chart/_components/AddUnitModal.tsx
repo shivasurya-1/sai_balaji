@@ -78,14 +78,14 @@ export default function AddUnitModal({ units, parentId, onClose, onCreated }: Pr
           className={`field-input${nameError ? " field-error" : ""}`}
           value={name}
           onChange={e => { setName(e.target.value); setNameError(null); }}
-          placeholder={t("e.g. Basis & Infrastructure")}
+          placeholder={t("e.g. Site Execution")}
         />
         {nameError && <p className="field-error-msg">{nameError}</p>}
       </div>
 
       <div className="field-group mb-16">
         <label className="field-label">{t("Code")} <span style={{ fontWeight: 400, color: "var(--on-variant)" }}>{t("(optional)")}</span></label>
-        <input className="field-input" style={{ fontFamily: "monospace" }} value={code} onChange={e => setCode(e.target.value)} placeholder="BASIS" />
+        <input className="field-input" style={{ fontFamily: "monospace" }} value={code} onChange={e => setCode(e.target.value)} placeholder={t("e.g. SITE")} />
       </div>
 
       <div className="field-group mb-16">

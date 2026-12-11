@@ -173,6 +173,8 @@ DEFAULT_PERMISSION_TEMPLATES = [
             'employees.view_sensitive', 'documents.view', 'documents.edit', 'onboarding.approve', 'onboarding.edit',
             'separation.approve', 'tax_declarations.approve', 'hr_help.respond', 'wfh.approve', 'timesheet.approve',
             'employees.raise_action',
+            # Head Office HR runs the structure centrally: org chart, seats and placements, branches, project workforce.
+            'org_chart.view', 'org_structure.create', 'org_structure.edit', 'branches.view', 'projects.manage',
             'projects.view', 'reports.view', 'reports.export', 'dashboard.view_company_wide', 'announcements.view',
             'announcements.create', 'announcements.edit', 'audit.view',
         ],

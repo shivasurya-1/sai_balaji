@@ -337,7 +337,7 @@ class ConcurrentJobTests(TransactionTestCase):
         importer = make_user('job_race@test.com', employee_id='JR001', is_superuser=True, branch=branch.branch_name)
 
         def file_of(tag):
-            return _workbook([{'first_name': f'Racer{tag}{n}', 'last_name': 'T', 'email': f'racer{tag}{n}@race.test', 'date_of_joining': '2026-11-10',
+            return _workbook([{'first_name': f'Racer{tag}{"xy"[n - 1]}', 'last_name': 'T', 'email': f'racer{tag}{n}@race.test', 'date_of_joining': '2026-11-10',
                                'branch': 'JB-HYD', 'org_unit': 'Job Unit', 'position': 'Dev'} for n in (1, 2)])
         jobs = []
         for tag in ('a', 'b'):

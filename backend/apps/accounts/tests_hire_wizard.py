@@ -277,6 +277,19 @@ class DocumentUploadTests(HireWizardTestCase):
         self.assertEqual(resp2.status_code, 400)
         self.assertIn('already uploaded', resp2.data['message'].lower())
 
+    def test_same_file_rejected_when_two_types_upload_at_once(self):
+        """PAN and Aadhaar picked together: the second upload's early check runs before the first is stored, so only the
+        check under the draft lock can catch it (both used to be accepted)."""
+        with patch('apps.accounts.views_hire.find_other_type', return_value=None):
+            resp1 = self.client.post(reverse('hire-action-document-list', args=[self.action.id]),
+                                     {'document_type': 'pan_card', 'file': _png_file('pan.png')}, format='multipart')
+            resp2 = self.client.post(reverse('hire-action-document-list', args=[self.action.id]),
+                                     {'document_type': 'aadhaar_card', 'file': _png_file('aadhaar.png')}, format='multipart')
+        self.assertEqual(resp1.status_code, 201)
+        self.assertEqual(resp2.status_code, 400)
+        self.assertIn('already uploaded as', resp2.data['message'])
+        self.assertEqual(list(self.action.documents.values_list('document_type', flat=True)), ['pan_card'])
+
     def test_reupload_same_type_replaces_previous_file(self):
         first = self.client.post(
             reverse('hire-action-document-list', args=[self.action.id]),
@@ -455,6 +468,20 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
         )
         self.assertNotIn('cancelled_cheque', stored)
         self.assertNotIn('signed_offer_letter', stored)
+
+    def test_completion_reports_that_the_welcome_email_went_out(self):
+        with patch('apps.accounts.utils.send_activation_invite'):
+            resp = self._complete_with({})
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data['data']['welcome_email'], {'sent': True, 'reason': ''})
+
+    def test_completion_reports_a_failed_welcome_email_with_its_reason(self):
+        """The completion screen used to say the email was sent even when it was not (no portal URL, SMTP down)."""
+        with patch('apps.accounts.utils.send_activation_invite', side_effect=RuntimeError('The company portal URL is not set')):
+            resp = self._complete_with({})
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertFalse(resp.data['data']['welcome_email']['sent'])
+        self.assertIn('portal URL', resp.data['data']['welcome_email']['reason'])
 
     def test_the_refusal_for_missing_documents_does_not_ask_for_the_optional_ones(self):
         resp = self._complete_with({}, upload_required_docs=False)

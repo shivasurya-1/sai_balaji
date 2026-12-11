@@ -8,6 +8,8 @@ email — plus, new to this flow, an EmployeeSalaryConfig and the first
 EmployeeTaxDeclaration row if the wizard collected CTC/tax-regime data.
 """
 import logging
+
+from django.conf import settings
 import re
 import secrets
 import string
@@ -466,7 +468,7 @@ class HireActionCompleteView(APIView):
         # The new hire shows as Onboarding until they set a password through this link and log in once. A failed send is
         # recorded in their onboarding history (with the reason) and can be resent from the Onboarding panel.
         from apps.accounts.services_onboarding import start_onboarding
-        start_onboarding(
+        is_email_sent = start_onboarding(
             user, actor=request.user,
             # One consistent Face ID instruction for the new hire; empty when Face ID is not required.
             extra_html=(
@@ -482,6 +484,24 @@ class HireActionCompleteView(APIView):
         reporting_manager = {'name': manager.user.full_name if manager.user else None, 'source': manager.source}
         return success(
             'Employee hired.',
-            {**_hire_action_dict(action), 'face_id': face_id, 'reporting_manager': reporting_manager},
+            {
+                **_hire_action_dict(action), 'face_id': face_id, 'reporting_manager': reporting_manager,
+                # The completion screen must not claim the welcome email went out when it did not.
+                'welcome_email': _welcome_email_status(user, is_email_sent),
+                # Biometric-only installations (Sai Balaji): the completion screen tells HR to enrol the fingerprint on a
+                # device instead of talking about Face ID.
+                'biometric_only': bool(getattr(settings, 'ATTENDANCE_BIOMETRIC_ONLY', False)),
+            },
             http_status=201,
         )
+
+
+def _welcome_email_status(user, is_sent: bool) -> dict:
+    """Whether the activation email left the server and, when it did not, the reason recorded in onboarding history."""
+    if is_sent:
+        return {'sent': True, 'reason': ''}
+    from apps.accounts.models_onboarding_event import OnboardingEvent
+    failure = OnboardingEvent.objects.filter(
+        employee=user, event=OnboardingEvent.EMAIL_FAILED,
+    ).order_by('-created_at').values_list('detail', flat=True).first()
+    return {'sent': False, 'reason': failure or ''}

@@ -87,7 +87,7 @@ export default function AddPositionModal({ unit, jobs, branches, hasChief, onClo
           className={`field-input${titleError ? " field-error" : ""}`}
           value={title}
           onChange={e => { setTitle(e.target.value); setTitleError(null); }}
-          placeholder={t("e.g. Senior ABAP Consultant")}
+          placeholder={t("e.g. Site Engineer")}
         />
         {titleError && <p className="field-error-msg">{titleError}</p>}
       </div>

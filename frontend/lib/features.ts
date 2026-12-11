@@ -5,3 +5,11 @@ export const FEATURES = {
   faceId: process.env.NEXT_PUBLIC_FACE_ID_ENABLED === "true",
   timesheets: process.env.NEXT_PUBLIC_TIMESHEETS_ENABLED === "true",
 } as const;
+
+// Permission-catalogue modules (the codename prefix, e.g. "assessments.view") that belong to a switched-off feature.
+// The permission editors hide them: granting access to a module nobody can open only confuses whoever sets up a role.
+export const SWITCHED_OFF_PERMISSION_MODULES: ReadonlySet<string> = new Set([
+  ...(FEATURES.assessments ? [] : ["assessments"]),
+  ...(FEATURES.faceId ? [] : ["facial_recognition"]),
+  ...(FEATURES.timesheets ? [] : ["timesheet"]),
+]);

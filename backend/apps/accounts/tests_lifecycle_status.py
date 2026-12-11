@@ -365,6 +365,19 @@ class JoiningNotificationTests(LifecycleFixtures):
         self.assertFalse(self._system_notices(self.hr_plain).exists())   # no onboarding.approve
         self.assertEqual(AuditLog.objects.filter(action='joining_notification_sent', object_id=str(self.joiner_today.pk)).count(), 3)
 
+    def test_each_recipient_is_told_in_words_that_fit_their_role(self):
+        notify_joiners()
+        name = self.joiner_today.full_name
+        manager_notice = self._system_notices(self.manager).get()
+        self.assertEqual(manager_notice.title, f'New team member: {name}')
+        self.assertIn('joined your team', manager_notice.message)
+        self.assertIn('You are their reporting manager.', manager_notice.message)
+        self.assertNotIn('Onboarding', manager_notice.message)                  # HR detail stays with HR
+        hr_notice = self._system_notices(self.hr_a).get()
+        self.assertEqual(hr_notice.title, f'{name} has joined')
+        self.assertIn(f'Onboarding: {self.joiner_today.get_onboarding_status_display()}.', hr_notice.message)
+        self.assertEqual(self._system_notices(self.joiner_today).get().title, 'Welcome - your joining date is here')
+
     def test_notices_are_typed_system_and_never_announcements(self):
         notify_joiners()
         self.assertFalse(Notification.objects.filter(notification_type='announcement').exists())

@@ -19,7 +19,7 @@ export default function RegionsModal({ regions, onClose, onChanged }: Props) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
 
   async function addRegion() {

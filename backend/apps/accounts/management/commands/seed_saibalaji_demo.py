@@ -182,12 +182,20 @@ class Command(BaseCommand):
     # ── project sites ──────────────────────────────────────────────────────
     def _projects(self, people, branches, actor):
         names = sb.site_names([p for _u, p in people])
+        # Every running site needs a Project Manager (leave L1 goes to them). A site with no in-charge in the roster gets one of
+        # its company's Project Managers in turn: one PM may run several sites.
+        company_pms = {company: [u for u, p in people if p['company'] == company and sb.preset_for(p['designation']) == 'Project Manager']
+                       for company in sb.COMPANIES}
+        borrowed = 0
         for index, (label, name) in enumerate(names.items(), start=1):
             close_old_connections()
             workers = [(u, p) for u, p in people if p['site'].strip().upper() == label]
             company = workers[0][1]['company']
             start = sb.COMPANIES[company][4][0]
             manager = next((u for u, p in workers if sb.preset_for(p['designation']) == 'Project Manager'), None)
+            if manager is None and company_pms[company]:
+                manager = company_pms[company][borrowed % len(company_pms[company])]
+                borrowed += 1
             project, _ = Project.objects.get_or_create(code=f'SITE-{index:02d}', defaults=dict(
                 name=name, branch=branches[company], start_date=date(2025, 4, 1), project_manager=manager,
                 site_address=f'{name}, Hyderabad', created_by=actor))
