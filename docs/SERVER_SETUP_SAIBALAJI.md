@@ -98,7 +98,11 @@ Follow `deploy/mosquitto/README.md`. In short:
 - **Device listener:** the `run_device_mqtt` service (`deploy/mosquitto/aira-device-mqtt.service`; adjust the user and
   paths). Restart it after each deploy.
 - **Punch endpoint:** nginx answers for `attendanceinfo.petpooja.com` on 443 (a self-signed certificate is fine) and
-  proxies `/push_punch_data` to Django.
+  proxies `/push_punch_data` to Django. Either add `attendanceinfo.petpooja.com` to `ALLOWED_HOSTS`, or have nginx send
+  the site's own name (`proxy_set_header Host <site domain>;`). Without one of these, Django answers 400 and no punch
+  is saved.
+- **The site domain is not used by the devices.** Their firmware has the two Petpooja names built in, so the devices
+  need this server's real public IP (not a CDN or proxy address).
 - **At each site:** the router's DNS points `payrollmq.petpooja.com` and `attendanceinfo.petpooja.com` to this server's
   public IP. Then power-cycle the device.
 - **Firewall:** open 1883 and 443 to the sites' IPs only, where they are static.
