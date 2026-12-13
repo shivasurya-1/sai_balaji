@@ -160,9 +160,33 @@ MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # ─── ImageKit (all FileField / ImageField uploads) ────────────────────────────
-IMAGEKIT_PUBLIC_KEY   = env('IMAGEKIT_PUBLIC_KEY')
-IMAGEKIT_PRIVATE_KEY  = env('IMAGEKIT_PRIVATE_KEY')
-IMAGEKIT_URL_ENDPOINT = env('IMAGEKIT_URL_ENDPOINT').rstrip('/')
+from django.core.exceptions import ImproperlyConfigured  # noqa: E402 - used by the storage checks just below
+
+# FILE_STORAGE picks where uploads go: 'imagekit' (hosted) or 's3' (any S3-compatible store: self-hosted Garage or
+# SeaweedFS, AWS S3, Cloudflare R2). See core/storage.py and core/storage_s3.py.
+FILE_STORAGE = env('FILE_STORAGE', default='imagekit').strip().lower()
+if FILE_STORAGE not in ('imagekit', 's3'):
+    raise ImproperlyConfigured("FILE_STORAGE must be 'imagekit' or 's3'.")
+_NEEDS_IMAGEKIT = FILE_STORAGE == 'imagekit'
+
+IMAGEKIT_PUBLIC_KEY   = env('IMAGEKIT_PUBLIC_KEY') if _NEEDS_IMAGEKIT else env('IMAGEKIT_PUBLIC_KEY', default='')
+IMAGEKIT_PRIVATE_KEY  = env('IMAGEKIT_PRIVATE_KEY') if _NEEDS_IMAGEKIT else env('IMAGEKIT_PRIVATE_KEY', default='')
+IMAGEKIT_URL_ENDPOINT = (env('IMAGEKIT_URL_ENDPOINT') if _NEEDS_IMAGEKIT else env('IMAGEKIT_URL_ENDPOINT', default='')).rstrip('/')
+
+# ─── S3-compatible storage (FILE_STORAGE='s3') ───────────────────────────────
+# S3_ENDPOINT_URL must be reachable by the browser too: private documents are opened through presigned links on it.
+S3_ENDPOINT_URL     = env('S3_ENDPOINT_URL', default='')
+S3_REGION           = env('S3_REGION', default='garage')
+S3_ACCESS_KEY       = env('S3_ACCESS_KEY', default='')
+S3_SECRET_KEY       = env('S3_SECRET_KEY', default='')
+S3_PRIVATE_BUCKET   = env('S3_PRIVATE_BUCKET', default='')
+S3_PUBLIC_BUCKET    = env('S3_PUBLIC_BUCKET', default='')
+S3_PUBLIC_BASE_URL  = env('S3_PUBLIC_BASE_URL', default='')
+if FILE_STORAGE == 's3':
+    _missing_s3 = [name for name in ('S3_ENDPOINT_URL', 'S3_ACCESS_KEY', 'S3_SECRET_KEY', 'S3_PRIVATE_BUCKET', 'S3_PUBLIC_BUCKET',
+                                     'S3_PUBLIC_BASE_URL') if not globals()[name]]
+    if _missing_s3:
+        raise ImproperlyConfigured(f"FILE_STORAGE='s3' needs these settings: {', '.join(_missing_s3)}.")
 
 # ─── Sarvam AI (voice_commands LLM fallback + Hindi STT) ─────────────────────
 # Server-side only — never exposed to the frontend, never a NEXT_PUBLIC_ var.
@@ -362,6 +386,10 @@ DEVICE_MQTT_PASSWORD = env('DEVICE_MQTT_PASSWORD', default='')
 # must be confirmed against the live device before enrolment-from-HRMS is used in production.
 DEVICE_ENROLL_CONFIG_KEY = env('DEVICE_ENROLL_CONFIG_KEY', default='')
 DEVICE_ORG_ID            = env('DEVICE_ORG_ID', default='')
+# When HR registers someone without giving a device ID, the next free NUMBER on that device is used, starting here. The
+# devices take numeric IDs (the vendor app sends numbers), and starting high keeps clear of the low numbers people were
+# registered under in the old system; record those first with "Thumb is already registered on the device".
+DEVICE_USER_ID_START     = env.int('DEVICE_USER_ID_START', default=1000)
 
 CELERY_BEAT_SCHEDULE = {
     # Daily 02:30 IST - biometric retention: enrolments removed over a year ago and old device inbox messages.

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 
+from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.views import APIView
 
@@ -153,11 +154,17 @@ class DeviceEnrollmentStartView(APIView):
         enrollment = self._get(pk, enrollment_pk)
         if enrollment is None:
             return error('Registration not found.', http_status=status.HTTP_404_NOT_FOUND)
-        if enrollment.status != DE.STATUS_PENDING:
+        if enrollment.status not in (DE.STATUS_PENDING, DE.STATUS_FAILED):
             return error('This registration is not waiting to be started.', http_status=status.HTTP_400_BAD_REQUEST)
+        # A failed registration is tried again under the same device number, so no number is wasted.
+        enrollment.status = DE.STATUS_PENDING
         enrollment.fingers_done = 0
         enrollment.progress_message = 'Starting…'
-        enrollment.save(update_fields=['fingers_done', 'progress_message', 'updated_at'])
+        try:
+            enrollment.save(update_fields=['status', 'fingers_done', 'progress_message', 'updated_at'])
+        except IntegrityError:
+            return error('This person, or this device ID, has since been registered on this device by another entry.',
+                         http_status=status.HTTP_400_BAD_REQUEST)
         try:
             start_enrollment(enrollment.device, enrollment, lambda topic, payload: publish_to_broker([(topic, payload)]))
         except EnrollError as exc:
@@ -180,6 +187,11 @@ class DeviceEnrollmentStartView(APIView):
             cancel_enrollment(enrollment.device, lambda topic, payload: publish_to_broker([(topic, payload)]))
         except Exception:
             logger.exception('Could not tell the device to cancel enrolment')
+        # No longer running: device messages must not advance it, and it can be started again from the list.
+        if enrollment.status == enrollment.STATUS_PENDING:
+            enrollment.fingers_done = 0
+            enrollment.progress_message = ''
+            enrollment.save(update_fields=['fingers_done', 'progress_message', 'updated_at'])
         return success('Registration cancelled on the device.', data=EnrollmentSerializer(enrollment).data)
 
 

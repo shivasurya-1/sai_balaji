@@ -92,7 +92,7 @@ class EnrollmentSerializer(serializers.ModelSerializer):
 
 
 class EnrollmentCreateSerializer(serializers.Serializer):
-    """Record a thumb registration for an employee on a device. `device_user_id` defaults to the employee code.
+    """Record a thumb registration for an employee on a device. `device_user_id` (a number) defaults to the next free number on the device.
     `status` is 'pending' (to be registered) or 'enrolled' (already registered on the device)."""
     employee = serializers.UUIDField()
     device_user_id = serializers.CharField(max_length=50, required=False, allow_blank=True)

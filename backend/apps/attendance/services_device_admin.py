@@ -58,6 +58,16 @@ def save_device(actor, values: dict, device: AttendanceDevice | None = None) -> 
     return device
 
 
+def next_device_user_id(device: AttendanceDevice) -> str:
+    """The next free numeric ID on `device`: one above the highest number registered there, never below
+    DEVICE_USER_ID_START. Removed registrations count as used, so an old number is never handed to someone else."""
+    from django.conf import settings
+
+    used = DeviceEnrollment.objects.filter(device=device).values_list('device_user_id', flat=True)
+    highest = max((int(value) for value in used if value.isdigit()), default=0)
+    return str(max(highest + 1, settings.DEVICE_USER_ID_START))
+
+
 def add_enrollment(actor, device: AttendanceDevice, employee_pk, device_user_id: str, status: str, note: str):
     employee = User.objects.filter(pk=employee_pk).first()
     if employee is None:
@@ -65,9 +75,10 @@ def add_enrollment(actor, device: AttendanceDevice, employee_pk, device_user_id:
     if not device_serves(employee, device, timezone.localdate()):
         where = f'project {device.project.code}' if device.project_id else 'this branch'
         raise DeviceAdminError(f'{employee.full_name} is not assigned to {where}, so this device will not accept their punches.')
-    device_user_id = (device_user_id or employee.employee_id or '').strip()
-    if not device_user_id:
-        raise DeviceAdminError('Enter the ID this person has on the device.')
+    device_user_id = (device_user_id or '').strip() or next_device_user_id(device)
+    # The thumb devices (MQTT) store numeric IDs only: the vendor app enrols with a number. Other device types keep any ID.
+    if device.protocol == AttendanceDevice.PROTOCOL_MQTT and not device_user_id.isdigit():
+        raise DeviceAdminError('The ID on this device must be a number (the thumb devices only store numeric IDs).')
     try:
         with transaction.atomic():
             enrollment = DeviceEnrollment.objects.create(

@@ -5,7 +5,7 @@ The Petpooja Payroll thumb devices send (observed on our own receiver, 30 Nov 20
     POST /push_punch_data   header access_token: <fixed token>
     body: [{"o":"<OrgID>","m":"<MAC>","u":"<unix time>","i":"<employee code>","f":"<flag>"}, ...]
 
-`i` is the employee code; a non-positive `i` (e.g. "-24") is a device-status line, not a punch. `f` is a flag whose
+`i` is the ID the device registered the person under (see resolve_device_employee); a non-positive `i` (e.g. "-24") is a device-status line, not a punch. `f` is a flag whose
 in/out meaning is not yet confirmed, so the direction is derived by toggling from the person's last punch of the day (the
 same rule a web punch uses), and the raw record is kept on the log for later. Each record maps to the SAME
 `push_punches` path an HTTP-push device uses, so branch/project eligibility, idempotency and clock-skew all apply.
@@ -66,8 +66,7 @@ def _next_punch_type(employee, local_date):
 
 def ingest_punch_records(records: list[dict]) -> PunchIngestResult:
     """Process the device's JSON array. Groups rows by device MAC and feeds each as a normal device punch."""
-    from apps.accounts.models import User
-    from apps.attendance.services_device_push import push_punches
+    from apps.attendance.services_device_push import push_punches, resolve_device_employee
 
     result = PunchIngestResult()
     for record in records:
@@ -87,7 +86,7 @@ def ingest_punch_records(records: list[dict]) -> PunchIngestResult:
             result.ignored += 1  # a device-status line or an unreadable time, not a punch
             continue
 
-        employee = User.objects.filter(employee_id=code).first()
+        employee = resolve_device_employee(device, code)
         # An IN/OUT is always set; if the employee is unknown, push_punches rejects the row before the type is used.
         # Toggle on the punch's own local date: punches are stored at the device's time, so a backlog synced later still
         # pairs IN/OUT within the day it happened.

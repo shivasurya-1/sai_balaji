@@ -90,10 +90,19 @@ def _get_client() -> ImageKit:
     return _client
 
 
+def _use_s3() -> bool:
+    """FILE_STORAGE='s3' sends every upload to an S3-compatible store (core/storage_s3.py) instead of ImageKit. The classes
+    below keep their names because models and historical migrations reference them."""
+    return getattr(settings, 'FILE_STORAGE', 'imagekit') == 's3'
+
+
 def get_signed_url(name: str, ttl: int = SIGNED_URL_TTL_SECONDS) -> str:
     """Signed, expiring URL for a private file's stored path — shared by
     AuthenticatedImageKitStorage.url() and every view/serializer that mints
     its own signed link for a document (see apps.accounts.views/serializers)."""
+    if _use_s3():
+        from core import storage_s3
+        return storage_s3.signed_url(name.replace('\\', '/'), ttl)
     return _get_client().helper.build_url(
         url_endpoint=settings.IMAGEKIT_URL_ENDPOINT,
         src=f'/{name}',
@@ -141,9 +150,12 @@ class ImageKitStorage(Storage):
         # See _resolve_file_id()'s comment above — same normpath-on-Windows
         # issue applies here, at the point of upload rather than delete.
         name = name.replace('\\', '/')
+        content.seek(0)
+        if _use_s3():
+            from core import storage_s3
+            return storage_s3.upload(name, content.read(), is_private=self.is_private_file)
         folder = os.path.dirname(name)
         file_name = os.path.basename(name)
-        content.seek(0)
         try:
             response = _get_client().files.upload(
                 file=content.read(),
@@ -167,6 +179,10 @@ class ImageKitStorage(Storage):
         return name
 
     def delete(self, name):
+        if _use_s3():
+            from core import storage_s3
+            storage_s3.delete(name, is_private=self.is_private_file)
+            return
         file_id = _resolve_file_id(name)
         if file_id:
             _get_client().files.delete(file_id)
@@ -174,15 +190,26 @@ class ImageKitStorage(Storage):
             logger.warning('Could not resolve an ImageKit file_id for %r — nothing deleted (orphaned on ImageKit).', name)
 
     def url(self, name):
+        if _use_s3():
+            from core import storage_s3
+            return storage_s3.public_url(name)
         return _get_client().helper.build_url(
             url_endpoint=settings.IMAGEKIT_URL_ENDPOINT,
             src=f'/{name}',
         )
 
     def size(self, name):
+        if _use_s3():
+            from core import storage_s3
+            return storage_s3.size(name, is_private=self.is_private_file)
         raise NotImplementedError('ImageKitStorage does not support size() — not needed anywhere in this codebase.')
 
     def _open(self, name, mode='rb'):
+        if _use_s3():
+            from django.core.files.base import ContentFile
+
+            from core import storage_s3
+            return ContentFile(storage_s3.read(name, is_private=self.is_private_file), name=name)
         raise NotImplementedError('ImageKitStorage does not support reading files back into Django — use .url() to fetch them.')
 
 

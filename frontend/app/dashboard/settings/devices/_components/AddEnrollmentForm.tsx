@@ -53,8 +53,9 @@ export default function AddEnrollmentForm({ deviceId, onAdded }: Props) {
           <EmployeePickerField value={employee} onChange={setEmployee} />
         </div>
         <div>
-          <label className={LABEL}>{t("ID on the device (blank = employee code)")}</label>
-          <input className={INPUT} value={deviceUserId} maxLength={50} onChange={e => setDeviceUserId(e.target.value)} />
+          <label className={LABEL}>{t("ID on the device (a number; blank = next free number)")}</label>
+          <input className={INPUT} value={deviceUserId} maxLength={9} inputMode="numeric" pattern="[0-9]*"
+            onChange={e => setDeviceUserId(e.target.value.replace(/\D/g, ""))} />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">

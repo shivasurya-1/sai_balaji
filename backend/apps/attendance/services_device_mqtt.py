@@ -12,6 +12,7 @@ is known it is decoded here and handed to `services_device_push.push_punches`, t
 from __future__ import annotations
 
 import json
+import uuid
 import logging
 from datetime import timedelta
 
@@ -46,7 +47,9 @@ def publish_to_broker(items: list) -> None:
 
     if not settings.DEVICE_MQTT_HOST:
         raise RuntimeError('DEVICE_MQTT_HOST is not set; cannot reach the devices.')
-    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id='hrms-enroll', clean_session=True)
+    # A unique client id per call: the broker drops an older connection that reuses an id, so a fixed one made two HR users
+    # starting registrations at the same moment knock each other's commands off.
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f'hrms-enroll-{uuid.uuid4().hex[:12]}', clean_session=True)
     if settings.DEVICE_MQTT_USERNAME:
         client.username_pw_set(settings.DEVICE_MQTT_USERNAME, settings.DEVICE_MQTT_PASSWORD or None)
     client.connect(settings.DEVICE_MQTT_HOST, settings.DEVICE_MQTT_PORT, keepalive=30)

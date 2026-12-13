@@ -1,0 +1,2450 @@
+{
+ "_comment": "Sai Balaji production STRUCTURE for `manage.py setup_saibalaji`: company, regions, branches, org units with their VACANT seats (title, count, role preset, data scope), projects, leave rules and approval rules. No people, no salaries, no project managers or site workers. Seat counts follow the client headcount so the bulk employee import finds a free seat per person. Edit this file before running if the structure changes. Branch addresses marked \"to be confirmed\" are placeholders until the client gives the real ones.",
+ "company_name": "Sai Balaji Infra (India) Pvt Ltd",
+ "regions": [
+  {
+   "code": "KA",
+   "name": "Karnataka"
+  },
+  {
+   "code": "MH",
+   "name": "Maharashtra"
+  },
+  {
+   "code": "TS",
+   "name": "Telangana"
+  }
+ ],
+ "branches": [
+  {
+   "code": "BLR",
+   "name": "Bengaluru Branch",
+   "state": "Karnataka",
+   "city": "Bengaluru",
+   "address": "Bengaluru Branch, Bengaluru, Karnataka (full address to be confirmed)",
+   "region": "KA",
+   "is_headquarter": false
+  },
+  {
+   "code": "MEP-HYD",
+   "name": "MEP LLP Hyderabad",
+   "state": "Telangana",
+   "city": "Hyderabad",
+   "address": "MEP LLP Hyderabad, Hyderabad, Telangana (full address to be confirmed)",
+   "region": "TS",
+   "is_headquarter": false
+  },
+  {
+   "code": "MUM",
+   "name": "Mumbai Branch",
+   "state": "Maharashtra",
+   "city": "Mumbai",
+   "address": "Mumbai Branch, Mumbai, Maharashtra (full address to be confirmed)",
+   "region": "MH",
+   "is_headquarter": false
+  },
+  {
+   "code": "PUN",
+   "name": "Pune Branch",
+   "state": "Maharashtra",
+   "city": "Pune",
+   "address": "Pune Branch, Pune, Maharashtra (full address to be confirmed)",
+   "region": "MH",
+   "is_headquarter": false
+  },
+  {
+   "code": "SSBE-HO",
+   "name": "SSBE Head Office",
+   "state": "Telangana",
+   "city": "Hyderabad",
+   "address": "Plot No. 135, Sai Balaji Heights, Laxmi Nagar, Miyapur, Hyderabad, Telangana 500049",
+   "region": "TS",
+   "is_headquarter": true
+  }
+ ],
+ "org_units": [
+  {
+   "name": "Sai Balaji Group",
+   "code": "SBG",
+   "children": [
+    {
+     "name": "Bengaluru Branch",
+     "is_department": true,
+     "seats": [
+      {
+       "title": "Branch Manager",
+       "count": 1,
+       "role": "Branch Admin",
+       "scope": "branch",
+       "branch": "BLR",
+       "is_chief": true,
+       "manages_branch": true
+      }
+     ],
+     "children": [
+      {
+       "name": "Branch Admin & Accounts",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Admin & Accounts Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "BLR"
+        }
+       ]
+      },
+      {
+       "name": "Projects",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Projects Head",
+         "count": 1,
+         "role": "Project Manager",
+         "scope": "default",
+         "branch": "BLR",
+         "manages_team": true
+        }
+       ],
+       "children": [
+        {
+         "name": "Disha Harmony",
+         "seats": [
+          {
+           "title": "Electrical Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "BLR",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          }
+         ]
+        },
+        {
+         "name": "Disha Pursuit Of The Elements",
+         "seats": [
+          {
+           "title": "Electrical Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "BLR",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          }
+         ]
+        },
+        {
+         "name": "MSR",
+         "seats": [
+          {
+           "title": "Electrical Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "BLR",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          }
+         ]
+        },
+        {
+         "name": "Park Grove",
+         "seats": [
+          {
+           "title": "Electrical Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "BLR",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          }
+         ]
+        },
+        {
+         "name": "Purva Zenium Phase-II",
+         "seats": [
+          {
+           "title": "Electrical Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "BLR",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "BLR"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Purchase & Stores",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Purchase Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "BLR"
+        },
+        {
+         "title": "Storekeeper",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "BLR"
+        }
+       ]
+      },
+      {
+       "name": "QS & Billing",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "QS & Billing Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "BLR"
+        }
+       ]
+      },
+      {
+       "name": "Site Execution",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Electrical Engineer",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "BLR"
+        },
+        {
+         "title": "Electrician",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "BLR"
+        },
+        {
+         "title": "Site Supervisor",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "BLR"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "MEP LLP Hyderabad",
+     "children": [
+      {
+       "name": "Accounts & Audit",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Accounts Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MEP-HYD",
+         "manages_team": true
+        }
+       ]
+      },
+      {
+       "name": "Business Development",
+       "is_department": true
+      },
+      {
+       "name": "HR & Admin",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Front Desk Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MEP-HYD",
+         "manages_team": true
+        },
+        {
+         "title": "Office Asst",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MEP-HYD"
+        }
+       ]
+      },
+      {
+       "name": "Projects",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Project Coordinator",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MEP-HYD"
+        },
+        {
+         "title": "Project Manager",
+         "count": 1,
+         "role": "Project Manager",
+         "scope": "default",
+         "branch": "MEP-HYD",
+         "manages_team": true
+        },
+        {
+         "title": "Vp Contracts",
+         "count": 1,
+         "role": "Management",
+         "scope": "company",
+         "branch": "MEP-HYD",
+         "manages_team": true
+        },
+        {
+         "title": "Vp Contracts",
+         "count": 1,
+         "role": "Management",
+         "scope": "company",
+         "branch": "MEP-HYD"
+        }
+       ]
+      },
+      {
+       "name": "Purchase & Stores",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Store Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MEP-HYD",
+         "manages_team": true
+        }
+       ]
+      },
+      {
+       "name": "QS, Design & Tenders",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Qs Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MEP-HYD",
+         "manages_team": true
+        }
+       ]
+      },
+      {
+       "name": "Site Execution",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MEP-HYD"
+        },
+        {
+         "title": "Incharge",
+         "count": 1,
+         "role": "Project Manager",
+         "scope": "default",
+         "branch": "MEP-HYD",
+         "manages_team": true
+        },
+        {
+         "title": "Sr Supervisor",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MEP-HYD",
+         "manages_team": true
+        },
+        {
+         "title": "Sr Supervisor",
+         "count": 4,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MEP-HYD"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Mumbai Branch",
+     "is_department": true,
+     "seats": [
+      {
+       "title": "Branch Manager",
+       "count": 1,
+       "role": "Branch Admin",
+       "scope": "branch",
+       "branch": "MUM",
+       "is_chief": true,
+       "manages_branch": true
+      },
+      {
+       "title": "Regional Admin - Maharashtra",
+       "count": 1,
+       "role": "Regional Admin",
+       "scope": "region",
+       "branch": "MUM"
+      }
+     ],
+     "children": [
+      {
+       "name": "Branch Admin & Accounts",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Admin & Accounts Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MUM"
+        }
+       ]
+      },
+      {
+       "name": "Projects",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Projects Head",
+         "count": 1,
+         "role": "Project Manager",
+         "scope": "default",
+         "branch": "MUM",
+         "manages_team": true
+        }
+       ]
+      },
+      {
+       "name": "Purchase & Stores",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Purchase Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MUM"
+        },
+        {
+         "title": "Storekeeper",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MUM"
+        }
+       ]
+      },
+      {
+       "name": "QS & Billing",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "QS & Billing Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MUM"
+        }
+       ]
+      },
+      {
+       "name": "Site Execution",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Electrical Engineer",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MUM"
+        },
+        {
+         "title": "Electrician",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MUM"
+        },
+        {
+         "title": "Site Supervisor",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "MUM"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Pune Branch",
+     "is_department": true,
+     "seats": [
+      {
+       "title": "Branch Manager",
+       "count": 1,
+       "role": "Branch Admin",
+       "scope": "branch",
+       "branch": "PUN",
+       "is_chief": true,
+       "manages_branch": true
+      }
+     ],
+     "children": [
+      {
+       "name": "Branch Admin & Accounts",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Admin & Accounts Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "PUN"
+        }
+       ]
+      },
+      {
+       "name": "Projects",
+       "is_department": true,
+       "children": [
+        {
+         "name": "Godrej Aqua Retreat",
+         "seats": [
+          {
+           "title": "Electrical Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "PUN"
+          },
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "PUN"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "PUN",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "PUN",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "PUN"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "QS & Billing",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "QS & Billing Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "PUN"
+        }
+       ]
+      },
+      {
+       "name": "Site Execution",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Electrical Engineer",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "PUN"
+        },
+        {
+         "title": "Fire Fighting Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "PUN"
+        },
+        {
+         "title": "Site Supervisor",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "PUN"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "SSBE Head Office",
+     "code": "SBIIPL",
+     "children": [
+      {
+       "name": "Accounts & Audit",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Accounts Executive",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Accounts Manager",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Assistant Accounts",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Audit Trainee",
+         "count": 6,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "General Manager - Accounts",
+         "count": 1,
+         "role": "Management",
+         "scope": "company",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        },
+        {
+         "title": "General Manager - Accounts",
+         "count": 1,
+         "role": "Management",
+         "scope": "company",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Jr Accounts",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Jr Accounttent",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Jr. Audit Engineer",
+         "count": 4,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        }
+       ]
+      },
+      {
+       "name": "Business Development",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Marketing Executive",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Sr Liasioning Manager",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        },
+        {
+         "title": "Sr Liasioning Manager",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        }
+       ]
+      },
+      {
+       "name": "Electrical & Site Execution",
+       "code": "ESE",
+       "is_department": true
+      },
+      {
+       "name": "HR & Admin",
+       "code": "HRA",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "HR Admin",
+         "count": 1,
+         "role": "Admin",
+         "scope": "company",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Head Office HR Manager",
+         "count": 1,
+         "role": "Head Office HR",
+         "scope": "company",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Hr Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        },
+        {
+         "title": "Hr Executive",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Office Asst",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Senior HR",
+         "count": 1,
+         "role": "Head Office HR",
+         "scope": "company",
+         "branch": "SSBE-HO",
+         "is_chief": true
+        }
+       ]
+      },
+      {
+       "name": "Projects",
+       "code": "PRJ",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Apm",
+         "count": 3,
+         "role": "Project Manager",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        },
+        {
+         "title": "Avp Project Co-Ordinator(Mep)",
+         "count": 1,
+         "role": "Management",
+         "scope": "company",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        },
+        {
+         "title": "Avp Project Co-Ordinator(Mep)",
+         "count": 2,
+         "role": "Management",
+         "scope": "company",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Project Manager",
+         "count": 4,
+         "role": "Project Manager",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        }
+       ],
+       "children": [
+        {
+         "name": "CtrlS Datacenters Project",
+         "seats": [
+          {
+           "title": "Electrical Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Fire Fighting Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "HVAC Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Plumbing Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "SSBE-HO",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          }
+         ]
+        },
+        {
+         "name": "Gurugram Site",
+         "seats": [
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Fire Fighting Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "HVAC Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Plumbing Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "SSBE-HO",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          }
+         ]
+        },
+        {
+         "name": "Vasavi Water Front",
+         "seats": [
+          {
+           "title": "Electrical Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Fire Fighting Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "HVAC Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Plumbing Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "SSBE-HO",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          }
+         ]
+        },
+        {
+         "name": "Visakhapatnam Site",
+         "seats": [
+          {
+           "title": "Electrical Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Electrician",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Fire Fighting Engineer",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          },
+          {
+           "title": "Site Helper (W)",
+           "count": 2,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO",
+           "exclude_from_payroll": true
+          },
+          {
+           "title": "Site In-charge",
+           "count": 1,
+           "role": "Project Manager",
+           "scope": "default",
+           "branch": "SSBE-HO",
+           "manages_team": true
+          },
+          {
+           "title": "Site Supervisor",
+           "count": 1,
+           "role": "Employee",
+           "scope": "default",
+           "branch": "SSBE-HO"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Purchase & Stores",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Procurement Head",
+         "count": 1,
+         "role": "Management",
+         "scope": "company",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        },
+        {
+         "title": "Procurement Head",
+         "count": 2,
+         "role": "Management",
+         "scope": "company",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Purchase Executive",
+         "count": 6,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Purchase Manager",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Store",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Store Executive",
+         "count": 5,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Store Incharge",
+         "count": 4,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Store Keeper",
+         "count": 4,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Store Manager",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Supervisor / Store",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        }
+       ]
+      },
+      {
+       "name": "QS, Design & Tenders",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Assistant Manager Tenders",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Costing Engineer",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Design Engineer & Estimation",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Design Trainee",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Jr. Qs Executive",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Jr.Cad Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Qs & Cad Engineer - Mep",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Qs Manager",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        },
+        {
+         "title": "Qs Manager",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Tender&Estimation Trainee Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        }
+       ]
+      },
+      {
+       "name": "Site Execution",
+       "is_department": true,
+       "seats": [
+        {
+         "title": "Agm",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Agm (Mep Asst Generaal Manager)",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Billing Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Ele Engineer",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Ele Supervisor",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Electrical Engineer",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Electrical Supervisor",
+         "count": 4,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Electrician",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Electricians",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Engineer",
+         "count": 4,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Fapa Engineer Cctv",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Front Office",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Get",
+         "count": 4,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Helper",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Incharge",
+         "count": 3,
+         "role": "Project Manager",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        },
+        {
+         "title": "Jr Electrical Engineer",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Jr Engineer",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Jr Mep Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Jr. Electrical Engineer",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Jr.Supervisor",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Mep General Manager",
+         "count": 1,
+         "role": "Management",
+         "scope": "company",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        },
+        {
+         "title": "Mep General Manager",
+         "count": 1,
+         "role": "Management",
+         "scope": "company",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Qa & Qc Planning Manager",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Safety Officer",
+         "count": 4,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Site Engineer",
+         "count": 4,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Sr Ele Supervisor",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Sr Electrical Engineer",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Sr Electrician",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Sr Supervisor",
+         "count": 3,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Supervisor",
+         "count": 10,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Technical",
+         "count": 1,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Technical Associate",
+         "count": 2,
+         "role": "Employee",
+         "scope": "default",
+         "branch": "SSBE-HO"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "projects": [
+  {
+   "code": "BLR-01",
+   "name": "Adarsh Park Heights Phase-1",
+   "branch": "BLR",
+   "site_address": "Adarsh Park Heights Phase-1, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-02",
+   "name": "Birla Trimaya",
+   "branch": "BLR",
+   "site_address": "Birla Trimaya, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-03",
+   "name": "Brigade Signature",
+   "branch": "BLR",
+   "site_address": "Brigade Signature, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-04",
+   "name": "Brigade Utopia",
+   "branch": "BLR",
+   "site_address": "Brigade Utopia, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-05",
+   "name": "Brigade Woods",
+   "branch": "BLR",
+   "site_address": "Brigade Woods, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-06",
+   "name": "Godrej Anandha Phase-III",
+   "branch": "BLR",
+   "site_address": "Godrej Anandha Phase-III, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-07",
+   "name": "Godrej Woodscape",
+   "branch": "BLR",
+   "site_address": "Godrej Woodscape, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-08",
+   "name": "Palladium Phoenix Kassaku",
+   "branch": "BLR",
+   "site_address": "Palladium Phoenix Kassaku, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-09",
+   "name": "Prestige Parksquare",
+   "branch": "BLR",
+   "site_address": "Prestige Parksquare, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-10",
+   "name": "Purva Zenium",
+   "branch": "BLR",
+   "site_address": "Purva Zenium, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-11",
+   "name": "Purvankara Park Hills",
+   "branch": "BLR",
+   "site_address": "Purvankara Park Hills, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-12",
+   "name": "Tata NBCC",
+   "branch": "BLR",
+   "site_address": "Tata NBCC, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-13",
+   "name": "Tata Promont",
+   "branch": "BLR",
+   "site_address": "Tata Promont, Bengaluru",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-P01",
+   "name": "Purva Zenium Phase-II",
+   "branch": "BLR",
+   "site_address": "Purva Zenium Phase-II, Bengaluru (client: Purvankara Ltd)",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "BLR-P02",
+   "name": "Park Grove",
+   "branch": "BLR",
+   "site_address": "Park Grove, Bengaluru (client: Prestige Group)",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "BLR-P03",
+   "name": "MSR",
+   "branch": "BLR",
+   "site_address": "MSR, Bengaluru (client: Godrej Properties Ltd)",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "BLR-P04",
+   "name": "Disha Harmony",
+   "branch": "BLR",
+   "site_address": "Disha Harmony, Bengaluru (client: Disha Habitat Ventures Pvt Ltd)",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "BLR-P05",
+   "name": "Disha Pursuit Of The Elements",
+   "branch": "BLR",
+   "site_address": "Disha Pursuit Of The Elements, Bengaluru (client: Disha Habitat Ventures Pvt Ltd)",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "BLR-P06",
+   "name": "Prestige Primrose",
+   "branch": "BLR",
+   "site_address": "Prestige Primrose, Bengaluru (client: Prestige Group)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-P07",
+   "name": "Prestige Fairfield",
+   "branch": "BLR",
+   "site_address": "Prestige Fairfield, Bengaluru (client: Prestige Group)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-P08",
+   "name": "OBLP Swaram",
+   "branch": "BLR",
+   "site_address": "OBLP Swaram, Bengaluru (client: TATA Realty)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "BLR-P09",
+   "name": "Prestige City Sarjapur",
+   "branch": "BLR",
+   "site_address": "Prestige City Sarjapur, Sarjapur, Bengaluru (client: Prestige Group)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "SITE-01",
+   "name": "Lotus Heights",
+   "branch": "MEP-HYD",
+   "site_address": "Lotus Heights, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-06",
+   "name": "Maple Grove Villas",
+   "branch": "MEP-HYD",
+   "site_address": "Maple Grove Villas, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-07",
+   "name": "Skyline Commercial Hub",
+   "branch": "MEP-HYD",
+   "site_address": "Skyline Commercial Hub, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-10",
+   "name": "Harbour View Apartments",
+   "branch": "MEP-HYD",
+   "site_address": "Harbour View Apartments, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-17",
+   "name": "Willow Creek Mall",
+   "branch": "MEP-HYD",
+   "site_address": "Willow Creek Mall, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-20",
+   "name": "Meadow Brook School",
+   "branch": "MEP-HYD",
+   "site_address": "Meadow Brook School, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "MUM-01",
+   "name": "Godrej Ascend",
+   "branch": "MUM",
+   "site_address": "Godrej Ascend, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-02",
+   "name": "Godrej Horizon",
+   "branch": "MUM",
+   "site_address": "Godrej Horizon, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-03",
+   "name": "Godrej Panvel Phase V",
+   "branch": "MUM",
+   "site_address": "Godrej Panvel Phase V, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-04",
+   "name": "IB Panvel Phase-II by Embassy Group",
+   "branch": "MUM",
+   "site_address": "IB Panvel Phase-II by Embassy Group, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-05",
+   "name": "Indiabulls Green Panvel Phase-I",
+   "branch": "MUM",
+   "site_address": "Indiabulls Green Panvel Phase-I, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-06",
+   "name": "Indiabulls Skyforest",
+   "branch": "MUM",
+   "site_address": "Indiabulls Skyforest, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-07",
+   "name": "Lodha Group Palava II",
+   "branch": "MUM",
+   "site_address": "Lodha Group Palava II, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-08",
+   "name": "Prestige Bellanza",
+   "branch": "MUM",
+   "site_address": "Prestige Bellanza, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-09",
+   "name": "Prestige Jasdan Classic",
+   "branch": "MUM",
+   "site_address": "Prestige Jasdan Classic, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-10",
+   "name": "Prestige Siesta",
+   "branch": "MUM",
+   "site_address": "Prestige Siesta, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-11",
+   "name": "Purvankara Clermont",
+   "branch": "MUM",
+   "site_address": "Purvankara Clermont, Mumbai",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-P01",
+   "name": "One Indiabulls Thane",
+   "branch": "MUM",
+   "site_address": "One Indiabulls Thane, Mumbai (client: Indiabulls)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "MUM-P02",
+   "name": "Prestige Nautilus",
+   "branch": "MUM",
+   "site_address": "Prestige Nautilus, Mumbai (client: Prestige Group)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "PUN-01",
+   "name": "Godrej Sky Greens Phase 1",
+   "branch": "PUN",
+   "site_address": "Godrej Sky Greens Phase 1, Pune",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "PUN-02",
+   "name": "Godrej Woodsville",
+   "branch": "PUN",
+   "site_address": "Godrej Woodsville, Pune",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "PUN-P01",
+   "name": "Godrej Aqua Retreat",
+   "branch": "PUN",
+   "site_address": "Godrej Aqua Retreat, Pune (client: Godrej Properties Ltd)",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "HYD-01",
+   "name": "Aparna One",
+   "branch": "SSBE-HO",
+   "site_address": "Aparna One, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-02",
+   "name": "Aparna Synergy",
+   "branch": "SSBE-HO",
+   "site_address": "Aparna Synergy, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-03",
+   "name": "Aparna Zenon",
+   "branch": "SSBE-HO",
+   "site_address": "Aparna Zenon, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-04",
+   "name": "Aparna Zicon",
+   "branch": "SSBE-HO",
+   "site_address": "Aparna Zicon, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-05",
+   "name": "BSCPL Bollineni Bion",
+   "branch": "SSBE-HO",
+   "site_address": "BSCPL Bollineni Bion, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-06",
+   "name": "Chidrupi Towers",
+   "branch": "SSBE-HO",
+   "site_address": "Chidrupi Towers, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-07",
+   "name": "Ginger Hotel",
+   "branch": "SSBE-HO",
+   "site_address": "Ginger Hotel, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-08",
+   "name": "Honer Aquanties",
+   "branch": "SSBE-HO",
+   "site_address": "Honer Aquanties, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-09",
+   "name": "Honer Signatis",
+   "branch": "SSBE-HO",
+   "site_address": "Honer Signatis, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-10",
+   "name": "Idea Shobhanath",
+   "branch": "SSBE-HO",
+   "site_address": "Idea Shobhanath, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-11",
+   "name": "Kapil Group Business Park - WTP",
+   "branch": "SSBE-HO",
+   "site_address": "Kapil Group Business Park - WTP, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-12",
+   "name": "Myhome Avali",
+   "branch": "SSBE-HO",
+   "site_address": "Myhome Avali, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-13",
+   "name": "Myhome Bhooja",
+   "branch": "SSBE-HO",
+   "site_address": "Myhome Bhooja, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-14",
+   "name": "NSL East County Phase-II",
+   "branch": "SSBE-HO",
+   "site_address": "NSL East County Phase-II, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-15",
+   "name": "Prestige City",
+   "branch": "SSBE-HO",
+   "site_address": "Prestige City, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-16",
+   "name": "Prestige Highfields",
+   "branch": "SSBE-HO",
+   "site_address": "Prestige Highfields, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-17",
+   "name": "Prestige Skytech Commercial",
+   "branch": "SSBE-HO",
+   "site_address": "Prestige Skytech Commercial, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-18",
+   "name": "R-One Diamond",
+   "branch": "SSBE-HO",
+   "site_address": "R-One Diamond, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-19",
+   "name": "The Line by Terminus Group",
+   "branch": "SSBE-HO",
+   "site_address": "The Line by Terminus Group, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-20",
+   "name": "Vasavi Aananda Nilayam",
+   "branch": "SSBE-HO",
+   "site_address": "Vasavi Aananda Nilayam, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-21",
+   "name": "Western The Springs",
+   "branch": "SSBE-HO",
+   "site_address": "Western The Springs, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-22",
+   "name": "Indiabulls Sierra",
+   "branch": "SSBE-HO",
+   "site_address": "Indiabulls Sierra, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-P01",
+   "name": "Vasavi Water Front",
+   "branch": "SSBE-HO",
+   "site_address": "Vasavi Water Front, Hyderabad (client: Vasavi Group)",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "HYD-P02",
+   "name": "CtrlS Datacenters Project",
+   "branch": "SSBE-HO",
+   "site_address": "CtrlS Datacenters Project, Hyderabad (client: Ctrl'S)",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "HYD-P03",
+   "name": "Visakhapatnam Site",
+   "branch": "SSBE-HO",
+   "site_address": "Visakhapatnam Site, Visakhapatnam",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "HYD-P04",
+   "name": "Gurugram Site",
+   "branch": "SSBE-HO",
+   "site_address": "Gurugram Site, Gurugram",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "HYD-P05",
+   "name": "One09 Commercial",
+   "branch": "SSBE-HO",
+   "site_address": "One09 Commercial, Gurugram (client: Indiabulls)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-P06",
+   "name": "Pooja Magic Breeze",
+   "branch": "SSBE-HO",
+   "site_address": "Pooja Magic Breeze, Hyderabad (client: Pooja Crafted Homes)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-P07",
+   "name": "Everest",
+   "branch": "SSBE-HO",
+   "site_address": "Everest, Hyderabad (client: Realplus Homes LLP)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-P08",
+   "name": "Brigade Neopolis",
+   "branch": "SSBE-HO",
+   "site_address": "Brigade Neopolis, Hyderabad (client: Brigade Group)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "HYD-P09",
+   "name": "Beverly Hills",
+   "branch": "SSBE-HO",
+   "site_address": "Beverly Hills, Hyderabad (client: Prestige Group)",
+   "start_date": "2025-04-01",
+   "end_date": "2026-03-31",
+   "status": "completed"
+  },
+  {
+   "code": "PRJ-TEST-01",
+   "name": "Test Site Alpha",
+   "branch": "SSBE-HO",
+   "site_address": "Test site, Hyderabad (not a real project)",
+   "start_date": "2026-12-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-02",
+   "name": "Green Valley Towers",
+   "branch": "SSBE-HO",
+   "site_address": "Green Valley Towers, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-03",
+   "name": "Silver Oak Residency",
+   "branch": "SSBE-HO",
+   "site_address": "Silver Oak Residency, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-04",
+   "name": "Riverfront Plaza",
+   "branch": "SSBE-HO",
+   "site_address": "Riverfront Plaza, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-05",
+   "name": "Sunrise Business Park",
+   "branch": "SSBE-HO",
+   "site_address": "Sunrise Business Park, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-08",
+   "name": "Palm Meadows",
+   "branch": "SSBE-HO",
+   "site_address": "Palm Meadows, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-09",
+   "name": "Crystal Square",
+   "branch": "SSBE-HO",
+   "site_address": "Crystal Square, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-11",
+   "name": "Cedar Point Tech Park",
+   "branch": "SSBE-HO",
+   "site_address": "Cedar Point Tech Park, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-12",
+   "name": "Emerald Gardens",
+   "branch": "SSBE-HO",
+   "site_address": "Emerald Gardens, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-13",
+   "name": "Orchid Enclave",
+   "branch": "SSBE-HO",
+   "site_address": "Orchid Enclave, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-14",
+   "name": "Banyan Court",
+   "branch": "SSBE-HO",
+   "site_address": "Banyan Court, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-15",
+   "name": "Coral Bay Hotel",
+   "branch": "SSBE-HO",
+   "site_address": "Coral Bay Hotel, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-16",
+   "name": "Granite Ridge",
+   "branch": "SSBE-HO",
+   "site_address": "Granite Ridge, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-18",
+   "name": "Summit Heights",
+   "branch": "SSBE-HO",
+   "site_address": "Summit Heights, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-19",
+   "name": "Lakeview Hospital",
+   "branch": "SSBE-HO",
+   "site_address": "Lakeview Hospital, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-21",
+   "name": "Pinecrest Towers",
+   "branch": "SSBE-HO",
+   "site_address": "Pinecrest Towers, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  },
+  {
+   "code": "SITE-22",
+   "name": "Ivory Square",
+   "branch": "SSBE-HO",
+   "site_address": "Ivory Square, Hyderabad",
+   "start_date": "2025-04-01",
+   "end_date": null,
+   "status": "active"
+  }
+ ],
+ "leave_rules": {
+  "probation_days": 200,
+  "emergency_leave_max_per_month": 2,
+  "extra_cl_enabled": true,
+  "extra_cl_base_days": 26,
+  "extra_cl_slabs": [
+   {
+    "min_present": 21,
+    "max_present": 26,
+    "days": 2
+   },
+   {
+    "min_present": 15,
+    "max_present": 20,
+    "days": 1
+   }
+  ],
+  "leave_year_start_month": 1
+ },
+ "active_leave_types": [
+  "casual",
+  "lwp",
+  "maternity"
+ ],
+ "approval_rules": [
+  {
+   "workflow": "leave",
+   "l1": "project_manager",
+   "l2": "hr"
+  },
+  {
+   "workflow": "timesheet",
+   "l1": "reporting_manager",
+   "l2": "hr"
+  },
+  {
+   "workflow": "wfh",
+   "l1": "reporting_manager",
+   "l2": "hr"
+  }
+ ]
+}

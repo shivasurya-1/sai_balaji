@@ -185,7 +185,7 @@ class EnrollmentApiTests(_SiteFixture):
     def test_register_assigned_worker_and_remove(self):
         resp = self.client.post(self.url, {'employee': str(self.labour.pk), 'status': 'enrolled'}, format='json')
         self.assertEqual(resp.status_code, 201, resp.data)
-        self.assertEqual(resp.data['data']['device_user_id'], 'DEV001')
+        self.assertEqual(resp.data['data']['device_user_id'], '1000')       # next free number, not the alphanumeric code
         again = self.client.post(self.url, {'employee': str(self.labour.pk)}, format='json')
         self.assertEqual(again.status_code, 400)
 
@@ -194,8 +194,18 @@ class EnrollmentApiTests(_SiteFixture):
         enrollment = DeviceEnrollment.objects.get(pk=resp.data['data']['id'])
         self.assertEqual(enrollment.status, DeviceEnrollment.STATUS_REMOVED)
         self.assertIsNotNone(enrollment.removed_at)
-        # Removed registrations free the person and the ID for a new registration.
-        self.assertEqual(self.client.post(self.url, {'employee': str(self.labour.pk)}, format='json').status_code, 201)
+        # Removed registrations free the person for a new registration, under a new number (an old one is never reused).
+        again = self.client.post(self.url, {'employee': str(self.labour.pk)}, format='json')
+        self.assertEqual(again.status_code, 201, again.data)
+        self.assertEqual(again.data['data']['device_user_id'], '1001')
+
+    def test_an_existing_thumb_keeps_its_old_number_and_ids_must_be_numbers(self):
+        kept = self.client.post(self.url, {'employee': str(self.labour.pk), 'device_user_id': '803', 'status': 'enrolled'}, format='json')
+        self.assertEqual(kept.status_code, 201, kept.data)
+        self.assertEqual(kept.data['data']['device_user_id'], '803')
+        DeviceEnrollment.objects.all().delete()
+        letters = self.client.post(self.url, {'employee': str(self.labour.pk), 'device_user_id': 'DEV001'}, format='json')
+        self.assertEqual(letters.status_code, 400)
 
     def test_worker_not_on_the_site_cannot_be_registered(self):
         resp = self.client.post(self.url, {'employee': str(self.office.pk)}, format='json')
@@ -274,6 +284,18 @@ class PunchIngestTests(_SiteFixture):
         types = list(AttendancePunch.objects.filter(employee=self.labour).order_by('punched_at').values_list('punch_type', flat=True))
         self.assertEqual(types, ['IN', 'OUT'])
 
+    def test_a_punch_under_the_device_number_reaches_the_registered_person(self):
+        from apps.attendance.models import AttendancePunch
+        DeviceEnrollment.objects.create(device=self.site_device, employee=self.labour, device_user_id='803', status='enrolled')
+        resp = self.client.post(self.url, [self._record('803', 1796041149)], format='json')
+        self.assertEqual(resp.data['summary']['accepted'], 1, resp.data)
+        self.assertEqual(AttendancePunch.objects.filter(employee=self.labour).count(), 1)
+
+    def test_a_removed_registration_no_longer_maps_its_number(self):
+        DeviceEnrollment.objects.create(device=self.site_device, employee=self.labour, device_user_id='803', status='removed')
+        resp = self.client.post(self.url, [self._record('803', 1796041149)], format='json')
+        self.assertEqual(resp.data['summary']['rejected'], 1)
+
     def test_device_status_line_is_ignored(self):
         resp = self.client.post(self.url, [self._record('-24', 1796041008, flag='2')], format='json')
         self.assertEqual(resp.data['summary']['ignored'], 1)
@@ -346,11 +368,28 @@ class EnrollCommandTests(SimpleTestCase):
 
 class EnrollmentFlowTests(_SiteFixture):
     """Driving a live registration from the device's MQTT status messages."""
-    def _pending(self):
+    def _pending(self, started=True):
+        # "Register on device" marks a registration as running by setting its progress message.
         return DeviceEnrollment.objects.create(
             device=self.site_device, employee=self.labour, device_user_id='803',
-            status=DeviceEnrollment.STATUS_PENDING,
+            status=DeviceEnrollment.STATUS_PENDING, progress_message='Starting…' if started else '',
         )
+
+    def test_a_thumb_goes_to_the_started_registration_not_the_newest_one_added(self):
+        from apps.attendance.services_device_enroll import apply_device_message
+        started = self._pending()
+        waiting = DeviceEnrollment.objects.create(
+            device=self.site_device, employee=self.office, device_user_id='804', status=DeviceEnrollment.STATUS_PENDING,
+        )
+        apply_device_message(self.site_device, '29352', self._msg('Fingerprint verify successfully'), lambda t, p: None)
+        started.refresh_from_db()
+        waiting.refresh_from_db()
+        self.assertEqual((started.fingers_done, waiting.fingers_done), (1, 0))
+
+    def test_an_added_but_unstarted_registration_ignores_device_messages(self):
+        from apps.attendance.services_device_enroll import apply_device_message
+        self._pending(started=False)
+        self.assertFalse(apply_device_message(self.site_device, '29352', self._msg('Fingerprint verify successfully'), lambda t, p: None))
 
     def _msg(self, text):
         return f'{{"Mac_ID":"{MAC}","status":true,"message":"{text}"}}'
@@ -413,6 +452,23 @@ class EnrollmentStartApiTests(_SiteFixture):
         self.assertEqual(commands[1]['key'], 'cfg-key')
         self.assertEqual(commands[2]['command'], '65523')
         self.assertEqual(commands[2]['en_id'], 803)
+
+    def test_a_failed_registration_can_be_tried_again_under_the_same_number(self):
+        from unittest.mock import patch
+        DeviceEnrollment.objects.filter(pk=self.enrollment.pk).update(status=DeviceEnrollment.STATUS_FAILED)
+        with patch('apps.attendance.services_device_mqtt.publish_to_broker'):
+            resp = self.client.post(self.url)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.enrollment.refresh_from_db()
+        self.assertEqual((self.enrollment.status, self.enrollment.device_user_id), (DeviceEnrollment.STATUS_PENDING, '803'))
+
+    def test_cancel_stops_it_counting_as_running(self):
+        from unittest.mock import patch
+        with patch('apps.attendance.services_device_mqtt.publish_to_broker'):
+            self.client.post(self.url)
+            self.assertEqual(self.client.delete(self.url).status_code, 200)
+        self.enrollment.refresh_from_db()
+        self.assertEqual((self.enrollment.status, self.enrollment.progress_message), (DeviceEnrollment.STATUS_PENDING, ''))
 
     @override_settings(DEVICE_ENROLL_CONFIG_KEY='')
     def test_start_without_config_is_refused(self):

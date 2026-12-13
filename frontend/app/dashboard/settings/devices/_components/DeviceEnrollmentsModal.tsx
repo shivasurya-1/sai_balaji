@@ -19,8 +19,11 @@ interface Props {
 }
 
 const STATUS_LABEL: Record<EnrollmentStatus, string> = {
-  pending: "Waiting for thumb", enrolled: "Registered", failed: "Failed", removed: "Removed",
+  pending: "Not started", enrolled: "Registered", failed: "Failed", removed: "Removed",
 };
+
+/** Running on the device right now: "Register on device" was pressed and it has not finished, failed or been cancelled. */
+const isRunning = (enrollment: DeviceEnrollment) => enrollment.status === "pending" && Boolean(enrollment.progress_message);
 
 export default function DeviceEnrollmentsModal({ device, canEdit, onClose, onChanged }: Props) {
   const t = useT();
@@ -35,13 +38,13 @@ export default function DeviceEnrollmentsModal({ device, canEdit, onClose, onCha
     onChanged();
   }
 
-  // While any registration is waiting on the device, poll so its progress shows live.
-  const anyPending = rows.some(r => r.status === "pending");
+  // While a registration is running on the device, poll so its progress shows live.
+  const anyRunning = rows.some(isRunning);
   useEffect(() => {
-    if (!anyPending) return;
+    if (!anyRunning) return;
     const timer = setInterval(() => refetch(), 2500);
     return () => clearInterval(timer);
-  }, [anyPending, refetch]);
+  }, [anyRunning, refetch]);
 
   async function start(enrollment: DeviceEnrollment) {
     try {
@@ -50,6 +53,16 @@ export default function DeviceEnrollmentsModal({ device, canEdit, onClose, onCha
       afterChange();
     } catch (err: unknown) {
       showToast(apiErrorMessage(err, t("Could not start the registration on the device.")), "error");
+    }
+  }
+
+  async function cancel(enrollment: DeviceEnrollment) {
+    try {
+      const response = await clientApi.delete<{ message: string }>(API.devices.startEnrollment(device.id, enrollment.id));
+      showToast(response.data.message, "success");
+      afterChange();
+    } catch (err: unknown) {
+      showToast(apiErrorMessage(err, t("Could not cancel the registration on the device.")), "error");
     }
   }
 
@@ -96,14 +109,20 @@ export default function DeviceEnrollmentsModal({ device, canEdit, onClose, onCha
                   <td className="py-2"><div>{enrollment.employee_name}</div><div className="text-xs text-[var(--on-variant)]">{enrollment.employee_code}</div></td>
                   <td className="py-2">{enrollment.device_user_id}</td>
                   <td className="py-2">
-                    {t(STATUS_LABEL[enrollment.status])}
-                    {enrollment.status === "pending" && enrollment.progress_message && (
+                    {isRunning(enrollment) ? t("Waiting for thumb") : t(STATUS_LABEL[enrollment.status])}
+                    {isRunning(enrollment) && (
                       <div className="text-xs text-[var(--on-variant)]">{enrollment.progress_message} ({enrollment.fingers_done}/2)</div>
                     )}
                   </td>
                   <td className="py-2 text-right whitespace-nowrap">
-                    {canEdit && enrollment.status === "pending" && device.protocol === "mqtt" && device.is_active && (
-                      <button className="btn btn-ghost" type="button" onClick={() => start(enrollment)}>{t("Register on device")}</button>
+                    {canEdit && device.protocol === "mqtt" && device.is_active && isRunning(enrollment) && (
+                      <button className="btn btn-ghost" type="button" onClick={() => cancel(enrollment)}>{t("Cancel")}</button>
+                    )}
+                    {canEdit && device.protocol === "mqtt" && device.is_active && !isRunning(enrollment)
+                      && (enrollment.status === "pending" || enrollment.status === "failed") && (
+                      <button className="btn btn-ghost" type="button" onClick={() => start(enrollment)}>
+                        {enrollment.status === "failed" ? t("Try again") : t("Register on device")}
+                      </button>
                     )}
                     {canEdit && enrollment.status !== "removed" && (
                       <button className="btn btn-ghost" type="button" onClick={() => remove(enrollment)}>{t("Remove")}</button>

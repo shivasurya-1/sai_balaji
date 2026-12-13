@@ -89,13 +89,32 @@ def _reject(device, row: dict, device_time, skew_seconds: int, *, internal: str,
     return DevicePushResult(row['device_punch_id'], 'rejected', told)
 
 
+def resolve_device_employee(device, code):
+    """The person a device punch belongs to. A device sends the ID it registered the person under, which is often not their
+    HRMS employee code (an existing thumb kept its old number, or the device only takes numbers), so the device's own
+    registration list is checked first; the employee code is the fallback for devices registered by code."""
+    from apps.accounts.models import User
+    from apps.attendance.models_device_enrollment import DeviceEnrollment
+
+    code = str(code or '').strip()
+    if not code:
+        return None
+    enrollment = (
+        DeviceEnrollment.objects
+        .filter(device=device, device_user_id=code, status__in=DeviceEnrollment.LIVE_STATUSES)
+        .select_related('employee', 'employee__branch_fk').first()
+    )
+    if enrollment is not None:
+        return enrollment.employee
+    return User.objects.filter(employee_id=code).select_related('branch_fk').first()
+
+
 def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:
     """`rows`: [{'device_punch_id', 'employee_code', 'punch_type', 'device_time'}, ...].
     Returns one DevicePushResult per row, in order.
 
     A punch is accepted only for an ACTIVE employee of the device's own branch whose Employment Stage allows punching (not
     Pre-Joining, no joining date, or past an approved last working day: the same rule as a web punch)."""
-    from apps.accounts.models import User
     from apps.accounts.services_lifecycle_status import ACTION_PUNCH, STAGE_PRE_JOINING, STAGE_TERMINATED, blocked_stage
     from apps.attendance.models import AttendancePunch
 
@@ -106,7 +125,7 @@ def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:
             results.append(DevicePushResult(device_punch_id, 'duplicate', 'Already pushed by this device.'))
             continue
 
-        employee = User.objects.filter(employee_id=row['employee_code']).select_related('branch_fk').first()
+        employee = resolve_device_employee(device, row['employee_code'])
         received_at = timezone.now()
         device_time = row['device_time']
         skew_seconds = int((received_at - device_time).total_seconds())

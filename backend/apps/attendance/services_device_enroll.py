@@ -114,10 +114,12 @@ def apply_device_message(device, org_id: str, text: str, publish=None) -> bool:
 
     from apps.attendance.models_device_enrollment import DeviceEnrollment
 
+    # Only the registration actually started on this device ("Register on device" sets its progress message); a pending
+    # person merely added to the list must not receive another person's thumb. The newest started one wins.
     enrollment = (
         DeviceEnrollment.objects
-        .filter(device=device, status=DeviceEnrollment.STATUS_PENDING)
-        .order_by('-created_at').first()
+        .filter(device=device, status=DeviceEnrollment.STATUS_PENDING).exclude(progress_message='')
+        .order_by('-updated_at').first()
     )
     if enrollment is None:
         return False
