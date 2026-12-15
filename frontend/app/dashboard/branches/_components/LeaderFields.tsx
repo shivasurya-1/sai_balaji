@@ -1,11 +1,12 @@
 "use client";
 
 import SearchableSelect from "@/components/SearchableSelect";
+import { useEmployeeOptionSearch } from "@/hooks/useEmployeeOptionSearch";
 import { useT } from "@/hooks/useI18n";
 import type { ApiEmployeeOption, BranchAdminSeat, CurrentBranchAdmin, LeaderForm } from "./_data";
 
 export default function LeaderFields({
-  label, form, setForm, employees, seats, errors, prefix, currentAdmin = null,
+  label, form, setForm, employees, seats, errors, prefix, currentAdmin = null, onEmployeePicked,
 }: {
   label: string;
   form: LeaderForm;
@@ -16,19 +17,34 @@ export default function LeaderFields({
   prefix: string;
   /** Edit only: who is the admin right now, shown above the fields. */
   currentAdmin?: CurrentBranchAdmin | null;
+  /** Called with the chosen person, so the form can use someone found by the server search (not in `employees`). */
+  onEmployeePicked?: (employee: ApiEmployeeOption) => void;
 }) {
   const t = useT();
   function set<K extends keyof LeaderForm>(k: K, v: LeaderForm[K]) {
     setForm(f => ({ ...f, [k]: v }));
   }
 
-  const filtered = form.search.trim()
+  // The preloaded list is only the first page of the directory, so a typed search also asks the server.
+  const term = form.search.trim().toLowerCase();
+  const { results: found, loading: searching } = useEmployeeOptionSearch(form.search);
+  const localMatches = term
     ? employees.filter(e =>
-        e.full_name.toLowerCase().includes(form.search.trim().toLowerCase()) ||
-        e.email.toLowerCase().includes(form.search.trim().toLowerCase()) ||
-        e.employee_id.toLowerCase().includes(form.search.trim().toLowerCase()),
+        e.full_name.toLowerCase().includes(term) ||
+        e.email.toLowerCase().includes(term) ||
+        e.employee_id.toLowerCase().includes(term),
       )
     : employees;
+  const filtered = [...localMatches, ...found.filter(e => !localMatches.some(local => local.id === e.id))];
+  // Keep the chosen person in the list even after the search text changes.
+  const chosen = [...employees, ...found].find(e => e.id === form.employeeId);
+  const options = chosen && !filtered.some(e => e.id === chosen.id) ? [chosen, ...filtered] : filtered;
+
+  function pickEmployee(id: string) {
+    set("employeeId", id);
+    const employee = [...employees, ...found].find(e => e.id === id);
+    if (employee) onEmployeePicked?.(employee);
+  }
 
   return (
     <div style={{ marginBottom: "18px" }}>
@@ -68,10 +84,12 @@ export default function LeaderFields({
           <select
             className={`field-input field-select${errors[`${prefix}Employee`] ? " field-error" : ""}`}
             value={form.employeeId}
-            onChange={e => set("employeeId", e.target.value)}
+            onChange={e => pickEmployee(e.target.value)}
           >
-            <option value="">{t("— Select employee —")}</option>
-            {filtered.map(e => (
+            <option value="">
+              {searching ? t("Searching…") : term && !options.length ? t("No employees found.") : t("— Select employee —")}
+            </option>
+            {options.map(e => (
               <option key={e.id} value={e.id}>
                 {e.full_name} ({e.employee_id}) — {e.branch || t("no branch")}
               </option>

@@ -453,7 +453,7 @@ def _payslip_block(user):
 
 
 def employees_see_full_payslips() -> bool:
-    """PayrollSettings.payslip_access: False when employees get a summary only and a signed copy on request."""
+    """PayrollSettings.payslip_access: False when employees see only the pay structure and get a signed copy on request."""
     settings_row = PayrollSettings.objects.first()
     return bool(settings_row) and settings_row.payslip_access == PayrollSettings.PAYSLIP_ACCESS_DIRECT
 
@@ -505,7 +505,7 @@ class MyPayslipsView(APIView):
             data = paginated_data(paginator, page_obj, serializer.data)
             data['access'] = PayrollSettings.PAYSLIP_ACCESS_DIRECT
             return success('Your payslips retrieved.', data)
-        # Payslips on request: a salary summary per month, with the latest request for each.
+        # Payslips on request: the pay structure and the list of months, with the latest request for each. No figures.
         from apps.payroll.models import PayslipRequest
         from apps.payroll.serializers_payslip_request import PayslipSummarySerializer
         ids = [payslip.id for payslip in page_obj.object_list]
@@ -516,7 +516,7 @@ class MyPayslipsView(APIView):
         data = paginated_data(paginator, page_obj, serializer.data)
         data['access'] = PayrollSettings.PAYSLIP_ACCESS_ON_REQUEST
         data['salary_template'] = _employee_payslip_template(request.user)
-        return success('Your salary summaries retrieved.', data)
+        return success('Your payslip months retrieved.', data)
 
 
 def _employee_payslip_template(employee) -> dict | None:

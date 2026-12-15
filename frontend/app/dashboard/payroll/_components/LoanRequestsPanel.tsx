@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
-import { useLoanRequests, useLoanTypes } from "@/hooks/useLoans";
+import { useLoanRequests } from "@/hooks/useLoans";
 import { formatRupees } from "@/lib/loanPreview";
 import type { LoanRequestRow, LoanRequestStatus } from "@/types/loans";
 import LoanRequestDecisionModal from "./LoanRequestDecisionModal";
@@ -27,7 +27,6 @@ export default function LoanRequestsPanel({ canEdit, onDecided, onOpenLoan }: Lo
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const { data, loading, error, refetch } = useLoanRequests(status, search, page);
-  const { types: loanTypes } = useLoanTypes(false);
   const [activeDecision, setActiveDecision] = useState<{ row: LoanRequestRow; kind: "approve" | "reject" } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const rows = data?.results ?? [];
@@ -170,7 +169,6 @@ export default function LoanRequestsPanel({ canEdit, onDecided, onOpenLoan }: Lo
         <LoanRequestDecisionModal
           row={activeDecision.row}
           kind={activeDecision.kind}
-          loanTypes={loanTypes}
           onClose={() => setActiveDecision(null)}
           onSuccess={handleDecisionSuccess}
         />

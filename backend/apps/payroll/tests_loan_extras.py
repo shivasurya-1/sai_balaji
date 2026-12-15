@@ -1,7 +1,7 @@
 """Tests for loan summary KPIs, scoped activity logs, loan types CRUD, and employee self-service loans."""
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.factories import make_role, make_user
@@ -15,6 +15,7 @@ def _person(**extra):
     return make_user(f'loanextra{_counter[0]}@example.com', employee_id=f'LE{_counter[0]:04d}', **extra)
 
 
+@override_settings(LOAN_REQUESTS_ENABLED=True)
 class LoanExtrasApiTests(TestCase):
     def setUp(self):
         self.admin = _person(is_superuser=True, is_staff=True)

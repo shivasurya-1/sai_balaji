@@ -9,7 +9,7 @@ interface Props {
 }
 
 export default function PayslipTemplateCard({ template }: Props) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
 
   return (
     <div className="card" style={{ overflow: "hidden" }}>
@@ -32,7 +32,7 @@ export default function PayslipTemplateCard({ template }: Props) {
           <i className="ti ti-file-description" style={{ fontSize: 18, color: "var(--primary)" }} />
           <div>
             <div style={{ fontSize: 14, fontWeight: 600, color: "var(--on-bg)" }}>
-              {tr("Payslip template")} — {template.structure_name}
+              {tr("Pay structure")} — {template.structure_name}
             </div>
             <div style={{ fontSize: 12, color: "var(--on-variant)" }}>
               {tr("Shows the earning and deduction heads in your salary structure (not a payslip).")}

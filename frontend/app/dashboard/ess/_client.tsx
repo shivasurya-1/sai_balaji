@@ -24,6 +24,7 @@ import ProfileSummaryTab from "./_components/ProfileSummaryTab";
 import EssAttendanceTab from "./_components/EssAttendanceTab";
 import LeavePageClient from "../leave/_client";
 import EssPayslipsTab from "./_components/EssPayslipsTab";
+import MyLoansCard from "./_components/MyLoansCard";
 import MyDocumentsTab from "./_components/MyDocumentsTab";
 import EmploymentTab from "./_components/EmploymentTab";
 import EssRequestsTab from "./_components/EssRequestsTab";
@@ -117,7 +118,7 @@ export default function EssShellClient({ session: _session, viewAsEmployee }: { 
       {tab === "attendance" && <EssAttendanceTab isReadOnly={!!viewAsEmployee} onViewAllRequests={() => setTab("requests")} onOpenTimesheet={openTimesheet} />}
       {tab === "timesheet"  && FEATURES.timesheets && <EssTimesheetTab week={timesheetWeek} isReadOnly={!!viewAsEmployee} onGoToWeek={setTimesheetWeek} onBack={() => setTab("attendance")} />}
       {tab === "leave"      && <LeavePageClient />}
-      {tab === "payslips"   && <EssPayslipsTab onNavigateToTax={() => setTab("tax")} />}
+      {tab === "payslips"   && <><EssPayslipsTab onNavigateToTax={() => setTab("tax")} /><MyLoansCard /></>}
       {tab === "tax"        && <TaxTab onNavigateToDocuments={() => setTab("documents")} />}
       {tab === "expenses"   && <ExpensesTab />}
       {tab === "documents"  && <MyDocumentsTab />}

@@ -38,6 +38,7 @@ export default function PayrollDetailClient({ initialTab, onBack }: { initialTab
   // The layout's Back (the page's only one) returns to the overview while this view is open.
   usePageBack(onBack);
   const canCreate = usePermission("payroll.create");
+  const canOpenLoans = usePermission("settings.edit");   // Loans & Advances is for Admin only
   const user      = useCurrentUser();
 
   const isAdmin = user?.is_superuser === true;
@@ -143,7 +144,7 @@ export default function PayrollDetailClient({ initialTab, onBack }: { initialTab
       ) : (
         <>
           <div className="tabs">
-            {TABS.map(tab => (
+            {TABS.filter(tab => tab.id !== "loans" || canOpenLoans).map(tab => (
               <button
                 key={tab.id}
                 className={`tab${active === tab.id ? " active" : ""}`}
@@ -174,7 +175,7 @@ export default function PayrollDetailClient({ initialTab, onBack }: { initialTab
           )}
           {active === "salary_setup" && <SalarySetupTab />}
           {active === "adjustments"  && <PayrollAdjustments />}
-          {active === "loans"        && <LoansTab />}
+          {active === "loans" && canOpenLoans && <LoansTab />}
           {active === "held_pay"     && <HeldPayTab />}
           {active === "payslip_requests" && <PayslipRequestsTab />}
           {active === "reports"      && <PayrollReports />}

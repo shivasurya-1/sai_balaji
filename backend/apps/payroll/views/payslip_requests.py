@@ -7,8 +7,6 @@ HR:       GET /payroll/payslip-requests/?status=pending, GET .../<id>/payslip-pd
           GET .../<id>/file/ (the uploaded copy)."""
 import logging
 
-import requests as http_requests
-from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -16,8 +14,9 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import AuditLog
 from apps.payroll.models import PayslipRequest
-from apps.payroll.serializers_payslip_request import PayslipRequestSerializer
+from apps.payroll.serializers_payslip_request import MyPayslipRequestSerializer, PayslipRequestSerializer
 from apps.payroll.services_payslip_requests import PayslipRequestError, issue_signed_copy, reject_request, request_payslip
+from apps.payroll.views.file_responses import stream_private_file
 from apps.payroll.views.payslips import payslip_pdf_response
 from apps.payroll.views.shared import _is_admin, _resolve_user_branch
 from core.pagination import paginate, paginated_data
@@ -43,17 +42,7 @@ def _audit(request, action, row, changes=None):
 def _stream_signed_copy(row):
     if not row.signed_file:
         return error('No signed copy has been uploaded yet.', http_status=404)
-    try:
-        upstream = http_requests.get(row.signed_file.url, stream=True, timeout=30)
-        upstream.raise_for_status()
-    except Exception:
-        logger.exception('Signed payslip download failed for request %s', row.id)
-        return error('File temporarily unavailable.', http_status=502)
-    response = StreamingHttpResponse(upstream.iter_content(chunk_size=8192),
-                                     content_type=upstream.headers.get('content-type', 'application/octet-stream'))
-    name = (row.signed_file_name or 'payslip.pdf').replace('"', '')
-    response['Content-Disposition'] = f'attachment; filename="{name}"'
-    return response
+    return stream_private_file(row.signed_file, row.signed_file_name or 'payslip.pdf')
 
 
 # ── employee ──────────────────────────────────────────────────────────────────
@@ -67,7 +56,7 @@ class RequestMyPayslipView(APIView):
             row = request_payslip(request.user, pk, request.data.get('reason', ''))
         except PayslipRequestError as exc:
             return error(str(exc))
-        return success('Request sent to HR.', PayslipRequestSerializer(row).data, http_status=201)
+        return success('Request sent to HR.', MyPayslipRequestSerializer(row).data, http_status=201)
 
 
 class MyPayslipRequestListView(APIView):
@@ -76,7 +65,7 @@ class MyPayslipRequestListView(APIView):
     def get(self, request):
         rows = PayslipRequest.objects.select_related('employee', 'payslip__cycle', 'decided_by').filter(employee=request.user)
         page_obj, paginator = paginate(rows, request)
-        return success('Your payslip requests.', paginated_data(paginator, page_obj, PayslipRequestSerializer(page_obj.object_list, many=True).data))
+        return success('Your payslip requests.', paginated_data(paginator, page_obj, MyPayslipRequestSerializer(page_obj.object_list, many=True).data))
 
 
 class MyPayslipRequestFileView(APIView):

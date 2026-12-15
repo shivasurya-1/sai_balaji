@@ -64,9 +64,10 @@ COLUMNS: tuple[Column, ...] = (
     Column('branch', 'Branch', True, 'The branch code (or exact branch name) of an active branch. Pick from the dropdown.', 'KDP'),
     Column('org_unit', 'Org Unit', True, 'Exact name of an existing org unit. Pick from the dropdown.', 'Software Services'),
     Column('position', 'Position', True, 'Exact title of an active position inside that org unit (see the Lists sheet for valid pairs).', 'Software Engineer'),
-    Column('employee_type', 'Employment Type', False, 'Permanent, Contract, Freelancer, Consultant, Part-Time, Temporary or Intern. Blank means Permanent.', 'Permanent'),
+    Column('employee_type', 'Employment Type', False, 'Permanent, Worker, Contract, Freelancer, Consultant, Part-Time, Temporary or Intern. Blank means Permanent.', 'Permanent'),
     Column('phone', 'Mobile Number', False, '10 digits, optionally with +91 or 91 and spaces or hyphens.', '9876543210', is_core=False),
     Column('reporting_manager', 'Reporting Manager Employee ID', False, 'Employee ID of an existing, active manager. Leave blank to use the org chart. Not allowed for manager positions.', '10000004'),
+    Column('employee_id', 'Employee ID', False, 'Leave blank to issue the next ID. To keep an existing ID, type it in the company format: E1124002 (employee), W1124001 (worker), E-001 (temporary).', ''),
     Column('personal_email', 'Personal Email', False, 'A valid personal email address.', 'asha@example.com', is_core=False),
     Column('gender', 'Gender', False, 'Male, Female or Other.', 'Female', is_core=False),
     Column('date_of_birth', 'Date of Birth', False, 'DD-MM-YYYY, in the past.', '20-06-1995', is_core=False),
@@ -243,6 +244,9 @@ class _Lookups:
         self.existing_emails = {email.lower() for email in User.objects.values_list('email', flat=True)}
         wanted = {values.get('reporting_manager', '') for _row, values in rows if values.get('reporting_manager')}
         self.managers = {u.employee_id: u for u in User.objects.filter(employee_id__in=wanted)} if wanted else {}
+        given_ids = {values['employee_id'] for _row, values in rows if values.get('employee_id')}
+        from apps.accounts.services_employee_id import ids_in_use
+        self.taken_ids = ids_in_use(given_ids)
 
 
 def _check_branch(lookups: _Lookups, raw: str, result: RowResult) -> None:
@@ -317,6 +321,20 @@ def _check_optional_text(values: dict, result: RowResult) -> None:
             result.errors.append('Date of Birth must be in the past.')
 
 
+def _check_employee_id(lookups: _Lookups, raw: str, result: RowResult) -> None:
+    """An ID given in the file must be in the company format for the row's employment type and not used yet."""
+    if not raw:
+        return
+    from apps.accounts.services_employee_id import format_error
+
+    problem = format_error(raw, result.employee_type)
+    if problem:
+        result.errors.append(f'Employee ID: {problem}')
+    if raw in lookups.taken_ids:
+        result.is_duplicate = True
+        result.errors.append(f'Duplicate: employee ID {raw} is already used in HRMS.')
+
+
 def _validate_one(lookups: _Lookups, row: int, values: dict) -> RowResult:
     result = RowResult(row=row, values=values)
     for key in REQUIRED_KEYS:
@@ -341,9 +359,10 @@ def _validate_one(lookups: _Lookups, row: int, values: dict) -> RowResult:
     if raw_type:
         canonical = normalize_employment_type(raw_type)
         if canonical is None:
-            result.errors.append('Employment Type must be Permanent, Contract, Freelancer, Consultant, Part-Time, Temporary or Intern.')
+            result.errors.append('Employment Type must be Permanent, Worker, Contract, Freelancer, Consultant, Part-Time, Temporary or Intern.')
         else:
             result.employee_type = canonical
+    _check_employee_id(lookups, values.get('employee_id', ''), result)
     if values.get('branch'):
         _check_branch(lookups, values['branch'], result)
     if values.get('org_unit') and values.get('position'):
@@ -358,7 +377,15 @@ def _mark_in_file_duplicates(results: list[RowResult]) -> None:
     first_by_phone: dict[str, int] = {}
     first_by_identity: dict[tuple, int] = {}
     first_by_seat: dict = {}
+    first_by_id: dict[str, int] = {}
     for result in results:
+        given_id = result.values.get('employee_id', '')
+        if given_id:
+            if given_id in first_by_id:
+                result.is_duplicate = True
+                result.errors.append(f'Duplicate: employee ID {given_id} appears in row {first_by_id[given_id]}.')
+            else:
+                first_by_id[given_id] = result.row
         if result.position is not None:
             if result.position.pk in first_by_seat:
                 result.errors.append(f'The same position is used in row {first_by_seat[result.position.pk]}. A seat holds one employee.')

@@ -25,6 +25,7 @@ from rest_framework import status
 from core.permissions import has_perm as _has_perm
 from core.responses import error, success, get_client_ip
 from apps.accounts.models import AuditLog, EmployeeDocument, HireAction, HireActionDocument, User
+from apps.accounts.services_employee_id import fits_joining_date, issue_employee_id, release_employee_id
 from apps.accounts.services_placement import assign_position
 from apps.accounts.services_access_guards import assignment_refusal
 from apps.accounts.services_approver_assignment import FIELD_KINDS, AssignmentError, set_leave_l1_override, validate_assignments
@@ -133,7 +134,7 @@ def _missing_hire_requirements(action, draft):
     # zero/negative via EmployeeSalaryConfigSerializer.validate_annual_ctc;
     # this wizard writes the model directly, bypassing that serializer, so
     # the same rule is re-checked here.
-    missing += missing_hire_ctc(draft)
+    missing += missing_hire_ctc(draft, action.employment_type)
     annual_ctc = draft.get('annual_ctc')
     if annual_ctc not in (None, ''):
         try:
@@ -323,6 +324,11 @@ class HireActionCompleteView(APIView):
             return error('Hire action not found or already completed.', http_status=status.HTTP_404_NOT_FOUND)
         if not action.employment_type or not action.reserved_employee_id:
             return error('Set Employment type (step 2) before hiring — the employee number has not been reserved yet.')
+        # The ID carries the joining month: a draft whose joining date moved since the number was reserved gets a new one.
+        if not fits_joining_date(action.reserved_employee_id, action.employment_type, action.effective_from):
+            release_employee_id(action.reserved_employee_id)
+            action.reserved_employee_id = issue_employee_id(action.employment_type, action.effective_from)
+            action.save(update_fields=['reserved_employee_id', 'updated_at'])
 
         draft = action.draft_data
         first_name = (draft.get('first_name') or '').strip()

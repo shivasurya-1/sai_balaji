@@ -18,7 +18,8 @@ from dataclasses import dataclass, field
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 
-from apps.accounts.models import AuditLog, EmployeeCodeSeries, EmployeeIdSeriesExhausted, EmployeeProfile, User
+from apps.accounts.models import AuditLog, EmployeeIdSeriesExhausted, EmployeeProfile, User
+from apps.accounts.services_employee_id import issue_employee_id, keep_clear_of
 from apps.accounts.services_employee_import import (
     _PHONE_FORMATTING_RE, BLOOD_GROUPS, GENDERS, ParsedFile, RowResult, file_sha256, parse_workbook, summarise, validate_rows,
 )
@@ -63,7 +64,8 @@ def _create_one(importer: User, result: RowResult, ip_address: str | None) -> Us
     from core.permissions import has_perm
 
     values = result.values
-    employee_id = EmployeeCodeSeries.generate_employee_id_for_type(result.employee_type)
+    # An ID from the file (checked during validation) is kept; otherwise the next one in the company format is issued.
+    employee_id = values.get('employee_id') or issue_employee_id(result.employee_type, result.date_of_joining)
     user = User.objects.create_user(
         email=values['email'],
         # No password is set: the activation invitation lets the employee choose their own, and hashing a throwaway one costs
@@ -146,6 +148,8 @@ def commit_import(importer: User, content: bytes, *, batch_id: str, expected_has
             earlier = previous_commit(importer, batch_id)
             if earlier is not None:  # the same batch was committed by a concurrent request while we waited for the locks
                 return CommitOutcome(batch_id=batch_id, created=int(earlier.changes.get('created', 0)), already_committed=True)
+            # Before the re-check, so no hire can take one of the file's IDs in between; rows without an ID are numbered after them.
+            keep_clear_of(values.get('employee_id') for _row, values in parsed.rows)
             results = validate_rows(importer, parsed)
             summary = summarise(results)
             if not summary.can_import:

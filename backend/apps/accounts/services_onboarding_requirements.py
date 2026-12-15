@@ -79,9 +79,14 @@ def missing_hire_education_experience(draft: dict) -> list[str]:
     return missing
 
 
-def missing_hire_ctc(draft: dict) -> list[str]:
+def missing_hire_ctc(draft: dict, employment_type: str = '') -> list[str]:
     """'Annual fixed CTC' when Settings requires it at hire and the draft has none; a value that was entered is checked
-    separately (it must be a positive amount either way)."""
+    separately (it must be a positive amount either way). Never required for a temporary worker, who may be outside payroll."""
+    from apps.accounts.models_employee_id import CATEGORY_TEMPORARY
+    from apps.accounts.services_employee_id import category_for
+
+    if category_for(employment_type) == CATEGORY_TEMPORARY:
+        return []
     if draft.get('annual_ctc') in (None, '') and OnboardingRequirementSettings.get().annual_ctc_required:
         return ['Annual fixed CTC']
     return []

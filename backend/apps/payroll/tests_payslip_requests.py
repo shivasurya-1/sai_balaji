@@ -1,4 +1,4 @@
-"""Payslips on request: employees see a salary summary; HR uploads a signed, stamped copy that the employee downloads."""
+"""Payslips on request: employees see only their pay structure, no figures; HR uploads a signed, stamped copy that the employee downloads."""
 from __future__ import annotations
 
 from unittest import mock
@@ -33,24 +33,27 @@ class PayslipOnRequestTests(TestCase):
         self.hr_client = APIClient()
         self.hr_client.force_authenticate(self.hr)
 
-    def test_employee_sees_a_summary_and_cannot_download_the_payslip(self):
+    def test_employee_sees_no_figures_and_cannot_download_the_payslip(self):
         data = self.employee_client.get('/api/payroll/my-payslips/').json()['data']
         self.assertEqual(data['access'], 'on_request')
         row = data['results'][0]
-        self.assertIn('net_pay', row)
-        self.assertNotIn('basic', row)
+        for figure in ('net_pay', 'gross_earnings', 'total_deductions', 'income_tax', 'basic'):
+            self.assertNotIn(figure, row)
+        self.assertIn('salary_template', data)
         self.assertEqual(self.employee_client.get(f'/api/payroll/my-payslips/{self.payslip.id}/pdf/').status_code, 403)
         self.assertEqual(self.employee_client.get(f'/api/payroll/payslips/{self.payslip.id}/').status_code, 403)
 
     def test_request_once_then_hr_uploads_the_signed_copy(self):
         response = self.employee_client.post(f'/api/payroll/my-payslips/{self.payslip.id}/request/', {'reason': 'Bank loan'}, format='json')
         self.assertEqual(response.status_code, 201, response.content)
+        self.assertNotIn('net_pay', response.json()['data'])
         again = self.employee_client.post(f'/api/payroll/my-payslips/{self.payslip.id}/request/', {}, format='json')
         self.assertEqual(again.status_code, 400)
         request_id = response.json()['data']['id']
 
         pending = self.hr_client.get('/api/payroll/payslip-requests/?status=pending').json()['data']['results']
         self.assertEqual([row['id'] for row in pending], [request_id])
+        self.assertIn('net_pay', pending[0])   # HR still sees it
         self.assertEqual(self.hr_client.get(f'/api/payroll/payslip-requests/{request_id}/payslip-pdf/').status_code, 200)
 
         upload = SimpleUploadedFile('signed.pdf', PDF_BYTES, content_type='application/pdf')
@@ -61,7 +64,7 @@ class PayslipOnRequestTests(TestCase):
 
         upstream = mock.Mock(headers={'content-type': 'application/pdf'}, iter_content=lambda chunk_size: [PDF_BYTES])
         upstream.raise_for_status = lambda: None
-        with mock.patch('apps.payroll.views.payslip_requests.http_requests.get', return_value=upstream), \
+        with mock.patch('apps.payroll.views.file_responses.http_requests.get', return_value=upstream), \
                 mock.patch.object(AuthenticatedImageKitStorage, 'url', lambda storage, name: 'https://files.example.com/x'):
             download = self.employee_client.get(f'/api/payroll/my-payslip-requests/{request_id}/file/')
         self.assertEqual(download.status_code, 200)

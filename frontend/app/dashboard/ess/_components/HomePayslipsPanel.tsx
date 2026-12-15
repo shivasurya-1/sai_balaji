@@ -1,31 +1,35 @@
 "use client";
 
 // Right-column "Payslips & documents" panel. Payslip rows come from the same /payroll/my-payslips/ fetch HomeTab.tsx already makes
-// for the stat tile - this just renders the most recent few plus a download link. "Form 16" and "Employment letter" are real PDFs
+// for the stat tile - this just renders the most recent few. When payslips are issued on request, only the months are listed and
+// the button opens the Payslips tab to ask HR; no amount and no download. "Form 16" and "Employment letter" are real PDFs
 // generated on demand for the signed-in employee (GET /payroll/my-payslips/form16/<fy>/pdf/ and GET /employees/me/employment-letter/,
 // the same downloads the Tax and Employment tabs offer), so both buttons download them. Nothing here sends an employee to the
 // company Document Center: that is the policies / forms / templates library, not a place for an employee's own documents.
 
+import { fmtMonth } from "@/app/dashboard/my-payslip/_components/types";
 import { API } from "@/lib/api/endpoints";
 import { API_BASE } from "@/lib/config";
 import { tr } from "@/lib/i18n/tr";
 
 interface HomePayslipRow {
-  cycle:       string;
+  cycle?:      string;
+  cycle_start?: string;
   pay_date:    string;
-  net_pay:     string;
-  payslip_pdf: string | null;
+  net_pay?:    string;
+  payslip_pdf?: string | null;
 }
 
 interface Props {
   payslips:   HomePayslipRow[];
+  isOnRequest: boolean;
   // Start year of the previous financial year when it actually has a payslip (see HomeTab), else null. The Form 16 button is
   // hidden rather than shown unconditionally: a fresh joiner with no closed FY behind them has no Form 16 yet.
   form16FyStartYear: number | null;
   onViewAll:  () => void;
 }
 
-export default function HomePayslipsPanel({ payslips, form16FyStartYear, onViewAll }: Props) {
+export default function HomePayslipsPanel({ payslips, isOnRequest, form16FyStartYear, onViewAll }: Props) {
   return (
     <div className="card">
       <div className="card-header" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
@@ -46,12 +50,16 @@ export default function HomePayslipsPanel({ payslips, form16FyStartYear, onViewA
       ) : (
         <div>
           {payslips.slice(0, 4).map(p => (
-            <div key={p.cycle} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: "1px solid var(--outline-v)" }}>
+            <div key={p.cycle_start ?? p.cycle} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: "1px solid var(--outline-v)" }}>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 500, color: "var(--on-bg)" }}>{p.cycle}</div>
-                <div style={{ fontSize: 11, color: "var(--on-variant)" }}>₹{Number(p.net_pay).toLocaleString("en-IN")}</div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: "var(--on-bg)" }}>{p.cycle_start ? fmtMonth(p.cycle_start) : p.cycle}</div>
+                {!isOnRequest && p.net_pay !== undefined && (
+                  <div style={{ fontSize: 11, color: "var(--on-variant)" }}>₹{Number(p.net_pay).toLocaleString("en-IN")}</div>
+                )}
               </div>
-              {p.payslip_pdf ? (
+              {isOnRequest ? (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={onViewAll}>{tr("Request payslip")}</button>
+              ) : p.payslip_pdf ? (
                 <a href={p.payslip_pdf} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
                   <i className="ti ti-download" /> {tr("Download")}
                 </a>

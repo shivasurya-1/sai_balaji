@@ -7,7 +7,9 @@ from django.contrib.auth import get_user_model
 
 from apps.payroll.models import EmployeePayslip
 from apps.payroll.serializers import EmployeePayslipSerializer
-from apps.payroll.views.payslips import AcknowledgePayslipView, PayslipDetailView, PayslipQueryListView
+from apps.payroll.views.payslips import (
+    AcknowledgePayslipView, PayslipDetailView, PayslipQueryListView, employees_see_full_payslips,
+)
 
 from apps.voice_commands.approval_extractor import match_employee_name
 from apps.voice_commands.executor_result import ExecutionResult
@@ -28,6 +30,11 @@ _api_request_factory = APIRequestFactory()
 _NO_PAYSLIP_MESSAGE = {
     'en': "You don't have any payslips on record yet.",
     'hi': 'अभी तक आपका कोई पेस्लिप रिकॉर्ड में नहीं है।',
+}
+
+_PAYSLIP_ON_REQUEST_MESSAGE = {
+    'en': 'Payslips are issued by HR. Open Payslips in My Workspace and choose "Request payslip".',
+    'hi': 'पेस्लिप HR द्वारा जारी की जाती है। माय वर्कस्पेस में पेस्लिप खोलें और "Request payslip" चुनें।',
 }
 
 # Spoken instead of the figures-bearing `message` — TTS confidentiality:
@@ -176,6 +183,9 @@ def execute_check_my_payslip(request) -> ExecutionResult:
     payslip = _most_recent_payslip(request.user.id)
     if payslip is None:
         return ExecutionResult(success=True, message=text(_NO_PAYSLIP_MESSAGE), data=None)
+
+    if not employees_see_full_payslips():   # the same rule as the Payslips page: no figures outside the copy HR issues
+        return ExecutionResult(success=True, message=text(_PAYSLIP_ON_REQUEST_MESSAGE), data=None)
 
     data = EmployeePayslipSerializer(payslip).data
     message = _payslip_summary_message(data, subject_en='Your', subject_hi='आपकी')

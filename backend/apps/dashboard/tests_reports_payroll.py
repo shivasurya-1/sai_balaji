@@ -53,7 +53,10 @@ class PayrollReportTests(TestCase):
         self.assertEqual(Decimal(str(rows[0][-1])), Decimal('3000'))
 
     def test_loan_balances_show_repaid_and_outstanding(self):
-        data = self._preview('loan_balances', status='active').data['data']
+        admin = make_user('repp-admin@example.com', employee_id='RP009',
+                          role=make_role('repp_admin', permission_codenames=['payroll.view', 'settings.edit']))
+        self.assertEqual(self._preview('loan_balances', status='active').status_code, 403)   # payroll rights alone: not Admin
+        data = self._preview('loan_balances', user=admin, status='active').data['data']
         row = data['rows'][0]
         self.assertEqual((Decimal(str(row[data['headers'].index('Repaid')])), Decimal(str(row[data['headers'].index('Outstanding')]))),
                          (Decimal('10000'), Decimal('20000')))

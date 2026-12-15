@@ -80,6 +80,7 @@ class LeaveSpeechMessageTests(SimpleTestCase):
 
 
 class PayslipSpeechMessageTests(SimpleTestCase):
+    @patch('apps.voice_commands.executor_payroll.employees_see_full_payslips', lambda: True)
     @patch('apps.voice_commands.executor_payroll.EmployeePayslipSerializer')
     @patch('apps.voice_commands.executor_payroll._most_recent_payslip')
     def test_check_my_payslip_speech_message_omits_figures(self, mock_lookup, mock_serializer_cls):

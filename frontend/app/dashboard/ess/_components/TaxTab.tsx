@@ -28,7 +28,8 @@ import { currentFinancialYearStart } from "@/app/dashboard/my-payslip/_component
 
 interface PayslipTdsRow {
   cycle_start: string;
-  income_tax: string;
+  /** Not sent when payslips are issued on request. */
+  income_tax?: string;
 }
 
 interface FinancialYearConfig {
@@ -72,10 +73,10 @@ export default function TaxTab({ onNavigateToDocuments }: Props) {
 
   const ytdTds = (() => {
     const payslips = payslipPage?.results ?? [];
-    if (payslips.length === 0) return null;
+    if (payslips.length === 0 || payslipPage?.access === "on_request") return null;
     return payslips
       .filter(p => new Date(p.cycle_start) >= fyStart)
-      .reduce((sum, p) => sum + Number(p.income_tax), 0);
+      .reduce((sum, p) => sum + Number(p.income_tax ?? 0), 0);
   })();
 
   // Form 16 is only ever for a FY that has actually closed — the current,

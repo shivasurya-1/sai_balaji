@@ -118,8 +118,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     EMPLOYMENT_TYPE_PART_TIME  = 'Part-Time'
     EMPLOYMENT_TYPE_TEMPORARY  = 'Temporary'
     EMPLOYMENT_TYPE_INTERN     = 'Intern'
+    # Sai Balaji: site and factory workers, numbered W + joining month/year + sequence (see services_employee_id).
+    EMPLOYMENT_TYPE_WORKER     = 'Worker'
     EMPLOYMENT_TYPE_CHOICES    = [
         (EMPLOYMENT_TYPE_PERMANENT,  'Permanent'),
+        (EMPLOYMENT_TYPE_WORKER,     'Worker'),
         (EMPLOYMENT_TYPE_CONTRACT,   'Contract'),
         (EMPLOYMENT_TYPE_FREELANCER, 'Freelancer'),
         (EMPLOYMENT_TYPE_CONSULTANT, 'Consultant'),
@@ -3260,3 +3263,6 @@ from .models_import_invite import EmployeeImportInvite  # noqa: E402,F401
 
 # Durable background job for a bulk employee import, with its row-level errors (additive) — see models_import_job.py.
 from .models_import_job import EmployeeImportJob, EmployeeImportJobError  # noqa: E402,F401
+
+# Employee ID format (Settings > Employee ID) - see models_employee_id.py.
+from .models_employee_id import EmployeeIdCounter, EmployeeIdScheme  # noqa: E402,F401

@@ -2,6 +2,9 @@
 import uuid
 
 from django.db import models
+from django.utils import timezone
+
+from core.storage import AuthenticatedImageKitStorage
 
 
 class LoanType(models.Model):
@@ -54,6 +57,15 @@ class EmployeeLoan(models.Model):
     # A salary advance recovered at a fixed amount a month (the last instalment takes the remainder). Empty: the
     # principal is split evenly over tenure_months, as before.
     monthly_installment = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    # The interest agreed for THIS loan, copied when it is recorded, so editing the loan type later never changes it.
+    # Empty only on rows built without terms: the loan type's interest applies (see `interest`).
+    interest_type = models.CharField(max_length=20, null=True, blank=True)
+    interest_rate = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    # Flat interest is agreed once for the whole loan; postponing or paying early does not change it.
+    total_interest = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    # When recovery starts. Empty: one month after the loan is given.
+    first_due_date = models.DateField(null=True, blank=True)
+    closed_on = models.DateField(null=True, blank=True)
     notes = models.CharField(max_length=255, blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_ACTIVE)
     approved_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='loans_approved')
@@ -67,6 +79,13 @@ class EmployeeLoan(models.Model):
 
     def __str__(self):
         return f'{self.employee_id} — {self.loan_type.code} ({self.principal_amount})'
+
+    @property
+    def interest(self) -> tuple:
+        """(interest type, yearly rate) agreed for this loan."""
+        if self.interest_type:
+            return self.interest_type, self.interest_rate or 0
+        return self.loan_type.interest_type, self.loan_type.interest_rate
 
 
 class LoanEmiSchedule(models.Model):
@@ -86,6 +105,9 @@ class LoanEmiSchedule(models.Model):
     principal_component = models.DecimalField(max_digits=12, decimal_places=2)
     interest_component = models.DecimalField(max_digits=12, decimal_places=2)
     emi_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    # Set when HR changes this month's deduction: what it was before, and why.
+    original_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    change_note = models.CharField(max_length=255, blank=True, default='')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
     deducted_in_run = models.ForeignKey(
         'payroll.PayrollRun', on_delete=models.SET_NULL, null=True, blank=True, related_name='loan_emis_deducted',
@@ -103,6 +125,45 @@ class LoanEmiSchedule(models.Model):
 
     def __str__(self):
         return f'{self.loan_id} EMI#{self.installment_number}'
+
+
+def loan_proof_upload_path(instance, filename):
+    extension = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'pdf'
+    return f'loans/proofs/{instance.loan_id}/{timezone.now():%Y%m}/{uuid.uuid4().hex}.{extension}'
+
+
+class LoanPayment(models.Model):
+    """Money the employee paid back outside payroll (cash, bank transfer, UPI, cheque), with its proof when there is one. Never deleted: a
+    wrong entry is voided with a reason and the balance is worked out again."""
+    METHOD_CASH = 'cash'
+    METHODS = {METHOD_CASH: 'Cash', 'bank_transfer': 'Bank transfer', 'upi': 'UPI', 'cheque': 'Cheque'}  # no `choices=` (house rule)
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    loan = models.ForeignKey(EmployeeLoan, on_delete=models.CASCADE, related_name='payments')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    principal_component = models.DecimalField(max_digits=12, decimal_places=2)
+    interest_component = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    interest_waived = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    paid_on = models.DateField()
+    method = models.CharField(max_length=20)
+    reference_number = models.CharField(max_length=100, blank=True, default='')
+    proof = models.FileField(upload_to=loan_proof_upload_path, storage=AuthenticatedImageKitStorage(), max_length=255, null=True, blank=True)
+    proof_name = models.CharField(max_length=255, blank=True, default='')
+    notes = models.CharField(max_length=255, blank=True, default='')
+    is_closing = models.BooleanField(default=False, help_text='This payment settled and closed the loan.')
+    recorded_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    voided_at = models.DateTimeField(null=True, blank=True)
+    voided_by = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    void_reason = models.CharField(max_length=255, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'payroll_loan_payments'
+        ordering = ['paid_on', 'created_at']
+
+    def __str__(self):
+        return f'{self.loan_id} paid {self.amount} on {self.paid_on}'
 
 
 class LoanRequest(models.Model):

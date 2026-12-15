@@ -3,7 +3,7 @@ Hire-wizard drafts: discarding one for real, giving back its reserved employee n
 drafts for people who already are employees.
 
 "Save & exit" keeps a draft. "Discard" (the wizard button, the Drafts list's Delete, and expiry) ends it: the draft leaves
-the list, its reserved number is released when that is safe (see EmployeeCodeSeries.release_employee_id), and an audit
+the list, its reserved number is released when that is safe (see services_employee_id.release_employee_id), and an audit
 entry records who did it and why.
 """
 from __future__ import annotations
@@ -14,7 +14,8 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
-from apps.accounts.models import AuditLog, EmployeeCodeSeries, HireAction, User
+from apps.accounts.models import AuditLog, HireAction, User
+from apps.accounts.services_employee_id import release_employee_id
 
 DEFAULT_EXPIRY_DAYS = 30
 
@@ -33,7 +34,7 @@ def _draft_text(draft_data: dict, key: str) -> str:
 def discard_draft(action: HireAction, actor: User | None, reason: str = 'discarded', ip_address: str | None = None) -> bool:
     """Ends one draft. Returns True when its reserved employee number went back to the series."""
     reserved = action.reserved_employee_id
-    is_released = bool(reserved and EmployeeCodeSeries.release_employee_id(action.employment_type, reserved))
+    is_released = bool(reserved and release_employee_id(reserved))
     action.status = HireAction.STATUS_DISCARDED
     action.reserved_employee_id = ''
     action.save(update_fields=['status', 'reserved_employee_id', 'updated_at'])

@@ -1,10 +1,10 @@
 // Employment types the backend accepts (User.EMPLOYMENT_TYPE_CHOICES), and tolerant matching of stored values.
-export const EMPLOYMENT_TYPES = ["Permanent", "Contract", "Freelancer", "Consultant", "Part-Time", "Temporary", "Intern"];
+export const EMPLOYMENT_TYPES = ["Permanent", "Worker", "Contract", "Freelancer", "Consultant", "Part-Time", "Temporary", "Intern"];
 
 const ALIASES: Record<string, string> = {
   fulltime: "Permanent", regular: "Permanent", employee: "Permanent",
   contractor: "Contract", contractual: "Contract", fixedterm: "Contract",
-  freelance: "Freelancer", consulting: "Consultant", temp: "Temporary", internship: "Intern", trainee: "Intern",
+  freelance: "Freelancer", consulting: "Consultant", temp: "Temporary", workman: "Worker", labour: "Worker", internship: "Intern", trainee: "Intern",
 };
 
 const squash = (raw: string): string => raw.toLowerCase().replace(/[^a-z]/g, "");

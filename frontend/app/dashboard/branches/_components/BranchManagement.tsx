@@ -687,6 +687,7 @@ export default function BranchManagement() {
                 admin={{
                   form: branchAdminForm, setForm: setBranchAdminForm, employees: leaderEmployees, seats: branchAdminSeats,
                   errors: leaderErrors, currentAdmin: modalMode === "edit" ? currentAdmin : null,
+                  onEmployeePicked: employee => setLeaderEmployees(list => (list.some(e => e.id === employee.id) ? list : [employee, ...list])),
                 }}
               />
               )}

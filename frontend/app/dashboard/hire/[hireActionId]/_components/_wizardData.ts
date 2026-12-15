@@ -114,6 +114,8 @@ export interface HireActionData {
   id: string; reason: string; reason_display: string; effective_from: string; position: string;
   position_title: string; org_unit_name: string; grade: string;
   employment_type: string; reserved_employee_id: string; status: string;
+  /** A temporary worker may be outside payroll, so no salary is required. */
+  is_temporary?: boolean;
   draft_data: Record<string, unknown>;
   photo_url: string | null;
   warnings?: HireDraftWarning[];

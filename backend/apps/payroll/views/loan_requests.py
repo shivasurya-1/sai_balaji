@@ -9,7 +9,9 @@ import logging
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers
@@ -17,15 +19,26 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.accounts.models import AuditLog, User
+from apps.payroll.loan_access import LOANS_ADMIN_ONLY, is_loan_admin
 from apps.payroll.models import LoanRequest, LoanType
 from apps.payroll.notifications import _notify
-from apps.payroll.services_loans import LoanRequestError, approve_loan_request, reject_loan_request, submit_loan_request
+from apps.payroll.services_loan_requests import approve_loan_request, reject_loan_request, submit_loan_request
+from apps.payroll.services_loans import LoanRequestError
 from core.access import employees_in_scope
 from core.pagination import paginate, paginated_data
-from core.permissions import HasCompletedOnboardingStatus, has_perm
+from core.permissions import HasCompletedOnboardingStatus
 from core.responses import error, get_client_ip, success
 
 logger = logging.getLogger(__name__)
+
+
+class LoanRequestFeatureView(APIView):
+    """Loan requests in the app exist only when LOAN_REQUESTS_ENABLED; otherwise these addresses answer 404."""
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)   # sign-in and permissions first, so the answer tells an outsider nothing
+        if not settings.LOAN_REQUESTS_ENABLED:
+            raise Http404
 
 
 class LoanRequestSerializer(serializers.ModelSerializer):
@@ -54,7 +67,7 @@ def _audit(request, action, row, changes):
                             branch=row.employee.branch or '', ip_address=get_client_ip(request))
 
 
-class MyLoanRequestsView(APIView):
+class MyLoanRequestsView(LoanRequestFeatureView):
     permission_classes = [IsAuthenticated, HasCompletedOnboardingStatus]
 
     def get(self, request):
@@ -74,7 +87,7 @@ class MyLoanRequestsView(APIView):
         return success('Request sent. Admin will decide and set the monthly repayment.', LoanRequestSerializer(row).data, http_status=201)
 
 
-class CancelMyLoanRequestView(APIView):
+class CancelMyLoanRequestView(LoanRequestFeatureView):
     permission_classes = [IsAuthenticated, HasCompletedOnboardingStatus]
 
     def post(self, request, pk):
@@ -92,12 +105,12 @@ def _requests_for(user):
         employee__in=User.objects.filter(employees_in_scope(user)))
 
 
-class LoanRequestListView(APIView):
+class LoanRequestListView(LoanRequestFeatureView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if not has_perm(request.user, 'payroll.view'):
-            return error('Access denied.', http_status=403)
+        if not is_loan_admin(request.user, 'payroll.view'):
+            return error(LOANS_ADMIN_ONLY, http_status=403)
         rows = _requests_for(request.user)
         if request.query_params.get('status'):
             rows = rows.filter(status=request.query_params['status'])
@@ -112,12 +125,12 @@ class LoanRequestListView(APIView):
         return success('Loan requests.', paginated_data(paginator, page_obj, LoanRequestSerializer(page_obj.object_list, many=True).data))
 
 
-class LoanRequestApproveView(APIView):
+class LoanRequestApproveView(LoanRequestFeatureView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
-        if not has_perm(request.user, 'payroll.edit'):
-            return error('Only Admin can approve loans and advances.', http_status=403)
+        if not is_loan_admin(request.user, 'payroll.edit'):
+            return error(LOANS_ADMIN_ONLY, http_status=403)
         row = get_object_or_404(_requests_for(request.user), pk=pk)
         try:
             raw_installment = request.data.get('monthly_installment')
@@ -139,18 +152,19 @@ class LoanRequestApproveView(APIView):
                     raise LoanRequestError('Selected loan type is not active.')
             disbursement = date.fromisoformat(str(request.data.get('disbursement_date') or timezone.localdate()))
             note = str(request.data.get('note', ''))
+            raw_rate = request.data.get('interest_rate')
+            raw_start = request.data.get('first_due_date')
             approve_loan_request(
                 row, request.user, monthly_installment=installment, tenure_months=tenure,
                 loan_type=loan_type, disbursement_date=disbursement, note=note,
+                interest_type=request.data.get('interest_type') or None,
+                interest_rate=_money(raw_rate, 'Interest rate') if raw_rate not in (None, '') else None,
+                first_due_date=date.fromisoformat(str(raw_start)) if raw_start else None,
             )
         except ValueError as exc:   # LoanRequestError is a ValueError; a bad date too
             return error(str(exc) if isinstance(exc, LoanRequestError) else 'Give the date given as YYYY-MM-DD.')
         row.refresh_from_db()
-        changes = {
-            'amount': str(row.amount),
-            'loan': str(row.loan_id),
-            'disbursement_date': disbursement.isoformat(),
-        }
+        changes = {'amount': str(row.amount), 'loan': str(row.loan_id), 'disbursement_date': disbursement.isoformat()}
         if installment is not None:
             changes['monthly_installment'] = str(installment)
         if tenure is not None:
@@ -164,12 +178,12 @@ class LoanRequestApproveView(APIView):
         return success('Approved. The loan is created and payroll will recover the instalments.', LoanRequestSerializer(row).data)
 
 
-class LoanRequestRejectView(APIView):
+class LoanRequestRejectView(LoanRequestFeatureView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
-        if not has_perm(request.user, 'payroll.edit'):
-            return error('Only Admin can decide loans and advances.', http_status=403)
+        if not is_loan_admin(request.user, 'payroll.edit'):
+            return error(LOANS_ADMIN_ONLY, http_status=403)
         row = get_object_or_404(_requests_for(request.user), pk=pk)
         try:
             reject_loan_request(row, request.user, str(request.data.get('note', '')))

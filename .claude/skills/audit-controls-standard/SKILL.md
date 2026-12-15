@@ -14,7 +14,7 @@ PAN/Aadhaar/bank numbers in `changes`.
 |---|---|
 | Access | login (success and failure), password reset, role/position permission change, view-as another employee, reveal of sensitive data |
 | Employee master | create, edit (field-level before/after), bulk import start/commit, org/position move, manager change, deactivate, delete |
-| Pay | salary structure change, bank details change, payroll run approve/lock/pay, arrears, tax declaration approval |
+| Pay | salary structure change, bank details change, payroll run approve/lock/pay, arrears, loans (record, change amount, payment, close, cancel, export), tax declaration approval |
 | Leave/attendance | approval decisions, manual punch or correction, HR override of a day |
 | Separation | resignation, approval, last working day change, F&F settlement |
 | Settings | company info, SMTP, statutory config, approval workflow rules |
@@ -24,6 +24,10 @@ PAN/Aadhaar/bank numbers in `changes`.
 - Salary changes and bank detail changes: approved by someone other than the requester.
 - Personnel actions raised by a manager (promotion, org assignment, pay change): approved on their route before they apply.
 - Nobody approves their own leave, expense, correction or action request.
+
+Loans and salary advances are an owner-approved exception (Sai Balaji, 15 Dec 2026): management agrees them in person, so the HRMS asks
+for no second person. The controls instead: Admin only (`apps/payroll/loan_access.py`), nobody changes their own loan, every change is
+written to the audit log, and a wrong payment is cancelled, never deleted.
 
 ## Segregation of duties
 - Nobody changes the permissions of a position they hold, or assigns themselves a position.

@@ -1,62 +1,62 @@
 # Sai Balaji HRMS: web team handoff
 
-As of 2026-12-02. Repo: `shivasurya-1/sai_balaji`, branch `main`.
+As of 2026-12-15. Repo: `shivasurya-1/sai_balaji`, branch `main`.
 
-Two backend tasks are open. Both are needed by the mobile app (see `docs/MOBILE_APP_HANDOFF.md`), and task 1 also
-fills a gap on the web. Follow `CLAUDE.md` for every change: `success()`/`error()` envelope, `db_table`,
+One backend task is open (task 2, needed by the mobile app: see `docs/MOBILE_APP_HANDOFF.md`). Task 1 is done. Follow `CLAUDE.md` for every change: `success()`/`error()` envelope, `db_table`,
 `created_at`/`updated_at`, `__str__`, no new `choices=` (run `python scripts/check_no_new_choices.py` from `backend/`), endpoint
 paths in `frontend/lib/api/endpoints.ts`, data fetching through `useFetch`.
 
 | # | Task | Size | Blocked on |
 | --- | --- | --- | --- |
-| 1 | Employee "My loans and EMIs" API (+ web card) | About 2 hours with tests | Nothing |
+| 1 | Employee "My loans and EMIs" API (+ web card) | Done 15 Dec 2026 | - |
 | 2 | Push notifications to the mobile app (backend) | About 1 day with tests | A Firebase project from Sai Balaji |
 
-## Task 1: My loans and EMIs
+## Task 1: My loans and EMIs (done 15 Dec 2026)
 
-**Why it is missing.** Loans came from the original code as an HR/admin payroll screen (Payroll → Loans & Advances),
-and every loan read needs `payroll.view`. Employees can only request a loan and see the request's status
-(`/api/payroll/my-loan-requests/`). Nobody can see their own running loan, EMIs paid or balance left.
+Employees see their own recorded loans under My Workspace → Payslips: `GET /api/payroll/my-loans/` and
+`GET /api/payroll/my-loans/<uuid>/statement/` (PDF). How loans work now is described below.
 
-**What exists and can be reused:**
+## What changed on 15 Dec 2026
 
-| Piece | Where |
+### Loans & Advances: Admin only
+- Screen: Time & Pay → Loans & Advances (`/dashboard/loans`), and the loan card inside the payroll run.
+- Management agrees the loan in person, then Admin records it. Recording it is the approval: the employee sees it from then on.
+- Who: `apps/payroll/loan_access.is_loan_admin` = `settings.edit` **and** the payroll right. Use it for any new loan view. Head Office HR
+  and branch HR get 403, including on the loan balances report.
+- Nobody can change their own loan.
+- `LOAN_REQUESTS_ENABLED` / `NEXT_PUBLIC_LOAN_REQUESTS_ENABLED` stay off, so the request endpoints answer 404.
+- Admin can change a month's amount, record a repayment outside payroll, close a loan, cancel a wrong entry, and download the agreement,
+  closure paper, statement and Excel. Proof and reason are optional. Each change is previewed first and refused if it exceeds the balance.
+
+| Piece | Where (`backend/apps/payroll/`) |
 | --- | --- |
-| Loan and EMI models: `EmployeeLoan` (principal, tenure, `monthly_installment`, `outstanding_balance`, status active/closed/foreclosed) and `LoanEmiSchedule` (`installment_number`, `due_date`, `emi_amount`, status pending/deducted/skipped/deferred, `deducted_in_cycle`) | `backend/apps/payroll/models_loan.py` |
-| Serializers: `EmployeeLoanSerializer` (adds `recovered_amount`), `EmployeeLoanDetailSerializer` (adds `schedule`) | `backend/apps/payroll/serializers_loans.py` |
-| HR views to copy the shape from | `backend/apps/payroll/views/loans.py` (`LoanListCreateView`, `LoanDetailView`) |
-| Employee request views (same style, same file area) | `backend/apps/payroll/views/loan_requests.py` |
-| Routes | `backend/apps/payroll/urls.py` (loans block, around line 188) |
+| Schedule, changes, preview | `services_loan_schedule.py`, `services_loan_changes.py`, `services_loan_preview.py` |
+| Transactions and totals; papers | `services_loan_statement.py`; `services_loan_documents.py` |
+| Views | `views/loans.py`, `loan_actions.py`, `loan_documents.py`, `loan_extras.py` |
+| Screens | `frontend/components/loans/`, `frontend/app/dashboard/loans/`, `ess/_components/MyLoansCard.tsx` |
 
-**Build:**
+### Payslips: structure only for employees
+Employees see the months and the pay structure (names, no amounts) and request a copy. The API and the voice assistant send no figures
+either while payslips are on request.
 
-1. Backend views in a new `backend/apps/payroll/views/my_loans.py`:
-   - `GET /api/payroll/my-loans/`: the signed-in user's loans, newest first, paginated with `core.pagination.paginate`.
-     Optional `?status=active|closed|foreclosed`.
-   - `GET /api/payroll/my-loans/<uuid>/`: one loan with its EMI schedule.
-   - Always filter `employee=request.user`. Another person's loan id returns 404, not 403.
-   - `permission_classes = [IsAuthenticated, HasCompletedOnboardingStatus]`, the same as `my-loan-requests`.
-     No `payroll.*` permission needed.
-2. Serializer: a `MyLoanSerializer` built from the existing ones, **without** `employee`, `employee_name`,
-   `employee_code` and `notes` (notes are HR's internal remarks). Add for the employee:
-   - `emis_paid` (count deducted), `emis_left` (count pending or deferred)
-   - `next_emi` (`due_date` and `emi_amount` of the first pending instalment, or null)
-   - The detail adds `schedule` from `LoanEmiSerializer`.
-3. Routes: add `my-loans/` and `my-loans/<uuid:pk>/` next to `my-loan-requests/` in `payroll/urls.py`.
-4. Tests in `backend/apps/payroll/tests_my_loans.py` (synthetic `@example.com` users only):
-   - An employee sees their own loans and schedule.
-   - Another employee's loan gives 404 on the detail and is absent from the list.
-   - `notes` and other employees' fields are not in the response.
-   - `emis_paid`, `emis_left` and `next_emi` are correct after one instalment is marked deducted.
-   - A user with no onboarding approval gets 403.
-5. Web: on My Workspace → Requests, next to the existing loan request card
-   (`frontend/app/dashboard/ess/_components/LoanRequestsCard.tsx`), add a "My loans" card. Each loan shows type,
-   amount, EMI, paid and left, balance and next EMI; tapping opens the schedule. Add `API.payroll.myLoans` and
-   `myLoanDetail` to `endpoints.ts`, a `useMyLoans` hook in `frontend/hooks/useLoans.ts`, and types in `frontend/types/`.
-6. Update `docs/MOBILE_APP_HANDOFF.md` (Pay section and open point 3) with the two new endpoints.
+### Employee IDs
+- Employee `E1124002`, worker `W1124001` (letter + joining MMYY + sequence for that month, E and W counted separately), temporary `E-001`.
+- Set up in Settings → Employee ID. Issue IDs only through `apps/accounts/services_employee_id.py`.
+- A temporary person who becomes an employee or worker gets a new ID from the **original** joining date; their records move with them.
+- Temporary workers may or may not have payroll, but PF and ESI are never applied. "Worker" is a new employment type.
+- The old range endpoints (`EmployeeCodeSeries`) still exist but no screen uses them.
 
-**Done when:** an employee with a running loan sees it with the right balance and schedule on the web, the two
-endpoints pass their tests, and no employee can read anyone else's loan.
+### Migrations to run
+`accounts.0243_employee_id_scheme_and_worker_type`, `payroll.0055_loan_terms_and_payments` (also freezes the interest of existing loans),
+`payroll.0056_loan_payment_proof_optional`. All are applied on the dev database; run `python manage.py migrate` everywhere else.
+
+### Still open
+1. Final settlement does not fill in the remaining loan balance; it must be typed. Head Office HR cannot look it up, so Admin has to give it.
+2. The loan balances report shows principal only, so it differs from the loan screen when there is interest.
+3. `POST /api/payroll/loans/<id>/foreclose/` still closes a loan without a payment record. No screen uses it.
+4. Three loan lists are not paginated: `loans/<id>/transactions/`, `cycles/<id>/loan-recoveries/`, `my-loans/`.
+5. Security-architect, auditor and CA reviews are pending for loans, employee IDs (PF/ESI) and payslips. They are needed before merge.
+6. The new screens are in English only; translation is deferred.
 
 ## Task 2: Push notifications (backend)
 

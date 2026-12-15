@@ -7,6 +7,8 @@ vi.mock("@/hooks/useI18n", () => ({
   useT: () => (text: string, vars?: Record<string, string | number>) =>
     vars ? Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)), text) : text,
 }));
+vi.mock("@/lib/features", () => ({ FEATURES: { loanRequests: true } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/hooks/usePermission", () => ({ usePermission: () => true }));
 vi.mock("@/hooks/useFetch", () => ({
   useFetch: (url: string | null) => {
@@ -132,6 +134,12 @@ vi.mock("@/hooks/useFetch", () => ({
             disbursement_date: "2026-10-01",
             outstanding_balance: "10000.00",
             recovered_amount: "5000.00",
+            first_due_date: null,
+            closed_on: null,
+            totals: {
+              payable: "15000.00", paid: "5000.00", left: "10000.00", interest: "0.00", paid_through_payroll: "5000.00", paid_outside: "0.00",
+              interest_waived: "0.00", instalments_paid: 1, instalments_left: 2, months_missed: 1, next_due_date: "2026-12-01", next_amount: "5000.00",
+            },
             status: "active",
             notes: "",
             approved_by_name: "HR Admin",
@@ -158,6 +166,8 @@ describe("LoansTab", () => {
     expect(screen.getByText("Pending Requests")).toBeTruthy();
     expect(screen.getByText("Loans & Advances Workflow")).toBeTruthy();
     expect(screen.getByText("Asha Rao")).toBeTruthy();
+    expect(screen.getByText("01-12-2026")).toBeTruthy();
+    expect(screen.getByText("1 month not paid")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /View steps/i }));
     expect(screen.getByText("Payroll Recovery")).toBeTruthy();

@@ -35,14 +35,15 @@ import EssFaceIdCard from "./EssFaceIdCard";
 import { currentFinancialYearStart } from "@/app/dashboard/my-payslip/_components/types";
 import { tr } from "@/lib/i18n/tr";
 import { FEATURES } from "@/lib/features";
+import type { PayslipAccess } from "@/types/payslipRequests";
 
 interface ApiPayslip {
-  cycle:       string;
+  cycle?:      string;   // these three only when employees get full payslips
   cycle_start: string;
   pay_date:    string;
-  net_pay:     string;
+  net_pay?:    string;
   status:      string;
-  payslip_pdf: string | null;
+  payslip_pdf?: string | null;
 }
 
 function todayMonthYear() {
@@ -79,7 +80,9 @@ export default function HomeTab({ onNavigate, status, isReadOnly = false }: Prop
   // Same cached hook the Leave tab's balance cards read — the two can never
   // disagree, and whichever tab mounts second reuses the first one's fetch.
   const { data: balances } = useLeaveBalances();
-  const { data: payslips }   = useFetch<PaginatedResponse<ApiPayslip>>(API.payroll.myPayslips);
+  const { data: payslips }   = useFetch<PaginatedResponse<ApiPayslip> & { access?: PayslipAccess }>(API.payroll.myPayslips);
+  // Until the answer says employees may download payslips, treat them as issued on request.
+  const isOnRequest = payslips?.access !== "direct";
   const { data: payrollSettings } = useFetch<PayrollSettings>(API.payroll.settings);
 
   const { data: leaveRaw }      = useFetch<PaginatedResponse<LeaveRequest>>(`${API.leave.requests}?page_size=100`);
@@ -152,7 +155,7 @@ export default function HomeTab({ onNavigate, status, isReadOnly = false }: Prop
   const primaryActions = [
     { icon: "ti-beach",       title: tr("Request leave"),            sub: tr("Check balance and submit dates"),             onClick: () => onNavigate("leave") },
     { icon: "ti-clock-edit",  title: tr("Regularize attendance"),     sub: tr("Correct a missing or late punch"),            onClick: () => onNavigate("attendance") },
-    { icon: "ti-receipt",     title: tr("Download payslip"),          sub: tr("View monthly salary statements"),             onClick: () => onNavigate("payslips") },
+    { icon: "ti-receipt",     title: isOnRequest ? tr("Request payslip") : tr("Download payslip"), sub: isOnRequest ? tr("Ask HR for a signed copy") : tr("View monthly salary statements"),             onClick: () => onNavigate("payslips") },
     { icon: "ti-user-circle", title: tr("View my full profile"),      sub: tr("Open the same employee record used by Admin"), onClick: () => onNavigate("profile") },
     { icon: "ti-folder",      title: tr("Upload document"),           sub: tr("Submit declarations or certificates"),        onClick: () => onNavigate("documents") },
     { icon: "ti-headset",     title: tr("Ask HR"),                    sub: tr("Raise and track a support request"),          onClick: () => onNavigate("hrHelp") },
@@ -172,12 +175,7 @@ export default function HomeTab({ onNavigate, status, isReadOnly = false }: Prop
 
       {!isReadOnly && FEATURES.faceId && <EssFaceIdCard />}
 
-      {/* Two separate grid rows (not one pair of independently-stacked flex
-          columns) so each row's two cards stretch to the SAME height as
-          each other — a grid row's default align-items:stretch only works
-          when both cards are actually in that row, not just vertically
-          near it. Middle row: Quick actions | Today. Bottom row: My
-          requests | Payslips & documents. */}
+      {/* Two grid rows, not two stacked columns, so the cards in each row stretch to the same height. */}
       <div className="ess-split" style={{ marginBottom: 20 }}>
         <HomeQuickActions primary={primaryActions} secondary={secondaryActions} />
         <HomeTodayPanel status={status} />
@@ -191,6 +189,7 @@ export default function HomeTab({ onNavigate, status, isReadOnly = false }: Prop
         <HomeRequestsList items={requestItems.slice(0, 5)} onViewAll={() => onNavigate("requests")} />
         <HomePayslipsPanel
           payslips={payslips?.results ?? []}
+          isOnRequest={isOnRequest}
           form16FyStartYear={hasForm16 ? prevFyStart.getFullYear() : null}
           onViewAll={() => onNavigate("payslips")}
         />

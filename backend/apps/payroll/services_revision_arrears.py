@@ -63,7 +63,7 @@ def _config_paid(employee, payslip):
     row = (EmployeeSalaryConfig.objects.filter(employee=employee, effective_from__lte=payslip.cycle.cycle_end,
                                                annual_ctc=payslip.annual_ctc)
            .order_by('-effective_from', '-created_at').first())
-    return row or SimpleNamespace(annual_ctc=payslip.annual_ctc, monthly_ctc=payslip.monthly_ctc, earnings_override={},
+    return row or SimpleNamespace(employee=employee, annual_ctc=payslip.annual_ctc, monthly_ctc=payslip.monthly_ctc, earnings_override={},
                                   pf_mode=None, esi_mode=None, effective_from=payslip.cycle.cycle_start)
 
 
@@ -87,7 +87,7 @@ def _month_share(effective_from: date, cycle) -> Decimal:
 def _month_difference(employee, payslip, new_ctc: Decimal, effective_from: date) -> dict | None:
     """One released month: what was earned, what the corrected CTC would have earned, and the difference."""
     old_config = _config_paid(employee, payslip)
-    new_config = SimpleNamespace(annual_ctc=new_ctc, monthly_ctc=new_ctc / 12, earnings_override={},
+    new_config = SimpleNamespace(employee=employee, annual_ctc=new_ctc, monthly_ctc=new_ctc / 12, earnings_override={},
                                  pf_mode=getattr(old_config, 'pf_mode', None), esi_mode=getattr(old_config, 'esi_mode', None),
                                  effective_from=effective_from)
     inputs = _engine_inputs(employee, payslip)

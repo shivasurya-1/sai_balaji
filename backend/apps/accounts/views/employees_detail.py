@@ -44,6 +44,7 @@ from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.accounts.employment_types import invalid_employment_type_message, normalize_employment_type
+from apps.accounts.services_employee_id import carry_records_to_new_id, format_error, ids_in_use, renumber_after_type_change
 from core.file_validation import validate_file_content as _validate_file_content
 from core.pagination import paginate, paginated_data
 from core.permissions import HasSettingsPermission, has_perm as _has_perm
@@ -70,7 +71,6 @@ from apps.accounts.models import (
     EmailTemplateAttachment,
     EmailTemplateCategory,
     EmployeeApprovalOverride,
-    EmployeeCodeSeries,
     EmployeeCodeSettings,
     HireAction,
     JobTemplate,
@@ -314,35 +314,24 @@ class EmployeeDetailView(APIView):
         except ContactChangeError as exc:
             return error(exc.message, data={exc.field: exc.message})
 
-        # Manual employee_id correction — locked behind settings.edit (not
-        # the plain employees.edit this whole view otherwise requires),
-        # since a bad value here risks a duplicate ID or breaking the
-        # per-worker-type numeric ranges this system otherwise guarantees.
-        # Deliberately does not block on the new ID falling outside the
-        # employee's own worker type's configured range — the leading digit
-        # is a readability convention (see EmployeeCodeSeries), not a hard
-        # constraint, so a legitimate manual correction (e.g. restoring a
-        # pre-migration legacy numbering, or fixing a typo) is only ever
-        # warned about, never refused for that reason alone.
+        # Manual employee_id correction — locked behind settings.edit (not the plain employees.edit this whole view otherwise
+        # requires), since a bad value risks a duplicate ID. It must be in the company format (Settings > Employee ID).
         id_range_warning = None
         if 'employee_id' in data:
             if not _has_perm(request.user, 'settings.edit'):
                 return error('You do not have permission to edit an employee ID.', http_status=status.HTTP_403_FORBIDDEN)
             new_employee_id = (data.get('employee_id') or '').strip()
             if new_employee_id != employee.employee_id:
-                if not re.fullmatch(r'\d{8}', new_employee_id):
-                    return error('Employee ID must be exactly 8 digits.', data={'employee_id': 'Must be exactly 8 digits.'})
-                if User.objects.exclude(pk=employee.pk).filter(employee_id=new_employee_id).exists():
+                # Checked against the company format for the type the employee will have after this save.
+                target_type = normalize_employment_type(data.get('employee_type') or '') or employee.employee_type
+                problem = format_error(new_employee_id, target_type)
+                if problem:
+                    return error(problem, data={'employee_id': problem})
+                if ids_in_use([new_employee_id], exclude_user=employee):
                     return error('That employee ID is already in use.', data={'employee_id': 'Already in use by another employee.'})
                 changes['employee_id'] = {'from': employee.employee_id, 'to': new_employee_id}
                 employee.employee_id = new_employee_id
                 update_fields.append('employee_id')
-                series = EmployeeCodeSeries.objects.filter(employment_type=employee.employee_type).first()
-                if series and not (series.range_start < int(new_employee_id) <= series.range_end):
-                    id_range_warning = (
-                        f' Note: {new_employee_id} falls outside {employee.employee_type}\'s configured range '
-                        f'({series.range_start + 1}-{series.range_end}) — the leading digit will no longer match this worker type.'
-                    )
 
         if 'work_location' in data:
             # "Org assignment" action (Perform an action modal) — a plain
@@ -623,6 +612,16 @@ class EmployeeDetailView(APIView):
 
         with transaction.atomic():
             employee.save(update_fields=list(dict.fromkeys(update_fields)))
+            if 'employee_id' in changes:
+                carry_records_to_new_id(employee, changes['employee_id']['from'])
+            # A temporary worker who becomes an employee or worker gets a new ID from their original joining date,
+            # unless HR typed the new ID in themselves in this same save.
+            if 'employee_type' in changes and 'employee_id' not in changes:
+                old_id = employee.employee_id
+                new_id = renumber_after_type_change(
+                    employee, changes['employee_type']['from'], request.user, get_client_ip(request))
+                if new_id:
+                    id_range_warning = f' Employee ID changed from {old_id} to {new_id} (based on the joining date).'
 
             if changes:
                 AuditLog.objects.create(

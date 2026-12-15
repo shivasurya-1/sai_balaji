@@ -426,6 +426,12 @@ Merged from the team brief (aira-claude-team, 29 Nov 2026). Agents live in `.cla
 - Tenancy model: **one company per installation** (`Company.objects.first()`); there is no tenant model. Within an installation, access is scoped by position permissions, branch and reporting line
 - Launch states for payroll: Telangana, Karnataka, Maharashtra (edit as needed)
 
+### Owner decisions for Sai Balaji (15 Dec 2026) — do not undo without asking
+- **Loans & Advances is Admin only.** Management agrees a loan in person; Admin records it. Admin means `settings.edit` plus the payroll right, always checked through `apps/payroll/loan_access.is_loan_admin`. Payroll rights alone (Head Office HR, branch HR) do not open it. There is no in-app request or second approval. An employee sees only their own recorded loan.
+- **Payslips carry no figures for employees.** They see the pay structure (names only) and request a copy; HR/Admin issues the signed one.
+- **Employee IDs:** employee `E1124002`, worker `W1124001` (letter + joining MMYY + monthly sequence, E and W counted separately), temporary `E-001` (one running sequence). Always issue through `apps/accounts/services_employee_id`. Temporary → employee/worker gets a new ID from the original joining date.
+- **Temporary workers** may or may not have payroll, but never PF or ESI.
+
 ### Team
 | Role | Agent | Can change code? |
 |---|---|---|

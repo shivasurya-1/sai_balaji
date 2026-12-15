@@ -19,7 +19,7 @@ import { geofenceSummary } from "./branchFormCopy";
 const STATES = [{ id: 1, name: "Telangana" }, { id: 2, name: "Karnataka" }];
 const CITIES = [{ id: 10, name: "Mulugu" }, { id: 11, name: "Hyderabad" }];
 const GST_TWO = [{ id: "1", gstin: "36AAA", state: "Telangana", place_of_business: "A" }, { id: "2", gstin: "36BBB", state: "Telangana", place_of_business: "B" }];
-const NO_ADMIN: BranchAdminProps = { form: EMPTY_LEADER, setForm: () => {}, employees: [], seats: [], errors: {}, currentAdmin: null };
+const NO_ADMIN: BranchAdminProps = { form: EMPTY_LEADER, setForm: () => {}, employees: [], seats: [], errors: {}, currentAdmin: null, onEmployeePicked: () => {} };
 const cleared: string[][] = [];
 
 interface HarnessProps { initial?: BranchForm; gstOptions?: typeof GST_TWO; errors?: Record<string, string>; admin?: Partial<BranchAdminProps> }

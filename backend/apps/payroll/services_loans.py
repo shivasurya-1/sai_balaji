@@ -1,13 +1,18 @@
 """Phase 7B Task F — loans and advances: EMI schedule generation, skip/defer, prepayment, F&F recovery.
-Payroll cycles recover due instalments through reserve_cycle_emis / settle_cycle_emis / release_cycle_emis below."""
+Payroll cycles recover due instalments through reserve_cycle_emis / settle_cycle_emis / release_cycle_emis below.
+The schedule arithmetic for a running loan is in services_loan_schedule; changes HR makes to one are in services_loan_changes."""
 import math
 from decimal import ROUND_HALF_UP, Decimal
 from dateutil.relativedelta import relativedelta
 
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.payroll.models import EmployeeLoan, LoanEmiSchedule, LoanType
+from apps.payroll.services_loan_schedule import (
+    LoanRequestError, first_due, flat_interest_per_month, instalment_rows, opening_state, rebuild_schedule,
+)
 
 TWO_PLACES = Decimal('0.01')
 
@@ -23,17 +28,6 @@ def _equal_principal_schedule(principal: Decimal, tenure_months: int) -> list:
     rows = [base] * tenure_months
     remainder = principal - (base * tenure_months)
     rows[-1] = _round(rows[-1] + remainder)
-    return rows
-
-
-def _fixed_installment_schedule(principal: Decimal, installment: Decimal) -> list:
-    """A salary advance recovered at a set amount a month; the last instalment is whatever is left."""
-    rows = []
-    left = principal
-    while left > 0:
-        amount = min(installment, left)
-        rows.append(_round(amount))
-        left -= amount
     return rows
 
 
@@ -75,30 +69,40 @@ def _reducing_balance_schedule(principal: Decimal, annual_rate: Decimal, tenure_
     return rows
 
 
+def _schedule_rows(loan: EmployeeLoan) -> list[tuple[Decimal, Decimal]]:
+    """(principal, interest) per month for the loan's agreed terms: a fixed monthly amount, or a number of months."""
+    interest_type, annual_rate = loan.interest
+    annual_rate = Decimal(annual_rate)
+    if loan.monthly_installment:
+        if interest_type == LoanType.INTEREST_SIMPLE:
+            flat = flat_interest_per_month(loan)
+            if loan.monthly_installment <= flat:
+                raise LoanRequestError(f'The monthly amount must be more than the monthly interest ({flat}).')
+            months = math.ceil(loan.principal_amount / (loan.monthly_installment - flat))
+            loan.total_interest = flat * months
+        return instalment_rows(loan, opening_state(loan), Decimal(loan.monthly_installment))
+    if interest_type == LoanType.INTEREST_NONE:
+        return [(p, Decimal('0')) for p in _equal_principal_schedule(loan.principal_amount, loan.tenure_months)]
+    if interest_type == LoanType.INTEREST_SIMPLE:
+        rows = _simple_interest_schedule(loan.principal_amount, annual_rate, loan.tenure_months)
+        loan.total_interest = sum(interest for _principal, interest in rows)
+        return rows
+    return _reducing_balance_schedule(loan.principal_amount, annual_rate, loan.tenure_months)
+
+
 @transaction.atomic
 def generate_emi_schedule(loan: EmployeeLoan) -> list:
     """Idempotent — clears and regenerates this loan's own schedule rather
     than appending duplicates."""
     LoanEmiSchedule.objects.filter(loan=loan).delete()
-
-    if loan.loan_type.interest_type == LoanType.INTEREST_NONE and loan.monthly_installment:
-        rows = [(p, Decimal('0')) for p in _fixed_installment_schedule(loan.principal_amount, loan.monthly_installment)]
-    elif loan.loan_type.interest_type == LoanType.INTEREST_NONE:
-        rows = [(p, Decimal('0')) for p in _equal_principal_schedule(loan.principal_amount, loan.tenure_months)]
-    elif loan.loan_type.interest_type == LoanType.INTEREST_SIMPLE:
-        rows = _simple_interest_schedule(loan.principal_amount, loan.loan_type.interest_rate, loan.tenure_months)
-    else:
-        rows = _reducing_balance_schedule(loan.principal_amount, loan.loan_type.interest_rate, loan.tenure_months)
-
-    created = []
-    for i, (principal_component, interest_component) in enumerate(rows, start=1):
-        due_date = loan.disbursement_date + relativedelta(months=i)  # first EMI due one month after disbursement
-        created.append(LoanEmiSchedule.objects.create(
-            loan=loan, installment_number=i, due_date=due_date,
-            principal_component=principal_component, interest_component=interest_component,
-            emi_amount=principal_component + interest_component,
-        ))
-    return created
+    rows = _schedule_rows(loan)
+    if loan.total_interest is not None:
+        EmployeeLoan.objects.filter(pk=loan.pk).update(total_interest=loan.total_interest)
+    start = first_due(loan)
+    return [LoanEmiSchedule.objects.create(
+        loan=loan, installment_number=i, due_date=start + relativedelta(months=i - 1),
+        principal_component=principal, interest_component=interest, emi_amount=principal + interest,
+    ) for i, (principal, interest) in enumerate(rows, start=1)]
 
 
 def deduct_emi(schedule_row: LoanEmiSchedule, run) -> LoanEmiSchedule:
@@ -108,9 +112,11 @@ def deduct_emi(schedule_row: LoanEmiSchedule, run) -> LoanEmiSchedule:
     schedule_row.save(update_fields=['status', 'deducted_in_run'])
 
     loan.outstanding_balance = max(Decimal('0'), loan.outstanding_balance - schedule_row.principal_component)
-    if loan.outstanding_balance == 0:
+    # Interest can still be waiting after the last of the principal (a flat loan repaid faster), so both must be done.
+    if loan.outstanding_balance == 0 and not loan.emi_schedule.filter(status=LoanEmiSchedule.STATUS_PENDING).exists():
         loan.status = EmployeeLoan.STATUS_CLOSED
-    loan.save(update_fields=['outstanding_balance', 'status', 'updated_at'])
+        loan.closed_on = timezone.localdate()
+    loan.save(update_fields=['outstanding_balance', 'status', 'closed_on', 'updated_at'])
     return schedule_row
 
 
@@ -125,7 +131,8 @@ def foreclose_loan(loan: EmployeeLoan) -> EmployeeLoan:
     LoanEmiSchedule.objects.filter(loan=loan, status=LoanEmiSchedule.STATUS_PENDING).update(status=LoanEmiSchedule.STATUS_SKIPPED)
     loan.status = EmployeeLoan.STATUS_FORECLOSED
     loan.outstanding_balance = Decimal('0')
-    loan.save(update_fields=['status', 'outstanding_balance', 'updated_at'])
+    loan.closed_on = timezone.localdate()
+    loan.save(update_fields=['status', 'outstanding_balance', 'closed_on', 'updated_at'])
     return loan
 
 
@@ -148,35 +155,41 @@ def salary_advance_type() -> LoanType:
         name='Salary advance', interest_type=LoanType.INTEREST_NONE, max_tenure_months=60))[0]
 
 
-class LoanRequestError(ValueError):
-    """A loan request that breaks the loan type's limits; the message is shown to the user."""
-
-
 @transaction.atomic
-def create_loan(*, employee, principal: Decimal, disbursement_date, approved_by, loan_type=None,
-                tenure_months=None, monthly_installment=None, notes='') -> EmployeeLoan:
-    """Record a loan or salary advance and build its EMI schedule. Give either a monthly instalment (interest-free
-    only) or a number of months."""
+def create_loan(*, employee, principal: Decimal, disbursement_date, approved_by, loan_type=None, tenure_months=None,
+                monthly_installment=None, notes='', interest_type=None, interest_rate=None, first_due_date=None) -> EmployeeLoan:
+    """Record a loan or salary advance and build its EMI schedule. Give a monthly instalment or a number of months.
+    Interest is the loan type's unless agreed otherwise for this loan; either way it is copied onto the loan."""
     loan_type = loan_type or salary_advance_type()
+    if approved_by is not None and approved_by.pk == employee.pk:
+        raise LoanRequestError('You cannot record a loan for yourself. Ask another payroll editor.')
     if principal <= 0:
         raise LoanRequestError('The amount must be more than zero.')
     if loan_type.max_amount and principal > loan_type.max_amount:
         raise LoanRequestError(f'{loan_type.name} is limited to {loan_type.max_amount}.')
-    if monthly_installment:
-        if loan_type.interest_type != LoanType.INTEREST_NONE:
-            raise LoanRequestError('A fixed monthly instalment is only for interest-free advances.')
-        if monthly_installment <= 0:
-            raise LoanRequestError('The monthly instalment must be more than zero.')
-        tenure_months = math.ceil(principal / monthly_installment)
-    if not tenure_months or tenure_months < 1:
+    if monthly_installment is not None and monthly_installment <= 0:
+        raise LoanRequestError('The monthly instalment must be more than zero.')
+    if not monthly_installment and (not tenure_months or tenure_months < 1):
         raise LoanRequestError('Give a monthly instalment or the number of months.')
-    if tenure_months > loan_type.max_tenure_months:
-        raise LoanRequestError(f'{loan_type.name} must be repaid within {loan_type.max_tenure_months} months.')
-    loan = EmployeeLoan.objects.create(
-        employee=employee, loan_type=loan_type, principal_amount=principal, tenure_months=tenure_months,
-        monthly_installment=monthly_installment or None, disbursement_date=disbursement_date,
+    if interest_type is None:
+        interest_type, interest_rate = loan_type.interest_type, loan_type.interest_rate
+    if interest_type not in dict(LoanType.INTEREST_CHOICES):
+        raise LoanRequestError('Choose no interest, flat or reducing balance.')
+    interest_rate = Decimal(interest_rate or 0) if interest_type != LoanType.INTEREST_NONE else Decimal('0')
+    if interest_type != LoanType.INTEREST_NONE and not 0 < interest_rate <= 100:
+        raise LoanRequestError('Give a yearly interest rate between 0 and 100.')
+    if first_due_date and first_due_date < disbursement_date:
+        raise LoanRequestError('Recovery cannot start before the money is given.')
+    loan = EmployeeLoan(
+        employee=employee, loan_type=loan_type, principal_amount=principal, tenure_months=tenure_months or 1,
+        monthly_installment=monthly_installment or None, disbursement_date=disbursement_date, first_due_date=first_due_date,
+        interest_type=interest_type, interest_rate=interest_rate,
         outstanding_balance=principal, approved_by=approved_by, notes=notes or '',
     )
+    loan.tenure_months = len(_schedule_rows(loan))
+    if loan.tenure_months > loan_type.max_tenure_months:
+        raise LoanRequestError(f'{loan_type.name} must be repaid within {loan_type.max_tenure_months} months.')
+    loan.save()
     generate_emi_schedule(loan)
     return loan
 
@@ -226,72 +239,9 @@ def release_cycle_emis(cycle) -> int:
 
 @transaction.atomic
 def postpone_emi(schedule_row: LoanEmiSchedule) -> LoanEmiSchedule:
-    """Leave this instalment out of the coming payroll and add the same amount one month after the last instalment,
-    so the balance is still fully recovered."""
-    loan = schedule_row.loan
-    last = LoanEmiSchedule.objects.select_for_update().filter(loan=loan).order_by('-installment_number').first()
+    """Leave this instalment out of the coming payroll; the schedule runs on at the end until the balance is recovered.
+    Returns the new last instalment."""
+    loan = EmployeeLoan.objects.select_for_update().get(pk=schedule_row.loan_id)
     skip_or_defer_emi(schedule_row, defer=True)
-    return LoanEmiSchedule.objects.create(
-        loan=loan, installment_number=last.installment_number + 1, due_date=last.due_date + relativedelta(months=1),
-        principal_component=schedule_row.principal_component, interest_component=schedule_row.interest_component,
-        emi_amount=schedule_row.emi_amount,
-    )
-
-
-# ── Employee loan / advance requests ─────────────────────────────────────────
-def submit_loan_request(employee, amount: Decimal, reason: str, requested_installment=None):
-    from apps.payroll.models import LoanRequest
-
-    if amount <= 0:
-        raise LoanRequestError('The amount must be more than zero.')
-    if not (reason or '').strip():
-        raise LoanRequestError('Say what the loan or advance is for.')
-    if requested_installment is not None and (requested_installment <= 0 or requested_installment > amount):
-        raise LoanRequestError('The monthly repayment must be more than zero and not more than the amount.')
-    if LoanRequest.objects.filter(employee=employee, status=LoanRequest.STATUS_PENDING).exists():
-        raise LoanRequestError('You already have a request waiting for a decision.')
-    return LoanRequest.objects.create(employee=employee, amount=amount, reason=reason.strip()[:255],
-                                      requested_installment=requested_installment)
-
-
-@transaction.atomic
-def approve_loan_request(loan_request, actor, *, monthly_installment: Decimal = None, disbursement_date,
-                         note='', loan_type=None, tenure_months=None):
-    """Admin approves and sets the EMI: the loan is created and payroll starts recovering it."""
-    from django.utils import timezone
-    from apps.payroll.models import LoanRequest
-
-    loan_request = LoanRequest.objects.select_for_update().get(pk=loan_request.pk)
-    if loan_request.status != LoanRequest.STATUS_PENDING:
-        raise LoanRequestError('This request has already been decided.')
-    if loan_request.employee_id == actor.pk:
-        raise LoanRequestError('You cannot approve your own request.')
-    loan = create_loan(
-        employee=loan_request.employee, principal=loan_request.amount, disbursement_date=disbursement_date,
-        approved_by=actor, loan_type=loan_type, tenure_months=tenure_months,
-        monthly_installment=monthly_installment,
-        notes=f'Requested by the employee: {loan_request.reason}'[:255],
-    )
-    loan_request.status = LoanRequest.STATUS_APPROVED
-    loan_request.decided_by = actor
-    loan_request.decided_at = timezone.now()
-    loan_request.decision_note = (note or '').strip()[:255]
-    loan_request.loan = loan
-    loan_request.save()
-    return loan_request
-
-
-def reject_loan_request(loan_request, actor, note: str):
-    from django.utils import timezone
-    from apps.payroll.models import LoanRequest
-
-    if loan_request.status != LoanRequest.STATUS_PENDING:
-        raise LoanRequestError('This request has already been decided.')
-    if not (note or '').strip():
-        raise LoanRequestError('Say why the request is declined.')
-    loan_request.status = LoanRequest.STATUS_REJECTED
-    loan_request.decided_by = actor
-    loan_request.decided_at = timezone.now()
-    loan_request.decision_note = note.strip()[:255]
-    loan_request.save(update_fields=['status', 'decided_by', 'decided_at', 'decision_note', 'updated_at'])
-    return loan_request
+    rebuild_schedule(loan, after=schedule_row)
+    return loan.emi_schedule.order_by('installment_number').last()

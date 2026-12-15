@@ -1,37 +1,78 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useT } from "@/hooks/useI18n";
 import type { PayDayBasis, PayrollSettings, RoundingMode } from "@/types/payroll";
+import { PAY_DAYS_CSS } from "./payDaysStyles";
 
 interface PayDaysSectionProps {
   draft: Partial<PayrollSettings>;
   onChange: <K extends keyof PayrollSettings>(key: K, value: PayrollSettings[K]) => void;
 }
 
-const INPUT_CLASS = "w-full rounded-lg border border-[var(--outline-v)] text-sm px-3 py-2 text-[var(--on-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-c)]";
-
 interface Choice<T> {
   value: T;
   label: string;
 }
 
-function ChoiceButtons<T extends string | boolean>({ choices, current, onPick }: { choices: Choice<T>[]; current: T | undefined; onPick: (value: T) => void }) {
+interface ChoiceButtonsProps<T> {
+  label: string;
+  choices: Choice<T>[];
+  current: T | undefined;
+  onPick: (value: T) => void;
+}
+
+/** Segmented control: one option is always shown as chosen. */
+function ChoiceButtons<T extends string | boolean>({ label, choices, current, onPick }: ChoiceButtonsProps<T>) {
   return (
-    <div className="flex gap-2">
-      {choices.map(choice => (
-        <button
-          key={String(choice.value)}
-          type="button"
-          onClick={() => onPick(choice.value)}
-          className={`flex-1 py-2 rounded-lg text-[12px] font-semibold border transition-all ${
-            current === choice.value
-              ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-              : "border-[var(--outline-v)] text-[var(--on-variant)] hover:border-[var(--primary-c)]"
-          }`}
-        >
-          {choice.label}
-        </button>
-      ))}
+    <div className="pc-seg" role="group" aria-label={label}>
+      {choices.map(choice => {
+        const isOn = current === choice.value;
+        return (
+          <button key={String(choice.value)} type="button" aria-pressed={isOn} onClick={() => onPick(choice.value)}>
+            {isOn && <i className="ti ti-check" aria-hidden="true" />}
+            {choice.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface SettingCardProps {
+  label: string;
+  help: string;
+  children: ReactNode;
+}
+
+function SettingCard({ label, help, children }: SettingCardProps) {
+  return (
+    <div className="pc-card">
+      <div>
+        <p className="pc-label">{label}</p>
+        <p className="pc-help">{help}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+interface NumberFieldProps {
+  ariaLabel: string;
+  value: string | undefined;
+  step: string;
+  max?: number;
+  prefix?: string;
+  suffix?: string;
+  onValue: (value: string) => void;
+}
+
+function NumberField({ ariaLabel, value, step, max, prefix, suffix, onValue }: NumberFieldProps) {
+  return (
+    <div className="pc-field">
+      {prefix && <span className="pc-affix pre" aria-hidden="true">{prefix}</span>}
+      <input type="number" step={step} min={0} max={max} aria-label={ariaLabel} value={value ?? ""} onChange={e => onValue(e.target.value)} />
+      {suffix && <span className="pc-affix post" aria-hidden="true">{suffix}</span>}
     </div>
   );
 }
@@ -61,56 +102,43 @@ export default function PayDaysSection({ draft, onChange }: PayDaysSectionProps)
     { value: false, label: t("Do not deduct") },
   ];
   return (
-    <div className="px-5 py-5 border-b border-[var(--outline-v)]">
-      <div className="text-[12px] font-bold uppercase tracking-wider mb-3" style={{ color: "var(--on-variant)" }}>{t("Pay calculation")}</div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("One day's pay is divided by")}</label>
-          <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Calendar days counts every day in the pay period, including weekly offs and holidays")}</div>
-          <ChoiceButtons choices={basisChoices} current={draft.pay_day_basis} onPick={value => onChange("pay_day_basis", value)} />
-        </div>
-        <div>
-          <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("PF, ESI and professional tax are worked out on")}</label>
-          <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Earned pay is the monthly pay less loss-of-pay days")}</div>
-          <ChoiceButtons choices={earnedChoices} current={draft.statutory_on_earned_pay} onPick={value => onChange("statutory_on_earned_pay", value)} />
-        </div>
-        <div>
-          <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Income tax (TDS) on payslips")}</label>
-          <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Switch off only if income tax is handled outside payroll")}</div>
-          <ChoiceButtons choices={taxChoices} current={draft.deduct_income_tax} onPick={value => onChange("deduct_income_tax", value)} />
-        </div>
-        <div>
-          <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Default PF rate (%) and wage ceiling (₹)")}</label>
-          <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Used for a branch that has no PF settings of its own")}</div>
-          <div className="flex gap-2">
-            <input type="number" step="0.01" min={0} max={100} aria-label={t("Default PF rate (%)")} value={draft.pf_default_rate ?? ""}
-              onChange={e => onChange("pf_default_rate", e.target.value)} className={INPUT_CLASS} />
-            <input type="number" step="1" min={0} aria-label={t("Default PF wage ceiling (₹)")} value={draft.pf_default_wage_ceiling ?? ""}
-              onChange={e => onChange("pf_default_wage_ceiling", e.target.value)} className={INPUT_CLASS} />
-          </div>
-        </div>
-        <div>
-          <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Employee payslips")}</label>
-          <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("On request: employees see a salary summary and get a signed copy from HR")}</div>
-          <ChoiceButtons choices={payslipChoices} current={draft.payslip_access} onPick={value => onChange("payslip_access", value)} />
-        </div>
-        <div>
-          <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Performance hold (%)")}</label>
-          <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Share of earned pay held each month for employees marked for a performance hold")}</div>
-          <input type="number" step="0.5" min={0} max={100} aria-label={t("Performance hold (%)")} value={draft.performance_hold_percent ?? ""}
-            onChange={e => onChange("performance_hold_percent", e.target.value)} className={INPUT_CLASS} />
-        </div>
-        <div>
-          <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Rounding of PF and ESI")}</label>
-          <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Applies to both employee and employer amounts")}</div>
-          <ChoiceButtons choices={roundingChoices} current={draft.contribution_rounding} onPick={value => onChange("contribution_rounding", value)} />
-        </div>
-        <div>
-          <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Rounding of net pay")}</label>
-          <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("The difference shows on the payslip as Rounding off")}</div>
-          <ChoiceButtons choices={roundingChoices} current={draft.net_pay_rounding} onPick={value => onChange("net_pay_rounding", value)} />
-        </div>
+    <section className="pc-section">
+      <style>{PAY_DAYS_CSS}</style>
+      <div className="pc-head">
+        <span className="pc-head-icon" aria-hidden="true"><i className="ti ti-calculator" /></span>
+        <h3 className="pc-title">{t("Pay calculation")}</h3>
       </div>
-    </div>
+      <div className="pc-grid">
+        <SettingCard label={t("One day's pay is divided by")} help={t("Calendar days counts every day in the pay period, including weekly offs and holidays")}>
+          <ChoiceButtons label={t("One day's pay is divided by")} choices={basisChoices} current={draft.pay_day_basis} onPick={value => onChange("pay_day_basis", value)} />
+        </SettingCard>
+        <SettingCard label={t("PF, ESI and professional tax are worked out on")} help={t("Earned pay is the monthly pay less loss-of-pay days")}>
+          <ChoiceButtons label={t("PF, ESI and professional tax are worked out on")} choices={earnedChoices} current={draft.statutory_on_earned_pay} onPick={value => onChange("statutory_on_earned_pay", value)} />
+        </SettingCard>
+        <SettingCard label={t("Income tax (TDS) on payslips")} help={t("Switch off only if income tax is handled outside payroll")}>
+          <ChoiceButtons label={t("Income tax (TDS) on payslips")} choices={taxChoices} current={draft.deduct_income_tax} onPick={value => onChange("deduct_income_tax", value)} />
+        </SettingCard>
+        <SettingCard label={t("Default PF rate (%) and wage ceiling (₹)")} help={t("Used for a branch that has no PF settings of its own")}>
+          <div className="pc-inputs">
+            <NumberField ariaLabel={t("Default PF rate (%)")} value={draft.pf_default_rate} step="0.01" max={100} suffix="%" onValue={value => onChange("pf_default_rate", value)} />
+            <NumberField ariaLabel={t("Default PF wage ceiling (₹)")} value={draft.pf_default_wage_ceiling} step="1" prefix="₹" onValue={value => onChange("pf_default_wage_ceiling", value)} />
+          </div>
+        </SettingCard>
+        <SettingCard label={t("Employee payslips")} help={t("On request: employees see only their pay structure and get a signed copy from HR")}>
+          <ChoiceButtons label={t("Employee payslips")} choices={payslipChoices} current={draft.payslip_access} onPick={value => onChange("payslip_access", value)} />
+        </SettingCard>
+        <SettingCard label={t("Performance hold (%)")} help={t("Share of earned pay held each month for employees marked for a performance hold")}>
+          <div className="pc-inputs">
+            <NumberField ariaLabel={t("Performance hold (%)")} value={draft.performance_hold_percent} step="0.5" max={100} suffix="%" onValue={value => onChange("performance_hold_percent", value)} />
+          </div>
+        </SettingCard>
+        <SettingCard label={t("Rounding of PF and ESI")} help={t("Applies to both employee and employer amounts")}>
+          <ChoiceButtons label={t("Rounding of PF and ESI")} choices={roundingChoices} current={draft.contribution_rounding} onPick={value => onChange("contribution_rounding", value)} />
+        </SettingCard>
+        <SettingCard label={t("Rounding of net pay")} help={t("The difference shows on the payslip as Rounding off")}>
+          <ChoiceButtons label={t("Rounding of net pay")} choices={roundingChoices} current={draft.net_pay_rounding} onPick={value => onChange("net_pay_rounding", value)} />
+        </SettingCard>
+      </div>
+    </section>
   );
 }

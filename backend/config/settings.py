@@ -364,6 +364,8 @@ WFH_ADDRESS_RADIUS_M = env.int('WFH_ADDRESS_RADIUS_M', default=500)
 ASSESSMENTS_ENABLED = env.bool('ASSESSMENTS_ENABLED', default=False)   # candidate/employee assessments
 FACE_ID_ENABLED     = env.bool('FACE_ID_ENABLED', default=False)       # Face ID registration and face punch-in
 TIMESHEETS_ENABLED  = env.bool('TIMESHEETS_ENABLED', default=False)    # weekly project timesheets and Work Status
+# Employees asking for a loan in the app. Off: they ask management directly, HR records the agreed loan, and the employee only views it.
+LOAN_REQUESTS_ENABLED = env.bool('LOAN_REQUESTS_ENABLED', default=False)
 
 # Attendance only from biometric devices: web, mobile-app, face and voice punch-in are refused and their buttons hidden.
 # HR corrections and regularisation still work. Turn off to bring self-service punching back; no code change needed.

@@ -7,7 +7,7 @@ import HomePayslipsPanel from "./HomePayslipsPanel";
 
 afterEach(() => cleanup());
 
-const panel = <HomePayslipsPanel payslips={[]} form16FyStartYear={2025} onViewAll={vi.fn()} />;
+const panel = <HomePayslipsPanel payslips={[]} isOnRequest form16FyStartYear={2025} onViewAll={vi.fn()} />;
 
 describe("HomePayslipsPanel: Employment letter", () => {
   it("downloads the employment letter PDF, the same one the Employment tab offers", () => {
@@ -31,8 +31,19 @@ describe("HomePayslipsPanel: Employment letter", () => {
   });
 
   it("hides Form 16 when there is no closed financial year yet", () => {
-    render(<HomePayslipsPanel payslips={[]} form16FyStartYear={null} onViewAll={vi.fn()} />);
+    render(<HomePayslipsPanel payslips={[]} isOnRequest form16FyStartYear={null} onViewAll={vi.fn()} />);
     expect(screen.queryByRole("link", { name: /Form 16/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Employment letter/ })).toBeTruthy();
+  });
+});
+
+describe("HomePayslipsPanel: payslips on request", () => {
+  it("lists the month with a way to ask HR, and shows no amount or download", () => {
+    const onViewAll = vi.fn();
+    render(<HomePayslipsPanel payslips={[{ cycle_start: "2026-11-21", pay_date: "2026-12-30", net_pay: "50000" }]} isOnRequest form16FyStartYear={null} onViewAll={onViewAll} />);
+    expect(screen.queryByText(/50,000/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /^Download/ })).toBeNull();
+    screen.getByRole("button", { name: "Request payslip" }).click();
+    expect(onViewAll).toHaveBeenCalled();
   });
 });

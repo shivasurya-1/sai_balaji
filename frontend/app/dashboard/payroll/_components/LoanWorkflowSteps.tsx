@@ -2,38 +2,37 @@
 
 import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
-import type { EmployeeLoanDetail } from "@/types/loans";
 
 const WORKFLOW_STEPS = [
   {
     step: 1,
     icon: "ti-file-plus",
-    title: "Request or Record",
-    detail: "Employee submits a request in My Workspace, or HR records a loan / advance directly.",
+    title: "Agree with management",
+    detail: "The employee asks management directly. Nothing is shown to the employee at this stage.",
   },
   {
     step: 2,
     icon: "ti-shield-check",
-    title: "Review & Approve",
-    detail: "Admin approves, sets the monthly EMI or tenure and disbursement date, or declines with a reason.",
+    title: "HR records it",
+    detail: "Once approved, HR records the amount, interest and monthly repayment, and both sign the agreement.",
   },
   {
     step: 3,
     icon: "ti-calendar-stats",
-    title: "Schedule Generated",
-    detail: "Monthly instalments are scheduled automatically, starting one month after disbursement.",
+    title: "Employee can see it",
+    detail: "The balance, the monthly plan and the payment timeline appear under Payslips in My Workspace.",
   },
   {
     step: 4,
     icon: "ti-repeat",
     title: "Payroll Recovery",
-    detail: "Due EMIs are reserved when payroll is processed and deducted once the cycle is marked Paid.",
+    detail: "Deducted in the monthly payroll. The amount can be raised, lowered or left out until payslips are released.",
   },
   {
     step: 5,
     icon: "ti-circle-check",
     title: "Closure / F&F",
-    detail: "Closes automatically at ₹0 balance, can be foreclosed early, or recovered in Final Settlement.",
+    detail: "Closes by itself at ₹0, or early when the employee pays the rest directly with proof. Both sign the closing paper.",
   },
 ] as const;
 
@@ -89,7 +88,7 @@ export function LoanWorkflowGuide() {
               {t("Loans & Advances Workflow")}
             </div>
             <div style={{ fontSize: 12, color: "var(--on-variant)" }}>
-              {t("1. Request / Record → 2. Approve & Set EMI → 3. Schedule → 4. Payroll Recovery → 5. Closure")}
+              {t("1. Agree → 2. Record → 3. Employee sees it → 4. Payroll Recovery → 5. Closure")}
             </div>
           </div>
         </div>
@@ -147,79 +146,6 @@ export function LoanWorkflowGuide() {
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-/** 4-step lifecycle indicator for a single loan inside its detail view. */
-export function LoanLifecycleStepper({ loan }: { loan: EmployeeLoanDetail }) {
-  const t = useT();
-  const deductedCount = loan.schedule.filter(row => row.status === "deducted").length;
-  const reservedCount = loan.schedule.filter(row => row.status === "pending" && Boolean(row.deducted_in_cycle)).length;
-  const isFinished = loan.status === "closed" || loan.status === "foreclosed";
-
-  const steps = [
-    { label: t("Disbursed"), sub: loan.disbursement_date, done: true, active: false },
-    { label: t("Schedule Ready"), sub: t("{count} EMIs", { count: loan.schedule.length }), done: loan.schedule.length > 0, active: false },
-    {
-      label: t("Payroll Recovery"),
-      sub: reservedCount > 0
-        ? t("{paid} paid · {res} in cycle", { paid: deductedCount, res: reservedCount })
-        : t("{paid} of {total} paid", { paid: deductedCount, total: loan.schedule.length }),
-      done: isFinished,
-      active: !isFinished,
-    },
-    {
-      label: loan.status === "foreclosed" ? t("Closed Early") : t("Repaid"),
-      sub: isFinished ? t("Balance ₹0") : t("Pending"),
-      done: isFinished,
-      active: false,
-    },
-  ];
-
-  return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-        gap: 8,
-        padding: 12,
-        borderRadius: 10,
-        background: "var(--bg-low)",
-        border: "1px solid var(--outline-v)",
-        marginBottom: 16,
-      }}
-    >
-      {steps.map((item, idx) => {
-        const bg = item.done ? "var(--success)" : item.active ? "var(--primary)" : "var(--outline-v)";
-        const text = item.done || item.active ? "#fff" : "var(--on-variant)";
-        return (
-          <div key={item.label} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: "50%",
-                display: "grid",
-                placeItems: "center",
-                fontSize: 12,
-                fontWeight: 700,
-                background: bg,
-                color: text,
-                flexShrink: 0,
-              }}
-            >
-              {item.done ? <i className="ti ti-check" aria-hidden="true" /> : idx + 1}
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--on-bg)" }}>{item.label}</div>
-              <div style={{ fontSize: 11, color: "var(--on-variant)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {item.sub}
-              </div>
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }

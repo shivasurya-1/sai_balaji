@@ -3,11 +3,13 @@
 import { Fragment, useEffect, useState } from "react";
 import { useFetch } from "@/hooks/useFetch";
 import { useT } from "@/hooks/useI18n";
+import { usePermission } from "@/hooks/usePermission";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import ConfirmModal from "@/components/ConfirmModal";
 import type { EligibleEmployee, EmployeePayslip, ProcessPayrollResult } from "@/types/payroll";
 import BackButton from "@/components/shared/BackButton";
+import CycleLoanRecoveriesCard from "@/components/loans/CycleLoanRecoveriesCard";
 
 interface Props {
   cycleId: string;
@@ -22,6 +24,7 @@ const fmt = (n: number | string) =>
 
 export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Props) {
   const t = useT();
+  const canOpenLoans = usePermission("settings.edit");   // loans are for Admin only
   const [processing, setProcessing] = useState(false);
   const [processed, setProcessed]   = useState(false);
   const [processErr, setProcessErr] = useState<string | null>(null);
@@ -208,6 +211,9 @@ export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Prop
               <div className="stat-sub">{t("Gross − Deductions")}</div>
             </div>
           </div>
+
+          {/* Remounted after a recompute, which can bring other instalments onto this payroll */}
+          {!processing && canOpenLoans && <CycleLoanRecoveriesCard cycleId={cycleId} onChanged={refetch} />}
 
           {/* Earnings table */}
           <div className="card">

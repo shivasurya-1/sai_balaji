@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/useI18n";
+import { FEATURES } from "@/lib/features";
 import { formatRupees } from "@/lib/loanPreview";
 import type { LoanSummary } from "@/types/loans";
 
@@ -33,33 +34,35 @@ export default function LoanSummaryCards({
         marginBottom: 20,
       }}
     >
-      <button
-        type="button"
-        onClick={onSelectRequests}
-        className="card"
-        style={{
-          padding: 16,
-          textAlign: "left",
-          cursor: "pointer",
-          border: pendingCount > 0 ? "1.5px solid color-mix(in srgb, var(--warn) 45%, var(--outline-v))" : undefined,
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--on-variant)" }}>{t("Pending Requests")}</span>
-          <i className="ti ti-clock-hour-4" style={{ fontSize: 18, color: pendingCount > 0 ? "var(--warn)" : "var(--on-variant)" }} />
-        </div>
-        <div style={{ fontSize: 24, fontWeight: 800, color: "var(--on-bg)", fontVariantNumeric: "tabular-nums" }}>
-          {loading ? "—" : pendingCount}
-        </div>
-        <div style={{ fontSize: 11.5, color: "var(--on-variant)", marginTop: 4 }}>
-          {loading
-            ? t("Loading…")
-            : t("{approved} approved · {rejected} declined", {
-                approved: summary?.approved_requests ?? 0,
-                rejected: summary?.rejected_requests ?? 0,
-              })}
-        </div>
-      </button>
+      {FEATURES.loanRequests && (
+        <button
+          type="button"
+          onClick={onSelectRequests}
+          className="card"
+          style={{
+            padding: 16,
+            textAlign: "left",
+            cursor: "pointer",
+            border: pendingCount > 0 ? "1.5px solid color-mix(in srgb, var(--warn) 45%, var(--outline-v))" : undefined,
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--on-variant)" }}>{t("Pending Requests")}</span>
+            <i className="ti ti-clock-hour-4" style={{ fontSize: 18, color: pendingCount > 0 ? "var(--warn)" : "var(--on-variant)" }} />
+          </div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: "var(--on-bg)", fontVariantNumeric: "tabular-nums" }}>
+            {loading ? "—" : pendingCount}
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--on-variant)", marginTop: 4 }}>
+            {loading
+              ? t("Loading…")
+              : t("{approved} approved · {rejected} declined", {
+                  approved: summary?.approved_requests ?? 0,
+                  rejected: summary?.rejected_requests ?? 0,
+                })}
+          </div>
+        </button>
+      )}
 
       <button type="button" onClick={onSelectLoans} className="card" style={{ padding: 16, textAlign: "left", cursor: "pointer" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>

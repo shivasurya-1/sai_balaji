@@ -9,7 +9,8 @@ def _period(payslip) -> str:
 
 
 class PayslipSummarySerializer(serializers.ModelSerializer):
-    """What an employee sees for a month when payslips are issued on request: enough to check that pay ran correctly."""
+    """What an employee sees for a month when payslips are issued on request: the month, their paid days and their request.
+    No pay figures: those come only on the signed copy HR issues (owner decision, 15 Dec 2026)."""
     cycle_start = serializers.DateField(source='cycle.cycle_start', read_only=True)
     cycle_end = serializers.DateField(source='cycle.cycle_end', read_only=True)
     pay_date = serializers.DateField(source='cycle.pay_date', read_only=True)
@@ -19,7 +20,7 @@ class PayslipSummarySerializer(serializers.ModelSerializer):
     class Meta:
         model = EmployeePayslip
         fields = ['id', 'cycle_start', 'cycle_end', 'pay_date', 'status', 'total_working_days', 'lop_days', 'paid_days',
-                  'gross_earnings', 'total_deductions', 'income_tax', 'net_pay', 'request']
+                  'request']
 
     def get_paid_days(self, payslip):
         return payslip.total_working_days - payslip.lop_days
@@ -51,3 +52,11 @@ class PayslipRequestSerializer(serializers.ModelSerializer):
 
     def get_has_file(self, row):
         return bool(row.signed_file)
+
+
+class MyPayslipRequestSerializer(PayslipRequestSerializer):
+    """The employee's own request: the same, without the pay figure HR sees next to it."""
+    net_pay = None
+
+    class Meta(PayslipRequestSerializer.Meta):
+        fields = [name for name in PayslipRequestSerializer.Meta.fields if name != 'net_pay']

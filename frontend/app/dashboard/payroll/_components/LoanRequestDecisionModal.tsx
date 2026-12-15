@@ -1,72 +1,45 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Modal from "@/components/Modal";
+import LoanTermsFields from "@/components/loans/LoanTermsFields";
+import { LOAN_CSS } from "@/components/loans/loanStyles";
 import { useT } from "@/hooks/useI18n";
+import { useLoanTerms } from "@/hooks/useLoanTerms";
 import { approveLoanRequest, loanErrorMessage, rejectLoanRequest } from "@/hooks/useLoans";
-import { buildLoanSchedulePreview, formatRupees } from "@/lib/loanPreview";
-import type { LoanRequestRow, LoanType } from "@/types/loans";
+import { formatDate } from "@/lib/formatDate";
+import { formatRupees } from "@/lib/loanPreview";
+import type { LoanRequestRow } from "@/types/loans";
 
 interface LoanRequestDecisionModalProps {
   row: LoanRequestRow;
   kind: "approve" | "reject";
-  loanTypes: LoanType[];
   onClose: () => void;
   onSuccess: (message: string) => void;
 }
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** Guided Approve (with live EMI preview) or Decline modal for an employee loan/advance request. */
 export default function LoanRequestDecisionModal({
   row,
   kind,
-  loanTypes,
   onClose,
   onSuccess,
 }: LoanRequestDecisionModalProps) {
   const t = useT();
-  const [loanTypeId, setLoanTypeId] = useState("");
-  const [repayBy, setRepayBy] = useState<"installment" | "months">("installment");
-  const [installment, setInstallment] = useState(row.requested_installment ?? "");
-  const [months, setMonths] = useState("");
-  const [givenOn, setGivenOn] = useState(today());
+  const form = useLoanTerms(row.amount, row.requested_installment ?? "");
+  const { preview } = form;
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const selectedType = useMemo(() => {
-    if (loanTypeId) return loanTypes.find(item => item.id === loanTypeId) ?? null;
-    return loanTypes.find(item => item.code === "SALARY_ADVANCE") ?? null;
-  }, [loanTypeId, loanTypes]);
-
-  const isInterestBearing = (selectedType?.interest_type ?? "none") !== "none";
-  const effectiveRepayBy = isInterestBearing ? "months" : repayBy;
-
-  const preview = useMemo(() => {
-    if (kind !== "approve") return null;
-    return buildLoanSchedulePreview({
-      principal: Number(row.amount),
-      disbursementDate: givenOn,
-      interestType: selectedType?.interest_type ?? "none",
-      annualRate: Number(selectedType?.interest_rate ?? 0),
-      monthlyInstallment: effectiveRepayBy === "installment" ? Number(installment) : null,
-      tenureMonths: effectiveRepayBy === "months" ? Math.round(Number(months)) : null,
-    });
-  }, [kind, row.amount, givenOn, selectedType, effectiveRepayBy, installment, months]);
-
   async function submit() {
+    const problem = kind === "approve" ? form.problem() : null;
+    setError(problem ?? "");
+    if (problem) return;
     setBusy(true);
-    setError("");
     try {
       if (kind === "approve") {
-        await approveLoanRequest(row.id, {
-          monthly_installment: effectiveRepayBy === "installment" ? installment : null,
-          tenure_months: effectiveRepayBy === "months" ? Math.round(Number(months)) : null,
-          disbursement_date: givenOn,
-          note: note.trim(),
-          loan_type: loanTypeId || null,
-        });
+        await approveLoanRequest(row.id, { ...form.toRequest(), note: note.trim() });
         onSuccess(t("Request approved. Loan created and EMI schedule generated."));
       } else {
         await rejectLoanRequest(row.id, note.trim());
@@ -87,6 +60,7 @@ export default function LoanRequestDecisionModal({
           : t("Decline loan request · {name}", { name: row.employee_name })
       }
       onClose={onClose}
+      size="lg"
       footer={
         <>
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>{t("Cancel")}</button>
@@ -96,6 +70,7 @@ export default function LoanRequestDecisionModal({
         </>
       }
     >
+      <style>{LOAN_CSS}</style>
       {error && <div className="alert alert-error mb-16"><i className="ti ti-alert-circle" /><div>{error}</div></div>}
 
       <div style={{ padding: 12, borderRadius: 8, background: "var(--bg-low)", marginBottom: 16, fontSize: 13 }}>
@@ -111,51 +86,11 @@ export default function LoanRequestDecisionModal({
 
       {kind === "approve" ? (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }} className="mb-16">
-            <div className="field-group">
-              <label className="field-label">{t("Loan Type")}</label>
-              <select className="field-input field-select" value={loanTypeId} onChange={e => setLoanTypeId(e.target.value)}>
-                <option value="">{t("Salary advance (0%)")}</option>
-                {loanTypes.filter(item => item.code !== "SALARY_ADVANCE").map(item => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="field-group">
-              <label className="field-label">{t("Disbursement Date")} *</label>
-              <input className="field-input" type="date" value={givenOn} onChange={e => setGivenOn(e.target.value)} />
-            </div>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }} className="mb-16">
-            <div className="field-group">
-              <label className="field-label">{t("Repayment Mode")}</label>
-              <select
-                className="field-input field-select"
-                value={effectiveRepayBy}
-                disabled={isInterestBearing}
-                onChange={e => setRepayBy(e.target.value === "months" ? "months" : "installment")}
-              >
-                {!isInterestBearing && <option value="installment">{t("Fixed monthly instalment (₹)")}</option>}
-                <option value="months">{t("Number of months")}</option>
-              </select>
-            </div>
-            {effectiveRepayBy === "installment" ? (
-              <div className="field-group">
-                <label className="field-label">{t("Monthly Instalment (₹)")} *</label>
-                <input className="field-input" type="number" min={1} value={installment} onChange={e => setInstallment(e.target.value)} />
-              </div>
-            ) : (
-              <div className="field-group">
-                <label className="field-label">{t("Tenure (months)")} *</label>
-                <input className="field-input" type="number" min={1} value={months} onChange={e => setMonths(e.target.value)} />
-              </div>
-            )}
-          </div>
+          <div className="mb-16"><LoanTermsFields form={form} /></div>
 
           {preview && (
             <div style={{ padding: 10, borderRadius: 8, background: "color-mix(in srgb, var(--success) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--success) 30%, transparent)", fontSize: 12.5, marginBottom: 14 }}>
-              <b>{t("Schedule preview")}:</b> {preview.tenureMonths} {t("EMIs")} · {t("First due")} {preview.firstDueDate} · {t("Last due")} {preview.lastDueDate}
+              <b>{t("Schedule preview")}:</b> {preview.tenureMonths} {t("EMIs")} · {t("First due")} {formatDate(preview.firstDueDate)} · {t("Last due")} {formatDate(preview.lastDueDate)}
               {" · "}{t("Total payable")} <b>₹{formatRupees(preview.totalPayable)}</b>
             </div>
           )}

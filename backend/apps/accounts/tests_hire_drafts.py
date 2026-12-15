@@ -10,7 +10,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.factories import make_role, make_user
-from apps.accounts.models import AuditLog, EmployeeCodeSeries, HireAction, OrgUnit, Position
+from apps.accounts.models import AuditLog, HireAction, OrgUnit, Position
 from apps.accounts.services_hire_drafts import existing_employee_match, expire_stale_drafts
 
 
@@ -52,11 +52,7 @@ class HireDraftTests(TestCase):
         action = self._draft()
         reserved = action.reserved_employee_id
         self.assertTrue(reserved)
-        series = EmployeeCodeSeries.objects.get(employment_type='Permanent')
-        before = series.next_sequence
         self.assertTrue(self.client.delete(reverse('hire-action-detail', args=[action.pk])).json()['data']['number_released'])
-        series.refresh_from_db()
-        self.assertEqual(series.next_sequence, before - 1)
         action.refresh_from_db()
         self.assertEqual(action.reserved_employee_id, '')
         # ...so the next draft is offered the same number again, not a gap.
@@ -65,11 +61,9 @@ class HireDraftTests(TestCase):
     def test_an_older_number_is_left_as_a_gap_not_reused(self):
         first = self._draft()
         second = self._draft()
-        series = EmployeeCodeSeries.objects.get(employment_type='Permanent')
-        before = series.next_sequence
+        freed = first.reserved_employee_id
         self.assertFalse(self.client.delete(reverse('hire-action-detail', args=[first.pk])).json()['data']['number_released'])
-        series.refresh_from_db()
-        self.assertEqual(series.next_sequence, before)
+        self.assertNotIn(self._draft().reserved_employee_id, (freed, second.reserved_employee_id))
         second.refresh_from_db()
         self.assertTrue(second.reserved_employee_id)  # the other draft keeps its own number
 

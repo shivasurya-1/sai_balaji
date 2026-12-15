@@ -1,7 +1,7 @@
 """An employee asks for a loan / salary advance; Admin approves and sets the EMI, which creates the loan (or declines)."""
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.accounts.factories import make_role, make_user
@@ -15,6 +15,7 @@ def _person(**extra):
     return make_user(f'loanreq{_count[0]}@example.com', employee_id=f'LQ{_count[0]:04d}', **extra)
 
 
+@override_settings(LOAN_REQUESTS_ENABLED=True)
 class LoanRequestFlowTests(TestCase):
     def setUp(self):
         self.employee = _person()

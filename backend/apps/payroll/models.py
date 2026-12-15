@@ -91,7 +91,7 @@ class PayrollSettings(models.Model):
                                              help_text="Rounding of PF and ESI amounts: 'none', 'nearest' or 'up'.")
     net_pay_rounding = models.CharField(max_length=10, default=ROUNDING_NONE,
                                         help_text="Rounding of net pay: 'none', 'nearest' or 'up'. The difference shows as 'Rounding off'.")
-    # 'on_request': employees see a salary summary only and get a payslip by asking HR, who uploads a signed, stamped copy.
+    # 'on_request': employees see their pay structure only (no figures) and get a payslip by asking HR, who uploads a signed, stamped copy.
     # 'direct': employees see and download their released payslips themselves.
     PAYSLIP_ACCESS_ON_REQUEST = 'on_request'
     PAYSLIP_ACCESS_DIRECT = 'direct'
@@ -1142,7 +1142,7 @@ from apps.payroll.models_reversal import ReversalEntry  # noqa: E402,F401
 # Phase 7B Task E.
 from apps.payroll.models_arrears import ArrearsRequest, ArrearsLine  # noqa: E402,F401
 # Phase 7B Task F.
-from apps.payroll.models_loan import LoanType, EmployeeLoan, LoanEmiSchedule, LoanRequest  # noqa: E402,F401
+from apps.payroll.models_loan import LoanType, EmployeeLoan, LoanEmiSchedule, LoanPayment, LoanRequest  # noqa: E402,F401
 # Phase 7B Task G.
 from apps.payroll.models_payment_instruction import PaymentInstruction  # noqa: E402,F401
 # Phase 7B Task H.

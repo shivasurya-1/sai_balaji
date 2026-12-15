@@ -34,6 +34,11 @@ export const NAV_ICONS: Record<string, React.ReactNode> = {
       <rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.4" />
     </svg>
   ),
+  loans: (
+    <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+      <path d="M4 8.5h12.5M13.5 5l3.5 3.5L13.5 12M20 15.5H7.5M10.5 12 7 15.5l3.5 3.5" />
+    </svg>
+  ),
   performance: (
     <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
       <path d="m12 3 2.6 5.6 6.1.8-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.4l6.1-.8z" />

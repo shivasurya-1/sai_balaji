@@ -35,7 +35,8 @@ Mark each item PASS / FAIL / N/A with evidence (file:line or a request you ran a
 |---|---|---|
 | PAN, Aadhaar, bank account | employee profile / documents | encrypted fields (`FIELD_ENCRYPTION_KEY`), blind index for lookups, masked in UI |
 | Face descriptors | attendance face registration | HTTPS-only endpoints, consent needed |
-| Salary, payslips, tax declarations | `apps/payroll` | payroll permissions; employees see only their own |
+| Salary, payslips, tax declarations | `apps/payroll` | payroll permissions; employees see only their own, and payslips without figures while they are on request |
+| Loans and advances, payment proofs | `apps/payroll` | Admin only (`loan_access.is_loan_admin`); employees see only their own recorded loans |
 | Contact, address, DOB, emergency contact | employee profile | employees.view / view_sensitive |
 | Documents (ID proofs, letters) | ImageKit private storage | signed, expiring URLs |
 

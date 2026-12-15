@@ -46,15 +46,30 @@ function equalPrincipalRows(principal: number, tenureMonths: number): number[] {
   return rows;
 }
 
-function fixedInstallmentRows(principal: number, installment: number): number[] {
-  const rows: number[] = [];
-  let left = round2(principal);
-  while (left > 0 && rows.length < 240) {
-    const amount = round2(Math.min(installment, left));
-    rows.push(amount);
-    left = round2(left - amount);
+const MAX_MONTHS = 360;
+
+/** A fixed amount a month until everything is repaid, interest first (mirrors services_loan_schedule.instalment_rows).
+ *  A remainder of up to one rupee joins the last month. Null when the amount never gets past the interest. */
+function fixedInstallmentRows(principal: number, installment: number, interestType: LoanInterestType, annualRate: number): Array<[number, number]> | null {
+  const monthlyRate = interestType === "none" ? 0 : annualRate / 1200;
+  const flatMonthly = interestType === "simple" ? round2(principal * monthlyRate) : 0;
+  if (installment <= round2(principal * monthlyRate)) return null;
+  let flatLeft = interestType === "simple" ? round2(flatMonthly * Math.ceil(round2(principal / (installment - flatMonthly) * 1e6) / 1e6)) : 0;
+  const rows: Array<[number, number]> = [];
+  let balance = round2(principal);
+  while (rows.length < MAX_MONTHS) {
+    const interest = interestType === "simple" ? Math.min(flatMonthly, flatLeft) : round2(balance * monthlyRate);
+    const left = round2(balance + (interestType === "simple" ? flatLeft : interest));
+    if (left - installment <= 1) {
+      rows.push([balance, round2(left - balance)]);
+      return rows;
+    }
+    const principalPart = Math.min(round2(installment - interest), balance);
+    rows.push([principalPart, round2(installment - principalPart)]);
+    flatLeft = round2(flatLeft - (installment - principalPart));
+    balance = round2(balance - principalPart);
   }
-  return rows;
+  return null;
 }
 
 function buildInterestRows(
@@ -63,10 +78,8 @@ function buildInterestRows(
   annualRate: number,
   tenureMonths: number,
   monthlyInstallment: number | null,
-): Array<[number, number]> {
-  if (interestType === "none" && monthlyInstallment && monthlyInstallment > 0) {
-    return fixedInstallmentRows(principal, monthlyInstallment).map(p => [p, 0]);
-  }
+): Array<[number, number]> | null {
+  if (monthlyInstallment && monthlyInstallment > 0) return fixedInstallmentRows(principal, monthlyInstallment, interestType, annualRate);
   if (interestType === "none" || annualRate <= 0) {
     return equalPrincipalRows(principal, tenureMonths).map(p => [p, 0]);
   }
@@ -101,17 +114,20 @@ export function buildLoanSchedulePreview(params: {
   annualRate: number;
   monthlyInstallment: number | null;
   tenureMonths: number | null;
+  /** First deduction; empty means one month after the loan is given. */
+  firstDueDate?: string | null;
 }): LoanSchedulePreview | null {
   const { principal, disbursementDate, interestType, annualRate, monthlyInstallment, tenureMonths } = params;
   if (!(principal > 0) || !disbursementDate) return null;
 
-  let resolvedTenure = tenureMonths ?? 0;
-  if (interestType === "none" && monthlyInstallment && monthlyInstallment > 0) {
-    resolvedTenure = Math.ceil(principal / monthlyInstallment);
-  }
-  if (!(resolvedTenure >= 1) || resolvedTenure > 240) return null;
+  if (interestType !== "none" && !(annualRate > 0)) return null;
+  const hasInstallment = monthlyInstallment !== null && monthlyInstallment > 0;
+  const months = tenureMonths ?? 0;
+  if (!hasInstallment && (!(months >= 1) || months > MAX_MONTHS)) return null;
 
-  const pairs = buildInterestRows(principal, interestType, annualRate, resolvedTenure, monthlyInstallment);
+  const pairs = buildInterestRows(principal, interestType, annualRate, months, monthlyInstallment);
+  if (!pairs) return null;
+  const firstDue = params.firstDueDate || addMonthsIso(disbursementDate, 1);
   let runningBalance = round2(principal);
   let totalInterest = 0;
 
@@ -120,7 +136,7 @@ export function buildLoanSchedulePreview(params: {
     totalInterest = round2(totalInterest + i);
     return {
       installmentNumber: index + 1,
-      dueDate: addMonthsIso(disbursementDate, index + 1),
+      dueDate: addMonthsIso(firstDue, index),
       principal: p,
       interest: i,
       total: round2(p + i),

@@ -1,6 +1,6 @@
 # Sai Balaji HRMS: mobile app handoff
 
-As of 2026-12-02. Backend: `shivasurya-1/sai_balaji`, branch `main`.
+As of 2026-12-15. Backend: `shivasurya-1/sai_balaji`, branch `main`.
 
 The mobile app is for employees and the people who approve their requests. Admin, Head Office HR and payroll
 management stay on the web only. The backend was adapted from the Royal HRMS / AIRA code, so some features an older
@@ -47,9 +47,10 @@ The remote branch `origin/mobile` is an old snapshot of the web repo, not a mobi
 | Leave approval route | Project Manager (L1) → Head Office HR (L2). The app shows the stage; L2 is web only. |
 | Regularisation route | Goes to Head Office HR. Employees submit from mobile; managers holding `attendance.view` and `attendance.create` can review L1. |
 | Pay period | The 21st to the 20th, and Sunday is the weekly off. Show attendance by pay period where it matters. |
-| Loan / salary advance request | New. Employees request; Admin approves on the web. |
+| Loans and salary advances | **View only** (changed 15 Dec 2026). Employees ask management directly and Admin records the approved loan on the web (Admin only, not HR), so the app must not offer a request form. Show each recorded loan with its balance, plan and payment timeline. |
 | Expense payment status | New fields on each claim: `paid_at`, `paid_by_name`, `payment_reference`, `paid_in_payroll`. Show "Paid on <date>, ref <reference>". Expenses are paid separately from the payslip by default. |
-| Payslip signed copy on request | Employees can request an HR-signed copy of a payslip and download it once ready. |
+| Employee ID | Formats are `E1124002` (employee), `W1124001` (worker) and `E-001` (temporary). Treat it as text, keep the hyphen, and never use it as a permanent key: a temporary person gets a new ID on becoming an employee or worker. |
+| Payslip signed copy on request | Employees **cannot view pay figures or download a payslip themselves** (15 Dec 2026). Show the pay structure (`salary_template`: names only) and the months; they request a copy and can open only the signed one HR issues. |
 
 ## 4. Employee screens and APIs
 
@@ -109,16 +110,15 @@ approved gets 403 on most of them.
 
 | Screen | API |
 | --- | --- |
-| My payslips | `GET /api/payroll/my-payslips/` (needs `payroll.view_own`) |
-| Payslip PDF | `GET /api/payroll/my-payslips/<uuid>/pdf/` (file, no envelope); then `POST .../log-download/` |
+| My payslips | `GET /api/payroll/my-payslips/` (needs `payroll.view_own`). With `access: "on_request"` each month has only dates, paid days and `request`; there are no amounts. |
+| Payslip PDF | Not for employees: `GET /api/payroll/my-payslips/<uuid>/pdf/` answers 403 while payslips are on request. Do not show a download button. |
 | Acknowledge | `POST /api/payroll/my-payslips/<uuid>/acknowledge/` |
 | Request signed copy | `POST /api/payroll/my-payslips/<uuid>/request/`; list `GET /api/payroll/my-payslip-requests/`; file `GET /api/payroll/my-payslip-requests/<uuid>/file/` |
 | Form 16 | `GET /api/payroll/my-payslips/form16/<fy_start_year>/pdf/` |
 | Payslip query | `POST /api/payroll/queries/` |
 | Tax declaration | `GET /api/payroll/tax-declarations/schema/`, `GET` / `PATCH /api/payroll/tax-declarations/me/`, `POST /api/payroll/tax-declarations/me/submit/` |
-| Loan / advance request | `GET` / `POST /api/payroll/my-loan-requests/` `{amount, requested_installment?, reason}`; cancel `POST /api/payroll/my-loan-requests/<uuid>/cancel/` (pending only). An approved request shows `monthly_installment`. |
+| My loans | `GET /api/payroll/my-loans/`: each loan with `totals` (payable, paid, left, next_due_date, next_amount, months_missed), `schedule` and `transactions` (the payment timeline). Statement PDF: `GET /api/payroll/my-loans/<uuid>/statement/`. `my-loan-requests/` answers 404 while loan requests are switched off. |
 
-There is no employee endpoint yet for "my loans and EMI schedule"; it is coming (open point 3).
 
 ### Expenses
 
@@ -193,8 +193,7 @@ Expense approval belongs to Head Office HR in Sai Balaji, so it is not in mobile
 2. **Push notifications:** not built yet; until then the app polls `/api/notifications/unread-count/`. The web team
    is building the backend (device registration and Firebase sending): task 2 in `docs/WEB_TEAM_HANDOFF.md`, which
    also lists the app's part.
-3. **My loans and EMIs:** the web team is adding `GET /api/payroll/my-loans/` and `/api/payroll/my-loans/<uuid>/`
-   (task 1 in `docs/WEB_TEAM_HANDOFF.md`). Build the screen once they land.
+3. **My loans and EMIs:** done 15 Dec 2026; see My loans above. There is no separate detail endpoint: the list carries the schedule and timeline.
 4. **Baseline permissions:** confirm in Settings that every employee holds `payroll.view_own` (payslips, Form 16)
    and that Project Managers who review regularisation hold `attendance.view` and `attendance.create`.
 5. Test every screen against a test server with synthetic `@example.com` employees, never real employee data.

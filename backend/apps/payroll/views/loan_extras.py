@@ -7,16 +7,17 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.accounts.models import AuditLog
+from apps.payroll.loan_access import LOANS_ADMIN_ONLY, is_loan_admin
 from apps.payroll.models import EmployeeLoan, LoanEmiSchedule, LoanRequest, LoanType
 from apps.payroll.serializers_loans import (
     EmployeeLoanDetailSerializer, LoanTypeSerializer, LoanTypeWriteSerializer,
 )
+from apps.payroll.services_loan_statement import transactions_json
 from apps.payroll.services_loans import SALARY_ADVANCE_CODE
 from apps.payroll.views.loan_requests import _requests_for
 from apps.payroll.views.loans import _visible_loans
-from apps.payroll.views.shared import _is_admin, _resolve_user_branch
 from core.pagination import paginate, paginated_data
-from core.permissions import HasCompletedOnboardingStatus, has_perm
+from core.permissions import HasCompletedOnboardingStatus
 from core.responses import error, first_error, get_client_ip, success
 
 LOAN_AUDIT_ACTIONS = (
@@ -27,6 +28,10 @@ LOAN_AUDIT_ACTIONS = (
     'loan_created',
     'loan_emi_postponed',
     'loan_foreclosed',
+    'loan_instalment_changed',
+    'loan_payment_recorded',
+    'loan_payment_voided',
+    'loan_closed',
     'loan_type_created',
     'loan_type_updated',
 )
@@ -39,6 +44,10 @@ ACTION_LABELS = {
     'loan_created': 'Loan recorded',
     'loan_emi_postponed': 'EMI postponed',
     'loan_foreclosed': 'Loan foreclosed',
+    'loan_instalment_changed': 'Monthly amount changed',
+    'loan_payment_recorded': 'Repayment received',
+    'loan_payment_voided': 'Repayment cancelled',
+    'loan_closed': 'Loan settled and closed',
     'loan_type_created': 'Loan type created',
     'loan_type_updated': 'Loan type updated',
 }
@@ -68,6 +77,14 @@ def _format_log_summary(log: AuditLog) -> str:
         return f"Moved EMI #{changes.get('installment', '?')} to #{changes.get('moved_to', '?')}"
     if action == 'loan_foreclosed':
         return f"Settled remaining balance ₹{changes.get('balance_settled', '0')} outside payroll"
+    if action == 'loan_instalment_changed':
+        new = 'Not paid' if changes.get('to') == '0.00' else f"₹{changes.get('to', '—')}"
+        scope = ' and every month after it' if changes.get('from_now_on') else ''
+        return f"Instalment #{changes.get('installment', '?')}{scope}: ₹{changes.get('from', '—')} → {new}" + (f" · {changes['reason']}" if changes.get('reason') else '')
+    if action in ('loan_payment_recorded', 'loan_closed'):
+        return f"Received ₹{changes.get('amount', '—')} by {changes.get('method', '—')} on {changes.get('paid_on', '—')}"
+    if action == 'loan_payment_voided':
+        return f"Cancelled ₹{changes.get('amount', '—')}: {changes.get('reason', '—')}"
     if action in ('loan_type_created', 'loan_type_updated'):
         return f"{changes.get('name', changes.get('code', 'Loan type'))}"
     return ACTION_LABELS.get(action, action.replace('_', ' ').title())
@@ -91,15 +108,8 @@ def _serialize_log(log: AuditLog) -> dict:
 
 
 def _scoped_loan_logs(user):
-    qs = AuditLog.objects.select_related('user').filter(
-        module='payroll', action__in=LOAN_AUDIT_ACTIONS,
-    ).order_by('-created_at')
-    if _is_admin(user):
-        return qs
-    branch = _resolve_user_branch(user)
-    if not branch:
-        return qs.none()
-    return qs.filter(branch__iexact=branch.branch_name)
+    logs = AuditLog.objects.select_related('user').filter(module='payroll', action__in=LOAN_AUDIT_ACTIONS).order_by('-created_at')
+    return logs if is_loan_admin(user) else logs.none()
 
 
 class LoanSummaryView(APIView):
@@ -107,8 +117,8 @@ class LoanSummaryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if not has_perm(request.user, 'payroll.view'):
-            return error('Access denied.', http_status=403)
+        if not is_loan_admin(request.user, 'payroll.view'):
+            return error(LOANS_ADMIN_ONLY, http_status=403)
         loans = _visible_loans(request.user)
         active = loans.filter(status=EmployeeLoan.STATUS_ACTIVE)
         totals = active.aggregate(
@@ -147,8 +157,8 @@ class LoanAuditLogListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if not has_perm(request.user, 'payroll.view'):
-            return error('Access denied.', http_status=403)
+        if not is_loan_admin(request.user, 'payroll.view'):
+            return error(LOANS_ADMIN_ONLY, http_status=403)
         qs = _scoped_loan_logs(request.user)
         action = (request.query_params.get('action') or '').strip()
         if action:
@@ -176,8 +186,8 @@ class LoanDetailLogsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
-        if not has_perm(request.user, 'payroll.view'):
-            return error('Access denied.', http_status=403)
+        if not is_loan_admin(request.user, 'payroll.view'):
+            return error(LOANS_ADMIN_ONLY, http_status=403)
         loan = get_object_or_404(_visible_loans(request.user), pk=pk)
         object_ids = [str(loan.id)]
         request_ids = LoanRequest.objects.filter(loan=loan).values_list('id', flat=True)
@@ -193,8 +203,8 @@ class LoanTypeDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, pk):
-        if not has_perm(request.user, 'payroll.edit'):
-            return error('Only payroll editors can manage loan types.', http_status=403)
+        if not is_loan_admin(request.user, 'payroll.edit'):
+            return error(LOANS_ADMIN_ONLY, http_status=403)
         loan_type = get_object_or_404(LoanType, pk=pk)
         if loan_type.code == SALARY_ADVANCE_CODE:
             if 'is_active' in request.data and not request.data['is_active']:
@@ -216,14 +226,14 @@ class LoanTypeDetailView(APIView):
 
 
 class MyLoansView(APIView):
-    """GET /payroll/my-loans/ — signed-in employee's own loans, balances, and EMI schedules."""
+    """GET /payroll/my-loans/ — the signed-in employee's own loans once HR has recorded them: balance, plan and payment timeline."""
     permission_classes = [IsAuthenticated, HasCompletedOnboardingStatus]
 
     def get(self, request):
         loans = (
             EmployeeLoan.objects.filter(employee=request.user)
             .select_related('employee', 'loan_type', 'approved_by')
-            .prefetch_related('emi_schedule__deducted_in_cycle')
+            .prefetch_related('emi_schedule__deducted_in_cycle', 'payments__recorded_by')
             .order_by('-disbursement_date', '-created_at')
         )
-        return success('Your loans retrieved.', EmployeeLoanDetailSerializer(loans, many=True).data)
+        return success('Your loans retrieved.', [{**EmployeeLoanDetailSerializer(loan).data, 'transactions': transactions_json(loan)} for loan in loans])

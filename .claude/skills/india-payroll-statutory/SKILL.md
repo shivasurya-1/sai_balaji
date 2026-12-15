@@ -47,6 +47,9 @@ Code: `backend/apps/payroll/models.py` (`esi_*` defaults, overridable per state 
 | Coverage: monthly gross up to | Rs 21,000 | TO VERIFY |
 | Coverage for persons with disability | `esi_pwd_wage_ceiling` per state config (migration 0052) | TO VERIFY |
 
+**Temporary workers** (employment types in the temporary ID category): PF and ESI are never applied, whatever the salary setup says
+(`_is_temporary_worker` in `engine/legacy.py`; owner decision 15 Dec 2026). Legal basis: TO VERIFY by a CA before go-live.
+
 ## Professional tax, LWF (state-specific)
 Code: per-state `StatutoryConfig` rows: `pt_applicable`, `pt_slabs` (JSON), `lwf_applicable`, `lwf_employee_amount`, `lwf_employer_amount`.
 There are no defaults in code: each state's slabs and amounts are configuration. Record each configured state here with its source.

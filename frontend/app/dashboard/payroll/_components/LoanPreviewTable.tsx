@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/useI18n";
+import { formatDate } from "@/lib/formatDate";
 import { formatRupees, type LoanSchedulePreview } from "@/lib/loanPreview";
 
 interface LoanPreviewTableProps {
@@ -8,7 +9,7 @@ interface LoanPreviewTableProps {
   preview: LoanSchedulePreview;
 }
 
-/** Step 2 preview summary cards and month-by-month EMI table shown before confirming a new loan. */
+/** Totals and the month-by-month plan of a loan that is being agreed. */
 export default function LoanPreviewTable({ employeeLabel, preview }: LoanPreviewTableProps) {
   const t = useT();
   return (
@@ -50,7 +51,7 @@ export default function LoanPreviewTable({ employeeLabel, preview }: LoanPreview
             {preview.rows.map(row => (
               <tr key={row.installmentNumber}>
                 <td>{row.installmentNumber}</td>
-                <td>{row.dueDate}</td>
+                <td style={{ whiteSpace: "nowrap" }}>{formatDate(row.dueDate)}</td>
                 <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatRupees(row.principal)}</td>
                 <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatRupees(row.interest)}</td>
                 <td style={{ textAlign: "right", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{formatRupees(row.total)}</td>

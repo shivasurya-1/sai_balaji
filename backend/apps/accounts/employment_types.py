@@ -14,6 +14,7 @@ _ALIASES = {
     'freelancer': User.EMPLOYMENT_TYPE_FREELANCER, 'freelance': User.EMPLOYMENT_TYPE_FREELANCER,
     'consultant': User.EMPLOYMENT_TYPE_CONSULTANT, 'consulting': User.EMPLOYMENT_TYPE_CONSULTANT,
     'parttime': User.EMPLOYMENT_TYPE_PART_TIME,
+    'worker': User.EMPLOYMENT_TYPE_WORKER, 'workman': User.EMPLOYMENT_TYPE_WORKER, 'labour': User.EMPLOYMENT_TYPE_WORKER,
     'temporary': User.EMPLOYMENT_TYPE_TEMPORARY, 'temp': User.EMPLOYMENT_TYPE_TEMPORARY,
     'intern': User.EMPLOYMENT_TYPE_INTERN, 'internship': User.EMPLOYMENT_TYPE_INTERN,
     'trainee': User.EMPLOYMENT_TYPE_INTERN,

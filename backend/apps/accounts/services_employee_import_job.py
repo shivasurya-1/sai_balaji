@@ -30,6 +30,7 @@ from apps.accounts.models import AuditLog, EmployeeIdSeriesExhausted, EmployeeIm
 from apps.accounts.models_import_job import (
     ACTIVE_STATUSES, STATUS_CANCELLED, STATUS_COMPLETED, STATUS_COMPLETED_WITH_ERRORS, STATUS_FAILED, STATUS_QUEUED, STATUS_RUNNING, TERMINAL_STATUSES,
 )
+from apps.accounts.services_employee_id import keep_clear_of
 from apps.accounts.services_employee_import import COLUMNS, ImportFileError, ParsedFile, RowResult, file_sha256, parse_workbook, summarise, validate_rows
 from apps.accounts.services_employee_import_commit import ImportRejected, _create_one
 from apps.accounts.services_employee_import_invites import batch_progress, create_invites, enqueue_ids
@@ -189,6 +190,8 @@ def run_job(job_id, *, max_rows: int | None = None) -> str:
     except ImportFileError:
         _finish(job.pk, STATUS_FAILED, 'file_unreadable')
         return STATUS_FAILED
+    # The job commits in batches: keep the numbers of IDs given anywhere in the file free before the first row is numbered.
+    keep_clear_of(values.get('employee_id') for _row, values in parsed.rows)
     budget = max_rows or job.chunk_size
     while job.next_row < job.total_rows and budget > 0:
         if EmployeeImportJob.objects.filter(pk=job.pk, cancel_requested=True).exists():

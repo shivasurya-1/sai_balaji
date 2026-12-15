@@ -106,7 +106,9 @@ def resolve_device_employee(device, code):
     )
     if enrollment is not None:
         return enrollment.employee
-    return User.objects.filter(employee_id=code).select_related('branch_fk').first()
+    people = User.objects.select_related('branch_fk')
+    # Someone renumbered (a temporary worker who became an employee) may still be registered on the device under the old ID.
+    return people.filter(employee_id=code).first() or people.filter(legacy_employee_code=code).first()
 
 
 def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:

@@ -11,8 +11,9 @@ Download the template from the Employee directory > Bulk Import. It has three sh
 
 Required columns: First Name, Last Name, Work Email (unique in HRMS and in the file), Date of Joining (YYYY-MM-DD),
 Company Code (active branch), Org Unit (exact name), Position (exact title inside that org unit).
-Optional: Employment Type (Permanent, Contract, Freelancer, Consultant, Part-Time, Temporary, Intern; blank = Permanent),
-Mobile Number (10 digits, optional +91), Reporting Manager Employee ID (not for manager positions), Personal Email, Gender,
+Optional: Employment Type (Permanent, Contract, Freelancer, Consultant, Part-Time, Worker, Temporary, Intern; blank = Permanent),
+Mobile Number (10 digits, optional +91), Reporting Manager Employee ID (not for manager positions), Employee ID (blank = issue the next one;
+to keep an existing ID use the company format: E1124002 employee, W1124001 worker, E-001 temporary), Personal Email, Gender,
 Date of Birth (**DD-MM-YYYY**, unlike joining date), Blood Group, address fields, PIN Code (6 digits), emergency contact.
 
 Rules worth knowing before the file is built:

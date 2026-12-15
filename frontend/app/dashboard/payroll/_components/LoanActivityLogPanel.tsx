@@ -14,6 +14,10 @@ const ACTION_BADGE: Record<string, { badge: string; icon: string }> = {
   loan_created: { badge: "badge-success", icon: "ti-cash" },
   loan_emi_postponed: { badge: "badge-warning", icon: "ti-calendar-forward" },
   loan_foreclosed: { badge: "badge-warning", icon: "ti-lock-check" },
+  loan_instalment_changed: { badge: "badge-warning", icon: "ti-adjustments" },
+  loan_payment_recorded: { badge: "badge-success", icon: "ti-cash-banknote" },
+  loan_payment_voided: { badge: "badge-error", icon: "ti-receipt-off" },
+  loan_closed: { badge: "badge-success", icon: "ti-circle-check" },
   loan_type_created: { badge: "badge-info", icon: "ti-tag" },
   loan_type_updated: { badge: "badge-info", icon: "ti-edit" },
 };
@@ -27,6 +31,10 @@ const ACTION_FILTER_OPTIONS = [
   { value: "loan_created", label: "Loan recorded" },
   { value: "loan_emi_postponed", label: "EMI postponed" },
   { value: "loan_foreclosed", label: "Loan foreclosed" },
+  { value: "loan_instalment_changed", label: "Monthly amount changed" },
+  { value: "loan_payment_recorded", label: "Repayment received" },
+  { value: "loan_payment_voided", label: "Repayment cancelled" },
+  { value: "loan_closed", label: "Loan settled and closed" },
   { value: "loan_type_created", label: "Loan type created" },
   { value: "loan_type_updated", label: "Loan type updated" },
 ] as const;

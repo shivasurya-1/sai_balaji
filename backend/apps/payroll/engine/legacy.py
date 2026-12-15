@@ -49,8 +49,27 @@ PERFORMANCE_HOLD_LABEL = 'Performance pay held'
 ROUNDING_LABEL = 'Rounding off'
 
 
+def _is_temporary_worker(salary_config) -> bool:
+    """Sai Balaji: temporary workers (Settings > Employee ID categories) never have PF or ESI, whatever their salary set-up says."""
+    known = getattr(salary_config, 'is_temporary_worker', None)  # set by the payroll run, so it is looked up once per run
+    if known is not None:
+        return known
+    from apps.accounts.services_employee_id import is_temporary
+
+    employee = getattr(salary_config, 'employee', None)
+    return employee is not None and is_temporary(employee)
+
+
+def _esi_mode(salary_config) -> str:
+    if _is_temporary_worker(salary_config):
+        return EmployeeSalaryConfig.ESI_MODE_NOT_APPLICABLE
+    return getattr(salary_config, 'esi_mode', EmployeeSalaryConfig.ESI_MODE_STATE) or EmployeeSalaryConfig.ESI_MODE_STATE
+
+
 def _pf_applies(salary_config, branch_config) -> bool:
-    """The employee's PF mode decides; 'branch' (the default) follows the branch's PF settings."""
+    """The employee's PF mode decides; 'branch' (the default) follows the branch's PF settings. Never for a temporary worker."""
+    if _is_temporary_worker(salary_config):
+        return False
     pf_mode = getattr(salary_config, 'pf_mode', EmployeeSalaryConfig.PF_MODE_BRANCH) or EmployeeSalaryConfig.PF_MODE_BRANCH
     if pf_mode == EmployeeSalaryConfig.PF_MODE_NOT_APPLICABLE:
         return False
@@ -74,7 +93,7 @@ def _ctc_pay_basis(monthly_ctc, salary_config, branch_config, statutory, pf_fall
         rate = branch_config.pf_employer_rate if branch_config else pf_fallback[0]
         pf_base = monthly_ctc if pf_mode == EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL else min(monthly_ctc, ceiling)
         basis -= pf_base * rate / 100
-    esi_mode = getattr(salary_config, 'esi_mode', EmployeeSalaryConfig.ESI_MODE_STATE) or EmployeeSalaryConfig.ESI_MODE_STATE
+    esi_mode = _esi_mode(salary_config)
     if (getattr(structure, 'employer_esi_in_ctc', False) and esi_mode != EmployeeSalaryConfig.ESI_MODE_NOT_APPLICABLE
             and statutory and statutory.esi_applicable):
         esi_ceiling = _effective_esi_ceiling(statutory, is_disabled)
@@ -349,7 +368,7 @@ def _compute_employee_payslip(
     # rest of the current contribution period (Apr-Sep / Oct-Mar), per
     # ESIC rules. esi_covered_earlier_this_period is bulk-checked by the
     # caller against prior payslips this period (see _run_payroll_processing).
-    esi_mode = getattr(salary_config, 'esi_mode', EmployeeSalaryConfig.ESI_MODE_STATE) or EmployeeSalaryConfig.ESI_MODE_STATE
+    esi_mode = _esi_mode(salary_config)
     if esi_mode != EmployeeSalaryConfig.ESI_MODE_NOT_APPLICABLE and statutory and statutory.esi_applicable and (
         gross <= _effective_esi_ceiling(statutory, is_disabled) or esi_covered_earlier_this_period
     ):
@@ -886,11 +905,14 @@ def _run_payroll_processing(cycle: PayrollCycle, selected_employee_codes=None) -
     computed = {}   # employee_id -> payslip fields dict
     skipped = []
 
+    from apps.accounts.models_employee_id import CATEGORY_TEMPORARY, EmployeeIdScheme
+    id_scheme = EmployeeIdScheme.current()
     for employee in employees:
         salary_config = salary_config_by_employee.get(employee.id)
         if salary_config is None:
             skipped.append(employee.full_name)
             continue
+        salary_config.is_temporary_worker = id_scheme.category_for(employee.employee_type) == CATEGORY_TEMPORARY
 
         branch_obj = branch_by_name.get(employee.branch)
         branch_config = getattr(branch_obj, 'payroll_config', None) if branch_obj else None

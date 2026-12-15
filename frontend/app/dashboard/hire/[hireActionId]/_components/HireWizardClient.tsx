@@ -207,6 +207,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   const requiredDocs = useMemo(() => requiredDocsOf(docItems), [docItems]);
   // Settings → Onboarding fields switches: CTC required at hire, at least one qualification required.
   const [requirements, setRequirements] = useState<OnboardingRequirementSettings>(DEFAULT_ONBOARDING_REQUIREMENTS);
+  const isCtcRequired = requirements.annual_ctc_required && !action?.is_temporary;
 
   const [hiring, setHiring] = useState(false);
   const [completedHire, setCompletedHire] = useState<{ faceId: FaceIdHireSummary; code: string; reportingManager: { name: string | null; source: string } | null; welcomeEmail: WelcomeEmailStatus | null; biometricOnly: boolean } | null>(null);
@@ -782,7 +783,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     m[1] = [
       !employment.employment_type && tr("Employment type"),
       !employment.branch && tr("Branch"),
-      requirements.annual_ctc_required && !employment.annual_ctc.trim() && tr("Annual fixed CTC"),
+      isCtcRequired && !employment.annual_ctc.trim() && tr("Annual fixed CTC"),
     ].filter(Boolean) as string[];
     m[3] = [
       !statutory.pan_number.trim() && tr("PAN"),
@@ -802,7 +803,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     employment.employment_type, employment.branch,
     statutory.pan_number, statutory.aadhaar_number, statutory.account_holder_name,
     statutory.account_number, statutory.ifsc_code, educationExperienceIssues, documents, requiredDocs,
-    employment.annual_ctc, requirements.annual_ctc_required,
+    employment.annual_ctc, isCtcRequired,
   ]);
 
   if (loading || !action) {
@@ -1150,7 +1151,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
           {tab === 1 && (
             <EmploymentStep
               value={employment} onChange={setEmployment} onSetEmploymentType={setEmploymentType} errors={issueMessages}
-              ctcRequired={requirements.annual_ctc_required}
+              ctcRequired={isCtcRequired}
               dateOfJoining={action.effective_from}
               reservedEmployeeId={action.reserved_employee_id}
               positionTitle={action.position_title} orgUnitName={action.org_unit_name} grade={action.grade}
@@ -1277,7 +1278,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
               familyEntries={familyEntries} nomineeEntries={nomineeEntries}
               educationEntries={educationEntries} experienceEntries={experienceEntries} assetEntries={assetEntries}
               educationExperienceIssues={educationExperienceIssues.map(issue => issue.message)}
-              ctcRequired={requirements.annual_ctc_required}
+              ctcRequired={isCtcRequired}
               uploadedDocTypes={new Set(documents.map(d => d.document_type))} requiredDocs={requiredDocs}
               onHire={handleHire} hiring={hiring} hireError={hireError}
             />

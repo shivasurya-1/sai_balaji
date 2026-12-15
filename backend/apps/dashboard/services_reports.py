@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from apps.dashboard import services_reports_timesheet as timesheet_reports
+from apps.payroll.loan_access import is_loan_admin
 from core.permissions import has_perm
 
 MAX_ROWS = 20000
@@ -297,7 +298,9 @@ _VIEW_ONLY_REPORT_PERMS = {
 def can_access_report(user, spec: ReportSpec) -> bool:
     """True when the user holds the report's primary permission OR is a read-only report viewer (Management / Regional Admin)
     within their own data scope. Payroll reports (pay, LOP, PF/ESI, loans) need payroll.view itself: no other permission
-    opens them (user decision 7 Dec 2026)."""
+    opens them (user decision 7 Dec 2026). Loan balances are for Admin only, like the Loans & Advances screen."""
+    if spec.key == 'loan_balances':
+        return is_loan_admin(user)
     if has_perm(user, spec.permission):
         return True
     if not has_perm(user, 'reports.view'):

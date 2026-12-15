@@ -342,6 +342,23 @@ class CommitTests(_ImportCase):
         self.assertNotEqual(first.employee_id, User.objects.get(email='asha2@import.test').employee_id)
         self.assertFalse(first.has_usable_password() and first.check_password(''))
 
+    def test_ids_in_the_file_are_kept_and_blank_ones_are_numbered_after_them(self):
+        rows = [self.row(1), self.row(2, employee_id='E1126001'), self.row(3, employee_id='E-001', employee_type='Temporary'),
+                self.row(4, employee_type='Worker')]
+        with mock.patch(INVITE):
+            response = self.commit(self.hr, rows)
+        self.assertEqual(response.status_code, 201, response.content)
+        ids = [User.objects.get(email=f'asha{n}@import.test').employee_id for n in range(1, 5)]
+        self.assertEqual(ids, ['E1126002', 'E1126001', 'E-001', 'W1126001'])
+
+    def test_wrong_or_repeated_ids_block_the_import(self):
+        make_user('holder_id@test.com', employee_id='E1126009', branch=self.hyd.branch_name)
+        for rows in (
+            [self.row(1, employee_id='10000001')], [self.row(1, employee_id='W1126001')], [self.row(1, employee_id='E1126009')],
+            [self.row(1, employee_id='E1126001'), self.row(2, employee_id='E1126001')],
+        ):
+            self.assertEqual(self.commit(self.hr, rows).status_code, 400, rows)
+
     def test_invites_are_sent_only_after_the_transaction_committed(self):
         seen = []
 

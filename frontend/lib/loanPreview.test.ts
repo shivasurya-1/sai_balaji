@@ -1,53 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { addMonthsIso, buildLoanSchedulePreview } from "./loanPreview";
+import { buildLoanSchedulePreview } from "./loanPreview";
 
-describe("loanPreview", () => {
-  it("adds months cleanly and clamps end-of-month dates like dateutil.relativedelta", () => {
-    expect(addMonthsIso("2026-01-31", 1)).toBe("2026-02-28");
-    expect(addMonthsIso("2026-08-21", 4)).toBe("2026-12-21");
+// The same figures as backend apps/payroll/tests_loan_changes.py (InterestTermsTests), so the preview and the saved plan agree.
+const BASE = { principal: 12000, disbursementDate: "2026-12-01", tenureMonths: null, annualRate: 12 };
+
+describe("buildLoanSchedulePreview with a fixed monthly amount", () => {
+  it("takes the same amount each month and the rest in the last one, without interest", () => {
+    const plan = buildLoanSchedulePreview({ ...BASE, principal: 10000, interestType: "none", annualRate: 0, monthlyInstallment: 3000 });
+    expect(plan?.rows.map(row => row.total)).toEqual([3000, 3000, 3000, 1000]);
+    expect(plan?.firstDueDate).toBe("2027-01-01");
   });
 
-  it("matches backend fixed-instalment schedule with remainder in last EMI", () => {
-    const preview = buildLoanSchedulePreview({
-      principal: 10000,
-      disbursementDate: "2026-08-21",
-      interestType: "none",
-      annualRate: 0,
-      monthlyInstallment: 3000,
-      tenureMonths: null,
-    });
-    expect(preview).not.toBeNull();
-    expect(preview?.tenureMonths).toBe(4);
-    expect(preview?.rows.map(r => r.total)).toEqual([3000, 3000, 3000, 1000]);
-    expect(preview?.firstDueDate).toBe("2026-09-21");
-    expect(preview?.lastDueDate).toBe("2026-12-21");
-    expect(preview?.rows[3]?.balanceAfter).toBe(0);
+  it("charges flat interest on the full amount every month", () => {
+    const plan = buildLoanSchedulePreview({ ...BASE, interestType: "simple", monthlyInstallment: 2000 });
+    expect(plan?.tenureMonths).toBe(7);
+    expect(plan?.totalInterest).toBe(840);
+    expect(plan?.rows[0]).toMatchObject({ principal: 1880, interest: 120 });
+    expect(plan?.rows.at(-1)?.balanceAfter).toBe(0);
   });
 
-  it("calculates simple interest and reducing balance schedules with zero ending balance", () => {
-    const simple = buildLoanSchedulePreview({
-      principal: 12000,
-      disbursementDate: "2026-04-01",
-      interestType: "simple",
-      annualRate: 10,
-      monthlyInstallment: null,
-      tenureMonths: 12,
-    });
-    expect(simple?.totalInterest).toBe(1200);
-    expect(simple?.totalPayable).toBe(13200);
-    expect(simple?.rows[11]?.balanceAfter).toBe(0);
+  it("charges reducing interest on what is left", () => {
+    const plan = buildLoanSchedulePreview({ ...BASE, interestType: "reducing", monthlyInstallment: 4000 });
+    expect(plan?.rows.slice(0, 2).map(row => row.interest)).toEqual([120, 81.2]);
+    expect(plan?.rows.at(-1)?.balanceAfter).toBe(0);
+  });
 
-    const reducing = buildLoanSchedulePreview({
-      principal: 12000,
-      disbursementDate: "2026-04-01",
-      interestType: "reducing",
-      annualRate: 12,
-      monthlyInstallment: null,
-      tenureMonths: 12,
-    });
-    expect(reducing?.tenureMonths).toBe(12);
-    expect(reducing?.totalInterest).toBeGreaterThan(0);
-    expect(reducing?.totalInterest).toBeLessThan(1200);
-    expect(reducing?.rows[11]?.balanceAfter).toBe(0);
+  it("gives no plan when the amount only covers the interest", () => {
+    expect(buildLoanSchedulePreview({ ...BASE, interestType: "reducing", monthlyInstallment: 120 })).toBeNull();
+  });
+
+  it("starts on the agreed date", () => {
+    const plan = buildLoanSchedulePreview({ ...BASE, interestType: "none", monthlyInstallment: 6000, firstDueDate: "2026-12-20" });
+    expect(plan?.rows.map(row => row.dueDate)).toEqual(["2026-12-20", "2027-01-20"]);
   });
 });

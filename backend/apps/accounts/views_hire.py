@@ -2,7 +2,7 @@
 Two-stage Hire flow — Stage 1 (HireActionListCreateView.post) reserves a
 position + reason + effective date before any User exists; the wizard then
 PATCHes HireActionDetailView as each step is filled in (employment_type
-reserves the employee number via EmployeeCodeSeries, everything else lands
+reserves the employee number (services_employee_id), everything else lands
 in draft_data — see HireAction's own docstring for why); Stage 2
 (HireActionCompleteView.post) is what actually creates the User, mirroring
 the sequence EmployeeListCreateView.post already runs today.
@@ -23,10 +23,12 @@ from rest_framework import status
 from core.permissions import has_perm as _has_perm
 from core.responses import error, first_error, success, get_client_ip
 from apps.accounts.models import (
-    AuditLog, EmployeeCodeSeries, EmployeeIdSeriesExhausted, HireAction, HireActionDocument, Position, User,
+    AuditLog, HireAction, HireActionDocument, Position, User,
 )
+from apps.accounts.models_employee_id import CATEGORY_TEMPORARY
 from apps.accounts.serializers import HireActionDocumentSerializer
 from apps.accounts.serializers_profile_photo import ProfilePhotoUploadSerializer
+from apps.accounts.services_employee_id import category_for, fits_joining_date, issue_employee_id, release_employee_id
 from apps.accounts.services_hire_drafts import discard_draft, existing_employee_match
 from apps.accounts.services_hire_draft_fields import validate_draft_fields
 from apps.accounts.services_hire_documents import DraftNoLongerOpen, SameFileOtherType, find_other_type, store_document
@@ -73,6 +75,8 @@ def _hire_action_dict(action: HireAction, request=None) -> dict:
         'grade':                action.position.grade,
         'employment_type':      action.employment_type,
         'reserved_employee_id': action.reserved_employee_id,
+        # A temporary worker may be outside payroll: the wizard does not insist on a salary.
+        'is_temporary':         category_for(action.employment_type) == CATEGORY_TEMPORARY,
         'status':               action.status,
         'draft_data':           action.draft_data,
         'photo_url':            photo_url,
@@ -224,27 +228,20 @@ class HireActionDetailView(APIView):
 
     @staticmethod
     def _apply_employment_type(action, data: dict, update_fields: list, rejected: dict) -> None:
-        # The employee number is reserved the moment employment_type is set,
-        # and re-reserved (against the new type's own series) if HR corrects
-        # the selection before completing the hire — this used to be locked
-        # permanently after the first selection, which was QA report #32:
-        # a genuine typo/misclick on this field had no way to fix itself
-        # short of discarding the whole draft. The previously-reserved
-        # number for the old type is simply left unused (this per-type
-        # sequence has no "release" concept, so it becomes a gap) rather
-        # than reused — matches how real HRMS/payroll number series already
-        # tolerate voided/skipped numbers rather than risk ever reusing one.
+        # The employee number is reserved the moment employment_type is set. HR may correct the type before completing the hire
+        # (QA #32): the number is kept when it still fits (Permanent to Contract are both E), otherwise it is given back and a
+        # new one reserved. Completing the hire re-issues it if the joining date moved to another month.
         employment_type = data.pop('employment_type', None)
         if employment_type is None or employment_type == action.employment_type:
             return
         if employment_type not in dict(User.EMPLOYMENT_TYPE_CHOICES):
             rejected['employment_type'] = 'Select a valid employment type.'
             return
-        try:
-            reserved = EmployeeCodeSeries.generate_employee_id_for_type(employment_type)
-        except EmployeeIdSeriesExhausted as exc:
-            rejected['employment_type'] = str(exc)
-            return
+        reserved = action.reserved_employee_id
+        if not reserved or not fits_joining_date(reserved, employment_type, action.effective_from):
+            if reserved:
+                release_employee_id(reserved)
+            reserved = issue_employee_id(employment_type, action.effective_from)
         action.employment_type = employment_type
         action.reserved_employee_id = reserved
         update_fields += ['employment_type', 'reserved_employee_id']

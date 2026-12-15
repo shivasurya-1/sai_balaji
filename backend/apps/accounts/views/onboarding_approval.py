@@ -73,8 +73,6 @@ from apps.accounts.models import (
     EmailTemplateAttachment,
     EmailTemplateCategory,
     EmployeeApprovalOverride,
-    EmployeeCodeSeries,
-    EmployeeIdSeriesExhausted,
     EmployeeCodeSettings,
     EmployeeDocument,
     HireAction,
@@ -271,11 +269,9 @@ class OnboardingApprovalView(APIView):
                 if not target.date_of_joining:
                     from django.utils import timezone as tz
                     target.date_of_joining = tz.now().date()
-                # One 8-digit numeric ID range per employment type.
-                try:
-                    target.employee_id = EmployeeCodeSeries.generate_employee_id_for_type(target.employee_type or 'Permanent')
-                except EmployeeIdSeriesExhausted as exc:
-                    return error(str(exc))
+                # Category from the employment type, month/year from the joining date (services_employee_id).
+                from apps.accounts.services_employee_id import issue_employee_id
+                target.employee_id = issue_employee_id(target.employee_type or 'Permanent', target.date_of_joining)
 
                 if linked_candidate and not target.branch and linked_candidate.branch:
                     target.branch = linked_candidate.branch.branch_name

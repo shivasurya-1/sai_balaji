@@ -26,6 +26,8 @@ export interface BranchAdminProps {
   errors: Record<string, string>;
   /** Edit only: who holds the branch-wide seat now. */
   currentAdmin: CurrentBranchAdmin | null;
+  /** A person picked from the server search, so saving can find them. */
+  onEmployeePicked: (employee: ApiEmployeeOption) => void;
 }
 
 interface Props {
@@ -84,6 +86,7 @@ export default function BranchFormBody({ form, onChange, clearErrors, errors, st
           <LeaderFields
             label={t("Branch Admin")} form={admin.form} setForm={admin.setForm} employees={admin.employees} seats={admin.seats}
             errors={admin.errors} prefix="branchAdmin" currentAdmin={admin.currentAdmin}
+            onEmployeePicked={admin.onEmployeePicked}
           />
         </CollapsibleSection>
         <CollapsibleSection

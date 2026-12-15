@@ -7,6 +7,7 @@ const ADMIN_PERMISSIONS = [
   "announcements.view", "recruitment.view", "assessments.view", "facial_recognition.approve", "employees.view",
   "org_chart.view", "performance.review_team", "branches.view", "attendance.create", "payroll.view", "leave.view",
   "wfh.view", "expenses.view", "leave.approve", "documents.view", "audit.view", "email_logs.view", "settings.view",
+  "settings.edit",
 ];
 
 const labelOf = (entry: BarEntry) => (entry.kind === "link" ? entry.item.label : entry.title);
@@ -25,15 +26,15 @@ describe("groupNav", () => {
     // Sai Balaji: Assessments and Face ID Registrations are switched off (lib/features.ts).
     expect(menus["Recruitment"]).toEqual(["Interview List", "Review & Onboarding"]);
     expect(menus["Workforce"]).toEqual(["Employees", "Organization Management", "Performance", "Branches"]);
-    expect(menus["Time & Pay"]).toEqual(["Attendance", "Payroll", "Leave Management", "Work From Home", "Expenses"]);
+    expect(menus["Time & Pay"]).toEqual(["Attendance", "Payroll", "Loans & Advances", "Leave Management", "Work From Home", "Expenses"]);
     expect(menus["HR Ops"]).toEqual(["Approvals", "Separation & Exit", "Document Center"]);
     expect(menus["System"]).toEqual(["Reports", "Audit Log", "Email Logs", "Settings"]);
   });
 
-  it("makes all 26 pages reachable, 3 of them newly linked in the profile menu", () => {
+  it("makes all 27 pages reachable, 3 of them newly linked in the profile menu", () => {
     const { bar, profile } = groupsFor(ADMIN_PERMISSIONS);
     const barPages = bar.flatMap(entry => (entry.kind === "link" ? [entry.item] : entry.items));
-    expect(barPages.length + profile.length).toBe(26);   // Sai Balaji: 29 less Assessments, Face ID, My Assessments
+    expect(barPages.length + profile.length).toBe(27);   // Sai Balaji: 29 less Assessments, Face ID, My Assessments
     expect(profile.map(item => item.label)).toEqual([
       "My Workspace", "My Attendance", "My Requests", "My Payslips", "My Referrals", "My Interviews",
     ]);
@@ -58,6 +59,12 @@ describe("groupNav", () => {
     const items = buildNav(ADMIN_PERMISSIONS).filter(entry => !isSection(entry));
     const payroll = items.find(item => "id" in item && item.id === "payroll");
     expect(payroll).toMatchObject({ label: "Payroll", path: "/dashboard/payroll", permission: "payroll.view" });
+  });
+
+  it("shows Loans & Advances to Admin only, not to everyone with payroll rights", () => {
+    const hasLoans = (permissions: string[]) => buildNav(permissions).some(entry => !isSection(entry) && entry.id === "loans");
+    expect(hasLoans(ADMIN_PERMISSIONS)).toBe(true);
+    expect(hasLoans(["payroll.view", "payroll.create", "payroll.edit", "payroll.export"])).toBe(false);
   });
 
   it("shows Approvals to someone whose only approval permission is Face ID, and not to someone with none", () => {

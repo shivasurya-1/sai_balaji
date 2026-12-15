@@ -23,7 +23,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import PositionPermission
 from apps.accounts.factories import make_permission, make_role, make_user
 from apps.accounts.models import (
-    DocumentTypeConfig, EmployeeCodeSeries, HireAction, HireActionDocument, OrgUnit, Position,
+    DocumentTypeConfig, HireAction, HireActionDocument, OrgUnit, Position,
 )
 from core.storage import ImageKitStorage
 
@@ -183,40 +183,20 @@ class EmploymentTypeReservationTests(HireWizardTestCase):
         self.assertTrue(action.reserved_employee_id)
 
     def test_employment_type_can_be_corrected_before_completion(self):
-        # QA report #32 — employment type used to lock permanently after
-        # the first selection, with no way to fix a typo/misclick short of
-        # discarding the whole draft. Re-selecting now re-reserves a number
-        # against the new type's own series (the old number is simply left
-        # unused, not reused — see the PATCH handler's own comment).
-        # get_or_create rather than a plain get() — some test runs flush
-        # rows seeded by data migrations (e.g. a preceding TransactionTestCase),
-        # same reasoning as every production call site here that never
-        # assumes a series row already exists.
-        permanent_before = EmployeeCodeSeries.objects.get_or_create(
-            employment_type='Permanent', defaults={'range_start': 10000000, 'range_end': 19999999, 'next_sequence': 10000001},
-        )[0].next_sequence
-        contract_before = EmployeeCodeSeries.objects.get_or_create(
-            employment_type='Contract', defaults={'range_start': 20000000, 'range_end': 29999999, 'next_sequence': 20000001},
-        )[0].next_sequence
-
-        action = self._create_draft()
-        action = self._set_employment_type(action, 'Permanent')
+        # QA report #32 — employment type used to lock permanently after the first selection.
+        action = self._set_employment_type(self._create_draft(), 'Permanent')
         first_id = action.reserved_employee_id
 
-        resp = self._patch(action, {'employment_type': 'Contract'})
-        self.assertEqual(resp.status_code, 200, resp.data)
+        # Permanent and Contract are both numbered as employees: the reserved number still fits and is kept.
+        self.assertEqual(self._patch(action, {'employment_type': 'Contract'}).status_code, 200)
         action.refresh_from_db()
-        self.assertEqual(action.employment_type, 'Contract')
-        self.assertTrue(action.reserved_employee_id)
-        # Each employment type has its own independent, disjoint numeric
-        # range, so re-selecting Contract reserves from ITS OWN series —
-        # what matters is that each series advanced by exactly one (its own
-        # new reservation), not that the Permanent series was rolled back.
-        contract_series = EmployeeCodeSeries.objects.get(employment_type='Contract')
-        self.assertEqual(contract_series.next_sequence, contract_before + 1)
-        permanent_series = EmployeeCodeSeries.objects.get(employment_type='Permanent')
-        self.assertEqual(permanent_series.next_sequence, permanent_before + 1)
-        self.assertTrue(first_id)
+        self.assertEqual((action.employment_type, action.reserved_employee_id), ('Contract', first_id))
+
+        # A worker has another letter, so a new number is reserved and the first one is given back.
+        self.assertEqual(self._patch(action, {'employment_type': 'Worker'}).status_code, 200)
+        action.refresh_from_db()
+        self.assertEqual(action.reserved_employee_id, 'W' + first_id[1:5] + '001')
+        self.assertEqual(self._set_employment_type(self._create_draft(), 'Permanent').reserved_employee_id, first_id)
 
 
 class DocumentUploadTests(HireWizardTestCase):
@@ -493,6 +473,12 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
     def test_negative_ctc_blocks_hire(self):
         resp = self._complete_with({'annual_ctc': '-50000'})
         self.assertEqual(resp.status_code, 400)
+
+    def test_a_temporary_worker_can_be_hired_without_a_salary(self):
+        self._set_employment_type(self.action, 'Temporary')
+        resp = self._complete_with({'annual_ctc': ''})
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data['data']['reserved_employee_id'], 'E-001')
 
     def test_zero_ctc_blocks_hire(self):
         resp = self._complete_with({'annual_ctc': '0'})

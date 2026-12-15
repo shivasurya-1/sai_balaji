@@ -23,6 +23,22 @@ export interface LoanTypeWriteRequest {
   is_active: boolean;
 }
 
+/** Principal and interest together, worked out by the server. */
+export interface LoanTotals {
+  payable: string;
+  paid: string;
+  left: string;
+  interest: string;
+  paid_through_payroll: string;
+  paid_outside: string;
+  interest_waived: string;
+  instalments_paid: number;
+  instalments_left: number;
+  months_missed: number;
+  next_due_date: string | null;
+  next_amount: string;
+}
+
 export interface EmployeeLoan {
   id: string;
   employee: string;
@@ -39,6 +55,10 @@ export interface EmployeeLoan {
   disbursement_date: string;
   outstanding_balance: string;
   recovered_amount: string;
+  /** The first deduction, when it is not simply one month after the loan was given. */
+  first_due_date: string | null;
+  closed_on: string | null;
+  totals: LoanTotals;
   status: LoanStatus;
   notes: string;
   approved_by_name: string;
@@ -55,19 +75,126 @@ export interface LoanEmi {
   status: EmiStatus;
   deducted_in_cycle: string | null;
   cycle_label: string;
+  /** What this month was before HR changed it. */
+  original_amount: string | null;
+  change_note: string;
+  /** Why this month can no longer be changed; empty while it can. */
+  lock_reason: string;
+}
+
+export type LoanPaymentMethod = "cash" | "bank_transfer" | "upi" | "cheque";
+
+/** Money paid back outside payroll, with its proof. */
+export interface LoanPayment {
+  id: string;
+  amount: string;
+  principal_component: string;
+  interest_component: string;
+  interest_waived: string;
+  paid_on: string;
+  method: LoanPaymentMethod;
+  method_label: string;
+  reference_number: string;
+  proof_name: string;
+  notes: string;
+  is_closing: boolean;
+  recorded_by_name: string;
+  voided_at: string | null;
+  void_reason: string;
+  created_at: string;
+}
+
+/** The employee's own view of a recorded loan. */
+export interface MyLoan extends EmployeeLoanDetail {
+  transactions: LoanTransaction[];
+}
+
+export interface LoanPaymentRequest {
+  amount: string;
+  paid_on: string;
+  method: LoanPaymentMethod;
+  reference_number: string;
+  notes: string;
+  closes_loan: boolean;
+  waive_interest: boolean;
+  proof: File | null;
+}
+
+interface LoanPosition {
+  months_left: number;
+  last_due_date: string | null;
+  last_amount: string | null;
+  /** Principal and interest still to repay. */
+  left: string;
+  principal_left: string;
+  interest_left: string;
+  /** Net pay on the calculated payroll this month is on, if any. */
+  net_pay: string | null;
+}
+
+/** What a change would do, tried out by the server and not saved. */
+export interface LoanChangePreview {
+  before: LoanPosition;
+  after: LoanPosition;
+  plan: { due_date: string; amount: string; principal: string; interest: string; left_after: string }[];
+}
+
+export interface LoanPayoff {
+  on: string;
+  principal: string;
+  interest: string;
+  total: string;
+}
+
+export interface LoanTransaction {
+  id: string;
+  date: string;
+  kind: "given" | "payroll" | "payment" | "voided" | "missed" | "settled";
+  title: string;
+  detail: string;
+  given: string;
+  paid: string;
+  principal: string;
+  interest: string;
+  balance: string;
+}
+
+export type LoanDocumentKind = "agreement" | "closure" | "statement" | "excel";
+
+/** One loan deduction on a payroll that is being run. */
+export interface CycleLoanRecovery extends LoanEmi {
+  loan: string;
+  employee_name: string;
+  employee_code: string;
+  loan_type_name: string;
+  outstanding_balance: string;
+  net_pay: string;
+}
+
+export interface CycleLoanRecoveries {
+  lock_reason: string;
+  rows: CycleLoanRecovery[];
 }
 
 export interface EmployeeLoanDetail extends EmployeeLoan {
   schedule: LoanEmi[];
+  payments: LoanPayment[];
 }
 
-export interface LoanCreateRequest {
-  employee_code: string;
+/** The repayment terms HR agrees with the employee (recording a loan, or approving a request). */
+export interface LoanTermsRequest {
   loan_type: string | null;
-  principal_amount: string;
+  interest_type: LoanInterestType;
+  interest_rate: string | null;
   monthly_installment: string | null;
   tenure_months: number | null;
   disbursement_date: string;
+  first_due_date: string | null;
+}
+
+export interface LoanCreateRequest extends LoanTermsRequest {
+  employee_code: string;
+  principal_amount: string;
   notes: string;
 }
 

@@ -14,7 +14,7 @@ const LOAN_STATUS: Record<LoanStatus, string> = {
 const EMI_LABEL: Record<EmiStatus, string> = {
   pending: "Pending",
   deducted: "Deducted",
-  skipped: "Skipped",
+  skipped: "Not paid",
   deferred: "Postponed",
 };
 
@@ -38,9 +38,8 @@ export default function MyLoanScheduleList({ loans }: { loans: EmployeeLoanDetai
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       {loans.map(loan => {
-        const principal = Number(loan.principal_amount);
-        const recovered = Number(loan.recovered_amount);
-        const pct = principal > 0 ? Math.min(100, Math.round((recovered / principal) * 100)) : 0;
+        const payable = Number(loan.totals.payable);
+        const pct = payable > 0 ? Math.min(100, Math.round((Number(loan.totals.paid) / payable) * 100)) : 0;
         const isOpen = openId === loan.id;
         const nextEmi = loan.schedule.find(item => item.status === "pending");
 
@@ -82,10 +81,10 @@ export default function MyLoanScheduleList({ loans }: { loans: EmployeeLoanDetai
             <div style={{ marginTop: 10 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
                 <span style={{ color: "var(--on-variant)" }}>
-                  {tr("Recovered")}: <b>₹{formatRupees(loan.recovered_amount)}</b>
+                  {tr("Paid")}: <b>₹{formatRupees(loan.totals.paid)}</b>
                 </span>
                 <span style={{ color: "var(--on-variant)" }}>
-                  {tr("Outstanding")}: <b>₹{formatRupees(loan.outstanding_balance)}</b> ({pct}%)
+                  {tr("Balance")}: <b>₹{formatRupees(loan.totals.left)}</b> ({pct}%)
                 </span>
               </div>
               <div style={{ height: 6, borderRadius: 999, background: "var(--bg-low)", overflow: "hidden" }}>

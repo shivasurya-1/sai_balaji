@@ -70,8 +70,6 @@ from apps.accounts.models import (
     EmailTemplateAttachment,
     EmailTemplateCategory,
     EmployeeApprovalOverride,
-    EmployeeCodeSeries,
-    EmployeeIdSeriesExhausted,
     EmployeeCodeSettings,
     HireAction,
     JobTemplate,
@@ -490,13 +488,9 @@ class EmployeeListCreateView(APIView):
 
         temp_password = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(12))
 
-        # One 8-digit numeric ID range per employment type — the
-        # employee_type resolved above decides which series this ID comes
-        # from, same as the Hire wizard already does.
-        try:
-            employee_id = EmployeeCodeSeries.generate_employee_id_for_type(employee_type)
-        except EmployeeIdSeriesExhausted as exc:
-            return error(str(exc))
+        # The ID's category comes from the employment type and its month/year from the joining date (services_employee_id).
+        from apps.accounts.services_employee_id import issue_employee_id
+        employee_id = issue_employee_id(employee_type, datetime.strptime(date_of_joining, '%Y-%m-%d').date())
         full_name = f'{first_name} {last_name}'
 
         with transaction.atomic():

@@ -47,7 +47,7 @@ interface Props {
   onSaved:    (updated: BasicDetails) => void;
 }
 
-const EMP_TYPES = ["Permanent", "Contract", "Freelancer", "Consultant", "Part-Time", "Temporary", "Intern"];
+const EMP_TYPES = ["Permanent", "Worker", "Contract", "Freelancer", "Consultant", "Part-Time", "Temporary", "Intern"];
 
 // .field-static is this codebase's existing "read-only value" box (see
 // globals.css) — same height/padding as a real .field-input so read-only

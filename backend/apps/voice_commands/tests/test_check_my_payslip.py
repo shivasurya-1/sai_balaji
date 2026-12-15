@@ -52,6 +52,20 @@ class CheckMyPayslipPermissionDeniedTests(SimpleTestCase):
         mock_model.objects.released.return_value.filter.assert_not_called()
 
 
+@patch('apps.voice_commands.executor_payroll.employees_see_full_payslips', lambda: False)
+class CheckMyPayslipOnRequestTests(SimpleTestCase):
+    @patch('apps.voice_commands.executor_payroll.EmployeePayslipSerializer')
+    @patch('apps.voice_commands.executor_payroll.EmployeePayslip')
+    def test_no_figures_when_payslips_are_issued_by_hr(self, mock_model, mock_serializer_cls):
+        result = execute_intent(INTENT_CHECK_MY_PAYSLIP, _fake_request(has_payroll_view_own=True))
+
+        self.assertTrue(result.success)
+        self.assertIn('issued by HR', result.message)
+        self.assertIsNone(result.data)
+        mock_serializer_cls.assert_not_called()
+
+
+@patch('apps.voice_commands.executor_payroll.employees_see_full_payslips', lambda: True)
 class CheckMyPayslipExecutorTests(SimpleTestCase):
     def _mock_query(self, mock_model, payslip):
         mock_model.objects.released.return_value.filter.return_value.select_related.return_value.order_by.return_value.first.return_value = payslip

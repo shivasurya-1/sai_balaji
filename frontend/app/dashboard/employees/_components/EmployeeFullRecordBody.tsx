@@ -25,8 +25,7 @@ import { FEATURES } from "@/lib/features";
 
 /** Settings.edit-only inline control for correcting an employee's ID (see
  * backend EmployeeDetailView._update_fields — locked behind settings.edit,
- * validated as unique 8-digit numeric, warns-but-doesn't-block if the new ID
- * falls outside that worker type's configured range). On success, hard-
+ * must be unique and in the company format, Settings > Employee ID). On success, hard-
  * navigates to the employee's new URL — every hook on this page keys off
  * employee.id, so a soft refetch would leave half the page still querying
  * the now-stale old ID. */
@@ -61,10 +60,7 @@ function EditEmployeeIdControl({ employeeId }: { employeeId: string }) {
     setSaving(true);
     setFieldError(null);
     try {
-      const { data } = await clientApi.patch<{ message: string }>(API.employees.detail(employeeId), { employee_id: value.trim() });
-      if (data.message && data.message.toLowerCase().includes("outside")) {
-        window.alert(data.message);
-      }
+      await clientApi.patch(API.employees.detail(employeeId), { employee_id: value.trim() });
       window.location.href = `/dashboard/employees/${value.trim()}`;
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { data?: { employee_id?: string }; message?: string } } };
@@ -79,8 +75,8 @@ function EditEmployeeIdControl({ employeeId }: { employeeId: string }) {
         className="field-input"
         value={value}
         onChange={e => setValue(e.target.value)}
-        maxLength={8}
-        style={{ width: 110, fontFamily: "Menlo, Consolas, monospace" }}
+        maxLength={20}
+        style={{ width: 130, fontFamily: "Menlo, Consolas, monospace" }}
         autoFocus
       />
       <button className="btn btn-filled btn-sm" type="button" onClick={onSave} disabled={saving}>

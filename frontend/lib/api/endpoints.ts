@@ -171,6 +171,8 @@ export const API = {
     company: "/settings/company/",
     financialYear: "/settings/company/financial-year/",
     employeeCode: "/settings/employee-code/",
+    /** Company employee ID format: E/W + joining month/year + sequence, E- + running number (Settings > Employee ID). */
+    employeeIdFormat: "/settings/employee-id-format/",
     employeeCodeSeries: "/settings/employee-code/series/",
     /** `key` is the range's id (an employment type, meaning that type's first range, is still accepted). */
     employeeCodeSeriesDetail: (key: string) => `/settings/employee-code/series/${encodeURIComponent(key)}/`,
@@ -707,10 +709,23 @@ export const API = {
     loanDetailLogs: (id: string) => `/payroll/loans/${id}/logs/`,
     loanForeclose: (id: string) => `/payroll/loans/${id}/foreclose/`,
     loanEmiPostpone: (id: string) => `/payroll/loans/emis/${id}/postpone/`,
+    loanEmiAmount: (id: string) => `/payroll/loans/emis/${id}/amount/`,
+    loanEmiAmountPreview: (id: string) => `/payroll/loans/emis/${id}/amount/preview/`,
+    loanPaymentPreview: (id: string) => `/payroll/loans/${id}/payments/preview/`,
+    loanPayoff: (id: string, on: string) => `/payroll/loans/${id}/payoff/?on=${on}`,
+    loanPayments: (id: string) => `/payroll/loans/${id}/payments/`,
+    loanPaymentVoid: (id: string) => `/payroll/loans/payments/${id}/void/`,
+    loanPaymentProof: (id: string) => `/payroll/loans/payments/${id}/proof/`,
+    loanTransactions: (id: string) => `/payroll/loans/${id}/transactions/`,
+    /** agreement | closure | statement (PDF) | excel */
+    loanDocument: (id: string, kind: string) => `/payroll/loans/${id}/documents/${kind}/`,
+    loanExport: "/payroll/loans/export/",
+    cycleLoanRecoveries: (cycleId: string) => `/payroll/cycles/${cycleId}/loan-recoveries/`,
     loanTypes: "/payroll/loan-types/",
     loanTypeDetail: (id: string) => `/payroll/loan-types/${id}/`,
     // Loan / advance requests: the employee asks, Admin approves and sets the EMI (which creates the loan)
     myLoans: "/payroll/my-loans/",
+    myLoanStatement: (id: string) => `/payroll/my-loans/${id}/statement/`,
     myLoanRequests: "/payroll/my-loan-requests/",
     cancelMyLoanRequest: (id: string) => `/payroll/my-loan-requests/${id}/cancel/`,
     loanRequests: "/payroll/loan-requests/",

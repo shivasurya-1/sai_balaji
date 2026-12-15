@@ -98,6 +98,13 @@ from apps.payroll.views.performance_holds import PerformanceHoldListView, Perfor
 from apps.payroll.views.loans import (
     LoanDetailView, LoanEmiPostponeView, LoanForecloseView, LoanListCreateView, LoanTypeListView,
 )
+from apps.payroll.views.loan_actions import (
+    CycleLoanRecoveriesView, LoanInstalmentAmountView, LoanInstalmentPreviewView, LoanPaymentCreateView, LoanPaymentPreviewView,
+    LoanPaymentVoidView, LoanPayoffView,
+)
+from apps.payroll.views.loan_documents import (
+    LoanDocumentView, LoanExportView, LoanPaymentProofView, LoanTransactionsView, MyLoanStatementView,
+)
 from apps.payroll.views.loan_extras import (
     LoanAuditLogListView, LoanDetailLogsView, LoanSummaryView, LoanTypeDetailView, MyLoansView,
 )
@@ -224,10 +231,22 @@ urlpatterns = [
     path('loans/<uuid:pk>/', LoanDetailView.as_view(), name='payroll-loan-detail'),
     path('loans/<uuid:pk>/logs/', LoanDetailLogsView.as_view(), name='payroll-loan-detail-logs'),
     path('loans/<uuid:pk>/foreclose/', LoanForecloseView.as_view(), name='payroll-loan-foreclose'),
+    path('loans/export/', LoanExportView.as_view(), name='payroll-loan-export'),
+    path('loans/<uuid:pk>/payoff/', LoanPayoffView.as_view(), name='payroll-loan-payoff'),
+    path('loans/<uuid:pk>/payments/', LoanPaymentCreateView.as_view(), name='payroll-loan-payments'),
+    path('loans/<uuid:pk>/transactions/', LoanTransactionsView.as_view(), name='payroll-loan-transactions'),
+    path('loans/<uuid:pk>/documents/<str:kind>/', LoanDocumentView.as_view(), name='payroll-loan-document'),
+    path('loans/payments/<uuid:pk>/void/', LoanPaymentVoidView.as_view(), name='payroll-loan-payment-void'),
+    path('loans/payments/<uuid:pk>/proof/', LoanPaymentProofView.as_view(), name='payroll-loan-payment-proof'),
+    path('loans/emis/<uuid:pk>/amount/', LoanInstalmentAmountView.as_view(), name='payroll-loan-emi-amount'),
+    path('loans/emis/<uuid:pk>/amount/preview/', LoanInstalmentPreviewView.as_view(), name='payroll-loan-emi-amount-preview'),
+    path('loans/<uuid:pk>/payments/preview/', LoanPaymentPreviewView.as_view(), name='payroll-loan-payment-preview'),
+    path('cycles/<uuid:pk>/loan-recoveries/', CycleLoanRecoveriesView.as_view(), name='payroll-cycle-loan-recoveries'),
     path('loans/emis/<uuid:pk>/postpone/', LoanEmiPostponeView.as_view(), name='payroll-loan-emi-postpone'),
     path('loan-types/', LoanTypeListView.as_view(), name='payroll-loan-types'),
     path('loan-types/<uuid:pk>/', LoanTypeDetailView.as_view(), name='payroll-loan-type-detail'),
     path('my-loans/', MyLoansView.as_view(), name='my-loans'),
+    path('my-loans/<uuid:pk>/statement/', MyLoanStatementView.as_view(), name='my-loan-statement'),
     path('my-loan-requests/', MyLoanRequestsView.as_view(), name='my-loan-requests'),
     path('my-loan-requests/<uuid:pk>/cancel/', CancelMyLoanRequestView.as_view(), name='my-loan-request-cancel'),
     path('loan-requests/', LoanRequestListView.as_view(), name='loan-requests'),

@@ -180,6 +180,7 @@ from apps.accounts.views_ifsc import IfscLookupView
 from apps.accounts.views.designations import DesignationDetailView, DesignationListCreateView
 from apps.accounts.views.onboarding_requirements import OnboardingRequirementSettingsView
 from apps.accounts.views.employee_id_ranges import EmployeeCodeSeriesDetailView, EmployeeCodeSeriesListView
+from apps.accounts.views.employee_id_scheme import EmployeeIdSchemeView
 
 urlpatterns = [
     # Auth
@@ -381,6 +382,7 @@ urlpatterns = [
     path('settings/company/directors/',                   CompanyDirectorListCreateView.as_view(),        name='company-director-list'),
     path('settings/company/directors/<uuid:pk>/',          CompanyDirectorDetailView.as_view(),            name='company-director-detail'),
     path('settings/employee-code/',    EmployeeCodeSettingsView.as_view(),   name='employee-code-settings'),
+    path('settings/employee-id-format/', EmployeeIdSchemeView.as_view(), name='employee-id-format'),
     path('settings/employee-code/series/', EmployeeCodeSeriesListView.as_view(), name='employee-code-series-list'),
     path('settings/employee-code/series/<str:key>/', EmployeeCodeSeriesDetailView.as_view(), name='employee-code-series-detail'),
     path('settings/permission-templates/',           PermissionTemplateListCreateView.as_view(), name='permission-template-list'),

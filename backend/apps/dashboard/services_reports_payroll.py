@@ -112,7 +112,8 @@ def lop(user, params: dict):
 def loan_balances(user, params: dict):
     from apps.dashboard.services_reports import ReportData
     from apps.payroll.models import EmployeeLoan
-    loans = EmployeeLoan.objects.filter(employee__in=_scoped_users(user)).select_related('employee', 'loan_type')
+    # Every branch, like the Loans & Advances screen: can_access_report lets only Admin run this report.
+    loans = EmployeeLoan.objects.select_related('employee', 'loan_type')
     if params.get('status'):
         loans = loans.filter(status=params['status'])
     headers = ['Employee ID', 'Name', 'Branch', 'Type', 'Given on', 'Amount', 'Monthly instalment', 'Repaid', 'Outstanding', 'Status']

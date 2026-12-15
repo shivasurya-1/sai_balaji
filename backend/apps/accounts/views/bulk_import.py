@@ -69,7 +69,6 @@ from apps.accounts.models import (
     EmailTemplateAttachment,
     EmailTemplateCategory,
     EmployeeApprovalOverride,
-    EmployeeCodeSeries,
     EmployeeCodeSettings,
     HireAction,
     JobTemplate,
@@ -344,8 +343,9 @@ class EmployeeBulkImportView(APIView):
                         secrets.choice(string.ascii_letters + string.digits)
                         for _ in range(12)
                     )
-                    # One numbering series per employment type (e.g. EMP/CON/FRL).
-                    employee_id = EmployeeCodeSeries.generate_employee_id_for_type(vd.get('employee_type') or 'Permanent')
+                    # Category from the employment type, month/year from the joining date (services_employee_id).
+                    from apps.accounts.services_employee_id import issue_employee_id
+                    employee_id = issue_employee_id(vd.get('employee_type') or 'Permanent', vd.get('date_of_joining'))
                     full_name   = f'{vd["first_name"]} {vd["last_name"]}'
 
                     user = User.objects.create_user(

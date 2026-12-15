@@ -39,6 +39,7 @@ const ROUTE_PERMISSIONS: Record<string, string | string[]> = {
   "/dashboard/face-id-registrations": "facial_recognition.approve",
   "/dashboard/attendance": "attendance.view",
   "/dashboard/payroll": "payroll.view",
+  "/dashboard/loans": "settings.edit",   // Admin only, not every payroll user
   "/dashboard/leave": "leave.view",
   "/dashboard/expenses": "expenses.view",
   "/dashboard/approvals": ["leave.approve", "expenses.approve", "payroll.edit", "employees.approve", "employees.raise_action", "facial_recognition.approve", "timesheet.approve"],

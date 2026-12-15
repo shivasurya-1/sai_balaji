@@ -1,6 +1,6 @@
 """An employee's request for a copy of a payslip, issued by HR as a signed and stamped scan.
 
-With PayrollSettings.payslip_access = 'on_request' employees see only a salary summary. To get a payslip they ask for
+With PayrollSettings.payslip_access = 'on_request' employees see only their pay structure, no figures. To get a payslip they ask for
 it; HR prints the system payslip, signs and stamps it, and uploads the scan. The employee can then download that
 signed copy, and only that."""
 import uuid

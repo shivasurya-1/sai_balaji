@@ -6,7 +6,7 @@ import { useT } from "@/hooks/useI18n";
 import { usePermission } from "@/hooks/usePermission";
 import { loanErrorMessage } from "@/hooks/useLoans";
 import { releaseHeldPay, usePerformanceHolds, type HeldPayRow } from "@/hooks/usePerformanceHolds";
-import { rupees } from "./LoanScheduleModal";
+import { formatRupees as rupees } from "@/lib/loanPreview";
 
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
