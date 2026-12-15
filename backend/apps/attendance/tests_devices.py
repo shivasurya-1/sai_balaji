@@ -42,6 +42,8 @@ class NormaliseMacTests(SimpleTestCase):
             self.assertEqual(normalise_mac(value), '', value)
 
 
+# No test may reach a real broker (the fixture MAC is a real device's): classes that publish patch publish_to_broker.
+@override_settings(DEVICE_MQTT_HOST='')
 class _SiteFixture(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -54,7 +56,7 @@ class _SiteFixture(TestCase):
         assign_to_project([cls.labour], cls.site, date(2026, 2, 1), cls.admin)
         cls.site_device = AttendanceDevice.objects.create(
             code='SITE1-THUMB', name='Site 1 thumb', branch=cls.branch, project=cls.site,
-            protocol=AttendanceDevice.PROTOCOL_MQTT, mac_address=MAC,
+            protocol=AttendanceDevice.PROTOCOL_MQTT, mac_address=MAC, mac_reported=MAC_AS_SENT,
         )
         cls.office_device = AttendanceDevice.objects.create(code='HYD-THUMB', name='Office thumb', branch=cls.branch)
 
@@ -88,6 +90,13 @@ class MqttMessageTests(_SiteFixture):
         self.assertIsNotNone(self.site_device.last_seen_at)
         self.assertEqual(self.site_device.firmware_version, '2.30')
         self.assertFalse(DeviceInboxMessage.objects.exists())
+
+    def test_heartbeat_stores_the_mac_verbatim_for_addressing(self):
+        AttendanceDevice.objects.filter(pk=self.site_device.pk).update(mac_reported='')
+        handle_message(PING_TOPIC, _ping())
+        self.site_device.refresh_from_db()
+        self.assertEqual(self.site_device.mac_reported, MAC_AS_SENT)  # NOT normalised: the device listens on this form
+        self.assertEqual(self.site_device.mac_address, MAC)           # canonical form kept for lookup / de-duplication
 
     def test_unknown_device_is_noted_once_per_window(self):
         for _ in range(3):
@@ -325,112 +334,216 @@ class PunchIngestTests(_SiteFixture):
         self.assertEqual(ok.data['summary']['accepted'], 1)
 
 
-class EnrollCommandTests(SimpleTestCase):
-    """The enrolment command builders and progress state machine (pure logic, from the 30 Nov capture)."""
-    def test_command_builders(self):
-        from apps.attendance import services_device_enroll as e
-        self.assertEqual(e.build_wake('M'), {'command': '65535', 'macID': ['M']})
-        self.assertEqual(e.build_unlock('k', 'M'), {'key': 'k', 'macID': ['M']})
-        self.assertEqual(e.build_next_finger('M'), {'command': '253', 'macID': ['M']})
-        numeric = e.build_start_enroll('803', 'M', 7)
-        self.assertEqual(numeric, {'command': '65523', 'en_id': 803, 'macID': ['M'], 'en_att': 6, 'oid': 7})
-        self.assertEqual(e.build_start_enroll('AB1', 'M', 7)['en_id'], 'AB1')  # non-numeric code kept as-is
-
-    def test_classify_matches_device_messages(self):
-        from apps.attendance import services_device_enroll as e
-        self.assertEqual(e.classify('{"message":"Fingerprint verify successfully"}'), e.MSG_FINGER_DONE)
-        self.assertEqual(e.classify('something unrelated'), '')
-
-    def test_first_finger_asks_for_the_next(self):
-        from apps.attendance import services_device_enroll as e
-        step = e.advance('Fingerprint verify successfully', fingers_done=0, mac='M')
-        self.assertEqual(step.status, 'in_progress')
-        self.assertEqual(step.fingers_done, 1)
-        self.assertEqual(step.publish, {'command': '253', 'macID': ['M']})
-
-    def test_second_finger_completes(self):
-        from apps.attendance import services_device_enroll as e
-        step = e.advance('Fingerprint verify successfully', fingers_done=1, mac='M')
-        self.assertEqual(step.status, 'enrolled')
-        self.assertIsNone(step.publish)
-
-    def test_leave_enroll_completes_and_fail_fails(self):
-        from apps.attendance import services_device_enroll as e
-        self.assertEqual(e.advance('COMMAND_LEAVE_ENROLL', 1, 'M').status, 'enrolled')
-        self.assertEqual(e.advance('Fingerprint enrollment fail', 0, 'M').status, 'failed')
-
-    def test_progress_messages_stay_in_progress(self):
-        from apps.attendance import services_device_enroll as e
-        for text in ('Fingerprint enrollment started', 'Finger data receive', 'Ready for Configuration'):
-            self.assertEqual(e.advance(text, 0, 'M').status, 'in_progress')
-        self.assertIsNone(e.advance('a heartbeat or punch', 0, 'M'))
+ORG = '29352'
+INPUT_TOPIC = f'{ORG}/{MAC_AS_SENT}/input'   # verbatim device MAC, exactly as captured
+REPLY_TOPIC = f'{ORG}/{MAC_AS_SENT}'
 
 
+def _reply(text, ok=True, error_code=None) -> str:
+    code = f',"error_code":{error_code}' if error_code is not None else ''
+    return f'{{"Mac_ID":"{MAC_AS_SENT}","status":{"true" if ok else "false"}{code},"message":"{text}"}}'
+
+
+class EnrollProtocolTests(SimpleTestCase):
+    """Command builders and the pure state machine, against the 15 Dec 2026 capture."""
+    def _advance(self, text, phase, fingers=0, scans=0, oid=4242):
+        from apps.attendance import services_device_enroll_protocol as p
+        session = p.Session(phase=phase, device_user_id='803', oid=oid, fingers_done=fingers, scans_done=scans)
+        return p.advance(p.parse_reply(text), session, MAC_AS_SENT)
+
+    def test_command_builders_match_the_capture(self):
+        from apps.attendance import services_device_enroll_protocol as p
+        self.assertEqual(p.build_leave('M'), {'command': '65535', 'macID': ['M']})
+        self.assertEqual(p.build_unlock('k', 'M'), {'key': 'k', 'macID': ['M']})
+        self.assertEqual(p.build_delete_id('803', 'M'), {'command': '65534', 'macID': ['M'], 'empId': [803]})
+        self.assertEqual(p.build_start_enroll('803', 'M', 7),
+                         {'command': '65523', 'en_id': 803, 'macID': ['M'], 'en_att': 6, 'oid': 7})
+        self.assertEqual(p.build_verify_finger('M'), {'command': '253', 'macID': ['M']})
+
+    def test_ready_deletes_the_id_then_delete_success_starts_enrolment_with_the_session_oid(self):
+        step = self._advance(_reply('Ready for Configuration'), 'unlocking')
+        self.assertEqual((step.phase, step.publish), ('deleting', [{'command': '65534', 'macID': [MAC_AS_SENT], 'empId': [803]}]))
+        step = self._advance(_reply('Delete ID Success'), 'deleting', oid=4242)
+        self.assertEqual(step.phase, 'enrolling')
+        self.assertEqual(step.publish[0]['command'], '65523')
+        self.assertEqual(step.publish[0]['oid'], 4242)
+
+    def test_a_failed_delete_of_an_id_not_on_the_device_still_enrols(self):
+        step = self._advance(_reply('Delete ID Fail', ok=False), 'deleting')
+        self.assertEqual((step.phase, step.status, step.publish[0]['command']), ('enrolling', None, '65523'))
+
+    def test_253_is_sent_after_the_sixth_scan_only(self):
+        for scans in range(5):
+            step = self._advance(_reply('Finger data receive'), 'enrolling', scans=scans)
+            self.assertEqual((step.phase, step.scans_done, step.publish), ('enrolling', scans + 1, []))
+        step = self._advance(_reply('Finger data receive'), 'enrolling', scans=5)
+        self.assertEqual((step.phase, step.publish), ('verifying', [{'command': '253', 'macID': [MAC_AS_SENT]}]))
+
+    def test_first_verify_loops_second_verify_enrols_and_leaves(self):
+        step = self._advance(_reply('Fingerprint verify successfully'), 'verifying', fingers=0, scans=6)
+        self.assertEqual((step.phase, step.fingers_done, step.scans_done, step.status, step.publish), ('enrolling', 1, 0, None, []))
+        step = self._advance(_reply('Fingerprint verify successfully'), 'verifying', fingers=1, scans=6)
+        self.assertEqual((step.phase, step.fingers_done, step.status), ('leaving', 2, 'enrolled'))
+        self.assertEqual(step.publish, [{'command': '65535', 'macID': [MAC_AS_SENT]}])
+
+    def test_leave_enroll_is_honoured_only_while_leaving(self):
+        for phase in ('unlocking', 'deleting', 'enrolling', 'verifying'):
+            step = self._advance(_reply('COMMAND_LEAVE_ENROLL'), phase)
+            self.assertTrue(step.note, phase)                                 # recognised, ignored
+            self.assertEqual((step.phase, step.status, step.publish), (phase, None, []))
+        step = self._advance(_reply('COMMAND_LEAVE_ENROLL'), 'leaving', fingers=2)
+        self.assertEqual((step.phase, step.note), ('', ''))
+
+    def test_status_false_fails_only_while_enrolling(self):
+        for phase in ('unlocking', 'leaving'):
+            step = self._advance(_reply('something', ok=False), phase)
+            self.assertIsNone(step.status, phase)
+            self.assertTrue(step.note)
+        for phase in ('enrolling', 'verifying'):
+            step = self._advance(_reply('something', ok=False), phase)
+            self.assertEqual((step.status, step.phase), ('failed', ''), phase)
+            self.assertEqual(step.publish, [{'command': '65535', 'macID': [MAC_AS_SENT]}])  # take the device out
+
+    def test_device_error_codes_are_surfaced(self):
+        exists = self._advance(_reply('Finger Print Already Exists', ok=False, error_code=5), 'enrolling', scans=3)
+        self.assertEqual(exists.status, 'failed')
+        self.assertIn('already registered on the device under another ID', exists.message)
+        failed = self._advance(_reply('Fingerprint enrollment fail', ok=False, error_code=1), 'verifying')
+        self.assertEqual(failed.status, 'failed')
+        self.assertIn('could not capture the fingerprint', failed.message)
+
+    def test_two_minute_timeout_is_ignored_not_fatal(self):
+        step = self._advance('W: MQTT Enrollment 2min Timeout', 'enrolling', scans=2)
+        self.assertEqual((step.phase, step.scans_done, step.status, step.publish), ('enrolling', 2, None, []))
+        self.assertIn('timeout', step.note)
+
+    def test_unrelated_messages_are_not_enrolment(self):
+        self.assertIsNone(self._advance('{"anything": 1}', 'enrolling'))
+
+
+@override_settings(DEVICE_ENROLL_CONFIG_KEY='cfg-key', DEVICE_ORG_ID=ORG, DEVICE_MQTT_HOST='127.0.0.1')
 class EnrollmentFlowTests(_SiteFixture):
-    """Driving a live registration from the device's MQTT status messages."""
-    def _pending(self, started=True):
-        # "Register on device" marks a registration as running by setting its progress message.
-        return DeviceEnrollment.objects.create(
-            device=self.site_device, employee=self.labour, device_user_id='803',
-            status=DeviceEnrollment.STATUS_PENDING, progress_message='Starting…' if started else '',
+    """A full registration replayed through the MQTT listener, reply by reply, as captured from device 224."""
+    def setUp(self):
+        cache.clear()
+        self.sent = []
+        self.enrollment = DeviceEnrollment.objects.create(
+            device=self.site_device, employee=self.labour, device_user_id='803', status=DeviceEnrollment.STATUS_PENDING,
         )
 
-    def test_a_thumb_goes_to_the_started_registration_not_the_newest_one_added(self):
-        from apps.attendance.services_device_enroll import apply_device_message
-        started = self._pending()
-        waiting = DeviceEnrollment.objects.create(
+    def _publish(self, topic, payload):
+        self.sent.append((topic, payload))
+
+    def _device_says(self, text, **kwargs):
+        from apps.attendance.services_device_mqtt import handle_message as handle
+        return handle(REPLY_TOPIC, _reply(text, **kwargs).encode(), publish=self._publish)
+
+    def _start(self):
+        from apps.attendance.services_device_enroll import start_enrollment
+        start_enrollment(self.site_device, self.enrollment, self._publish)
+        self.enrollment.refresh_from_db()
+
+    def _commands(self):
+        return [payload.get('command', 'key') for _, payload in self.sent]
+
+    def test_full_two_finger_enrolment(self):
+        from apps.attendance.services_device_mqtt import OUTCOME_ENROLLMENT
+        self._start()
+        self.assertEqual(self._commands(), ['65535', 'key'])
+        self.assertEqual(self.sent[1][1], {'key': 'cfg-key', 'macID': [MAC_AS_SENT]})
+        self.assertEqual(self._device_says('Ready for Configuration'), OUTCOME_ENROLLMENT)
+        self._device_says('Delete ID Success')
+        self._device_says('Fingerprint enrollment started')
+        for finger in (1, 2):
+            for _ in range(6):
+                self._device_says('Finger data receive')
+            self.enrollment.refresh_from_db()
+            self.assertEqual((self.enrollment.phase, self.enrollment.fingers_done), ('verifying', finger - 1))
+            self._device_says('Fingerprint verify successfully')
+        self.enrollment.refresh_from_db()
+        self.assertEqual((self.enrollment.status, self.enrollment.fingers_done, self.enrollment.phase), ('enrolled', 2, 'leaving'))
+        self._device_says('COMMAND_LEAVE_ENROLL')
+        self.enrollment.refresh_from_db()
+        self.assertEqual((self.enrollment.phase, self.enrollment.progress_message), ('', 'Registration complete.'))
+        self.assertIsNotNone(self.enrollment.enrolled_at)
+
+        self.assertEqual(self._commands(), ['65535', 'key', '65534', '65523', '253', '253', '65535'])
+        self.assertEqual({topic for topic, _ in self.sent}, {INPUT_TOPIC})          # verbatim MAC, never '...:09:C2'
+        self.assertTrue(all(payload['macID'] == [MAC_AS_SENT] for _, payload in self.sent))
+        start = self.sent[3][1]
+        self.assertEqual((start['en_id'], start['en_att'], start['oid']), (803, 6, self.enrollment.session_oid))
+
+    def test_oid_is_opaque_not_the_creation_time(self):
+        from unittest.mock import patch
+        with patch('apps.attendance.services_device_enroll.secrets.randbelow', return_value=41):
+            self._start()
+        self.assertEqual(self.enrollment.session_oid, 42)
+        self.assertNotEqual(self.enrollment.session_oid, int(self.enrollment.created_at.strftime('%H%M%S')))
+        self._device_says('Ready for Configuration')
+        self._device_says('Delete ID Success')
+        self.assertEqual(self.sent[-1][1]['oid'], 42)
+
+    def test_each_session_gets_its_own_oid(self):
+        from unittest.mock import patch
+        other = DeviceEnrollment.objects.create(
             device=self.site_device, employee=self.office, device_user_id='804', status=DeviceEnrollment.STATUS_PENDING,
+            phase='enrolling', session_oid=42,
         )
-        apply_device_message(self.site_device, '29352', self._msg('Fingerprint verify successfully'), lambda t, p: None)
-        started.refresh_from_db()
-        waiting.refresh_from_db()
-        self.assertEqual((started.fingers_done, waiting.fingers_done), (1, 0))
+        with patch('apps.attendance.services_device_enroll.secrets.randbelow', side_effect=[41, 99]):
+            self._start()
+        self.assertEqual(self.enrollment.session_oid, 100)          # 42 is held by a running session, so redrawn
+        self.assertNotEqual(self.enrollment.session_oid, other.session_oid)
 
-    def test_an_added_but_unstarted_registration_ignores_device_messages(self):
-        from apps.attendance.services_device_enroll import apply_device_message
-        self._pending(started=False)
-        self.assertFalse(apply_device_message(self.site_device, '29352', self._msg('Fingerprint verify successfully'), lambda t, p: None))
+    def test_stale_leave_enroll_does_not_complete_a_new_session(self):
+        self._start()
+        self._device_says('COMMAND_LEAVE_ENROLL')                  # from the wake, or an earlier abandoned session
+        self.enrollment.refresh_from_db()
+        self.assertEqual((self.enrollment.status, self.enrollment.phase), ('pending', 'unlocking'))
 
-    def _msg(self, text):
-        return f'{{"Mac_ID":"{MAC}","status":true,"message":"{text}"}}'
+    def test_already_exists_fails_and_releases_the_device(self):
+        self._start()
+        self._device_says('Ready for Configuration')
+        self._device_says('Delete ID Success')
+        self._device_says('Finger data receive')
+        self._device_says('Finger Print Already Exists', ok=False, error_code=5)
+        self.enrollment.refresh_from_db()
+        self.assertEqual((self.enrollment.status, self.enrollment.phase), ('failed', ''))
+        self.assertIn('already registered', self.enrollment.progress_message)
+        self.assertEqual(self.sent[-1], (INPUT_TOPIC, {'command': '65535', 'macID': [MAC_AS_SENT]}))
 
-    def test_two_fingers_complete_the_registration(self):
-        from apps.attendance.services_device_enroll import apply_device_message
-        enrollment = self._pending()
-        sent = []
-        publish = lambda topic, payload: sent.append((topic, payload))
+    def test_timeout_from_an_abandoned_session_is_logged_not_fatal(self):
+        self._start()
+        with self.assertLogs('apps.attendance.services_device_enroll', level='WARNING'):
+            self._device_says('W: MQTT Enrollment 2min Timeout')
+        self.enrollment.refresh_from_db()
+        self.assertEqual((self.enrollment.status, self.enrollment.phase), ('pending', 'unlocking'))
 
-        self.assertTrue(apply_device_message(self.site_device, '29352', self._msg('Fingerprint enrollment started'), publish))
-        apply_device_message(self.site_device, '29352', self._msg('Fingerprint verify successfully'), publish)
-        enrollment.refresh_from_db()
-        self.assertEqual(enrollment.fingers_done, 1)
-        self.assertEqual(enrollment.status, DeviceEnrollment.STATUS_PENDING)
-        self.assertEqual(sent[-1][1], {'command': '253', 'macID': [MAC]})  # asked for the next finger
+    def test_unstarted_registration_ignores_device_replies(self):
+        from apps.attendance.services_device_mqtt import OUTCOME_STORED
+        self.assertEqual(self._device_says('Fingerprint verify successfully'), OUTCOME_STORED)
+        self.enrollment.refresh_from_db()
+        self.assertEqual(self.enrollment.fingers_done, 0)
 
-        apply_device_message(self.site_device, '29352', self._msg('Fingerprint verify successfully'), publish)
-        enrollment.refresh_from_db()
-        self.assertEqual(enrollment.status, DeviceEnrollment.STATUS_ENROLLED)
-        self.assertIsNotNone(enrollment.enrolled_at)
+    def test_device_that_has_not_reported_its_mac_cannot_be_enrolled(self):
+        from apps.attendance.services_device_enroll import EnrollError, start_enrollment
+        AttendanceDevice.objects.filter(pk=self.site_device.pk).update(mac_reported='')
+        self.site_device.refresh_from_db()
+        with self.assertRaises(EnrollError):
+            start_enrollment(self.site_device, self.enrollment, self._publish)
+        self.assertEqual(self.sent, [])                            # never falls back to the normalised MAC
 
-    def test_failure_marks_failed(self):
-        from apps.attendance.services_device_enroll import apply_device_message
-        enrollment = self._pending()
-        apply_device_message(self.site_device, '29352', self._msg('Fingerprint enrollment fail'), lambda t, p: None)
-        enrollment.refresh_from_db()
-        self.assertEqual(enrollment.status, DeviceEnrollment.STATUS_FAILED)
+    def test_broker_failure_closes_the_session(self):
+        from apps.attendance.services_device_enroll import start_enrollment
 
-    def test_message_with_no_active_registration_is_ignored(self):
-        from apps.attendance.services_device_enroll import apply_device_message
-        self.assertFalse(apply_device_message(self.site_device, '29352', self._msg('Fingerprint verify successfully'), lambda t, p: None))
-
-    def test_handle_message_routes_enrolment(self):
-        from apps.attendance.services_device_mqtt import OUTCOME_ENROLLMENT, handle_message
-        self._pending()
-        outcome = handle_message(f'29352/{MAC_AS_SENT}', self._msg('Fingerprint verify successfully').encode(), publish=lambda t, p: None)
-        self.assertEqual(outcome, OUTCOME_ENROLLMENT)
+        def broken(topic, payload):
+            raise OSError('broker down')
+        with self.assertRaises(OSError):
+            start_enrollment(self.site_device, self.enrollment, broken)
+        self.enrollment.refresh_from_db()
+        self.assertEqual(self.enrollment.phase, '')
 
 
-@override_settings(DEVICE_ENROLL_CONFIG_KEY='cfg-key', DEVICE_ORG_ID='29352', DEVICE_MQTT_HOST='127.0.0.1')
+@override_settings(DEVICE_ENROLL_CONFIG_KEY='cfg-key', DEVICE_ORG_ID=ORG, DEVICE_MQTT_HOST='127.0.0.1')
 class EnrollmentStartApiTests(_SiteFixture):
     def setUp(self):
         self.client = APIClient()
@@ -440,18 +553,21 @@ class EnrollmentStartApiTests(_SiteFixture):
         )
         self.url = reverse('attendance-device-enrollment-start', args=[self.site_device.pk, self.enrollment.pk])
 
-    def test_start_publishes_the_three_commands(self):
+    def _sent(self, pub):
+        return [call.args[0][0] for call in pub.call_args_list]
+
+    def test_start_sends_wake_and_unlock_to_the_verbatim_topic(self):
         from unittest.mock import patch
         with patch('apps.attendance.services_device_mqtt.publish_to_broker') as pub:
             resp = self.client.post(self.url)
         self.assertEqual(resp.status_code, 200, resp.data)
-        # wake, unlock, start_enroll — three publish calls
-        self.assertEqual(pub.call_count, 3)
-        commands = [call.args[0][0][1] for call in pub.call_args_list]
-        self.assertEqual(commands[0]['command'], '65535')
-        self.assertEqual(commands[1]['key'], 'cfg-key')
-        self.assertEqual(commands[2]['command'], '65523')
-        self.assertEqual(commands[2]['en_id'], 803)
+        sent = self._sent(pub)
+        self.assertEqual([topic for topic, _ in sent], [INPUT_TOPIC, INPUT_TOPIC])
+        self.assertEqual([payload for _, payload in sent],
+                         [{'command': '65535', 'macID': [MAC_AS_SENT]}, {'key': 'cfg-key', 'macID': [MAC_AS_SENT]}])
+        self.enrollment.refresh_from_db()
+        self.assertEqual(self.enrollment.phase, 'unlocking')
+        self.assertGreater(self.enrollment.session_oid, 0)
 
     def test_a_failed_registration_can_be_tried_again_under_the_same_number(self):
         from unittest.mock import patch
@@ -462,22 +578,35 @@ class EnrollmentStartApiTests(_SiteFixture):
         self.enrollment.refresh_from_db()
         self.assertEqual((self.enrollment.status, self.enrollment.device_user_id), (DeviceEnrollment.STATUS_PENDING, '803'))
 
-    def test_cancel_stops_it_counting_as_running(self):
+    def test_cancel_closes_the_session_and_tells_the_device_to_leave(self):
         from unittest.mock import patch
-        with patch('apps.attendance.services_device_mqtt.publish_to_broker'):
+        with patch('apps.attendance.services_device_mqtt.publish_to_broker') as pub:
             self.client.post(self.url)
             self.assertEqual(self.client.delete(self.url).status_code, 200)
+        self.assertEqual(self._sent(pub)[-1], (INPUT_TOPIC, {'command': '65535', 'macID': [MAC_AS_SENT]}))
         self.enrollment.refresh_from_db()
-        self.assertEqual((self.enrollment.status, self.enrollment.progress_message), (DeviceEnrollment.STATUS_PENDING, ''))
+        self.assertEqual((self.enrollment.status, self.enrollment.phase, self.enrollment.progress_message),
+                         (DeviceEnrollment.STATUS_PENDING, '', ''))
 
     @override_settings(DEVICE_ENROLL_CONFIG_KEY='')
     def test_start_without_config_is_refused(self):
-        resp = self.client.post(self.url)
-        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(self.client.post(self.url).status_code, 400)
 
-    def test_cancel_tells_the_device_to_leave(self):
+    def test_remove_deletes_the_id_on_the_device(self):
         from unittest.mock import patch
+        remove_url = reverse('attendance-device-enrollment-remove', args=[self.site_device.pk, self.enrollment.pk])
         with patch('apps.attendance.services_device_mqtt.publish_to_broker') as pub:
-            resp = self.client.delete(self.url)
-        self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertTrue(pub.called)
+            resp = self.client.post(remove_url)
+            self.assertEqual(resp.status_code, 200, resp.data)
+            self.assertEqual(resp.data['message'], 'Registration removed.')
+            sent = []
+            publish = lambda topic, payload: sent.append((topic, payload))
+            for text in ('Ready for Configuration', 'Delete ID Success'):
+                handle_message(REPLY_TOPIC, _reply(text).encode(), publish=publish)
+        self.assertEqual([payload.get('command', 'key') for _, payload in self._sent(pub)], ['65535', 'key'])
+        self.assertEqual(sent, [
+            (INPUT_TOPIC, {'command': '65534', 'macID': [MAC_AS_SENT], 'empId': [803]}),
+            (INPUT_TOPIC, {'command': '65535', 'macID': [MAC_AS_SENT]}),
+        ])
+        self.enrollment.refresh_from_db()
+        self.assertEqual((self.enrollment.status, self.enrollment.phase), (DeviceEnrollment.STATUS_REMOVED, ''))

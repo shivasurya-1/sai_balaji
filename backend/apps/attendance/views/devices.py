@@ -124,14 +124,40 @@ class DeviceEnrollmentRemoveView(APIView):
     permission_classes = [HasSettingsPermission]
 
     def post(self, request, pk, enrollment_pk):
-        enrollment = DeviceEnrollment.objects.select_related('employee').filter(pk=enrollment_pk, device_id=pk).first()
+        enrollment = (
+            DeviceEnrollment.objects.select_related('employee', 'device').filter(pk=enrollment_pk, device_id=pk).first()
+        )
         if enrollment is None:
             return error('Registration not found.', http_status=status.HTTP_404_NOT_FOUND)
         try:
             remove_enrollment(request.user, enrollment)
         except DeviceAdminError as exc:
             return error(str(exc), http_status=status.HTTP_400_BAD_REQUEST)
-        return success('Registration removed.', data=EnrollmentSerializer(enrollment).data)
+        message = 'Registration removed.'
+        if not _delete_from_device(enrollment):
+            message = (f'Registration removed here, but the device could not be told. '
+                       f'Delete ID {enrollment.device_user_id} on the device itself.')
+        return success(message, data=EnrollmentSerializer(enrollment).data)
+
+
+def _delete_from_device(enrollment) -> bool:
+    """Send the device command 65534 for this registration's ID (MQTT devices only). False if it could not be sent; the
+    removal here stands either way."""
+    from apps.attendance.services_device_enroll import EnrollError, start_device_removal
+    from apps.attendance.services_device_mqtt import publish_to_broker
+
+    device = enrollment.device
+    if device.protocol != AttendanceDevice.PROTOCOL_MQTT:
+        return True
+    try:
+        start_device_removal(device, enrollment, lambda topic, payload: publish_to_broker([(topic, payload)]))
+    except EnrollError as exc:
+        logger.warning('Did not delete ID %s from device %s: %s', enrollment.device_user_id, device.code, exc)
+        return False
+    except Exception:
+        logger.exception('Could not reach the device broker to delete ID %s from %s', enrollment.device_user_id, device.code)
+        return False
+    return True
 
 
 class DeviceEnrollmentStartView(APIView):
@@ -187,11 +213,16 @@ class DeviceEnrollmentStartView(APIView):
             cancel_enrollment(enrollment.device, lambda topic, payload: publish_to_broker([(topic, payload)]))
         except Exception:
             logger.exception('Could not tell the device to cancel enrolment')
-        # No longer running: device messages must not advance it, and it can be started again from the list.
+        # No longer running: device replies (including the COMMAND_LEAVE_ENROLL this causes) must not advance it, and
+        # it can be started again from the list.
+        enrollment.phase = ''
+        fields = ['phase', 'updated_at']
         if enrollment.status == enrollment.STATUS_PENDING:
             enrollment.fingers_done = 0
+            enrollment.scans_done = 0
             enrollment.progress_message = ''
-            enrollment.save(update_fields=['fingers_done', 'progress_message', 'updated_at'])
+            fields += ['fingers_done', 'scans_done', 'progress_message']
+        enrollment.save(update_fields=fields)
         return success('Registration cancelled on the device.', data=EnrollmentSerializer(enrollment).data)
 
 

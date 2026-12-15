@@ -40,6 +40,12 @@ class DeviceEnrollment(models.Model):
     # Live progress while a registration is running on the device (driven by the device's own status messages).
     fingers_done = models.PositiveSmallIntegerField(default=0)
     progress_message = models.CharField(max_length=255, blank=True, default='')
+    # The session running on the device for this row (services_device_enroll_protocol.PHASE_*); '' = none.
+    phase = models.CharField(max_length=20, blank=True, default='', db_index=True)
+    # Opaque id sent as `oid` with the start-enrolment command; one per session.
+    session_oid = models.PositiveIntegerField(null=True, blank=True)
+    # "Finger data receive" replies counted for the finger being captured (6 per finger).
+    scans_done = models.PositiveSmallIntegerField(default=0)
     note = models.CharField(max_length=255, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
