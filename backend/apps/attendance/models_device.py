@@ -58,8 +58,12 @@ class AttendanceDevice(models.Model):
     # A device at a project site serves that site's assigned workforce; a device with no project serves its branch.
     project = models.ForeignKey('hrms.Project', on_delete=models.SET_NULL, null=True, blank=True, related_name='devices')
     protocol = models.CharField(max_length=20, choices=PROTOCOL_CHOICES, default=PROTOCOL_HTTP_PUSH)
-    # Stored in the canonical form from `normalise_mac` (upper case, two hex digits per byte, colon separated).
+    # Stored in the canonical form from `normalise_mac` (upper case, two hex digits per byte, colon separated). Used to
+    # recognise the device and to prevent duplicates; NEVER to address it.
     mac_address = models.CharField(max_length=17, unique=True, null=True, blank=True)
+    # The MAC exactly as the device reports it in its heartbeat (e.g. '78:1C:3C:B6:9:C2'). The device subscribes to
+    # `<OrgID>/<this string>/input`, so commands must be addressed with it verbatim. Filled in by the MQTT listener.
+    mac_reported = models.CharField(max_length=32, blank=True, default='')
     firmware_version = models.CharField(max_length=30, blank=True, default='')
     serial = models.CharField(max_length=100, blank=True)
     timezone = models.CharField(max_length=50, default='Asia/Kolkata')

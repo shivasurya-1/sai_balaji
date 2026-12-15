@@ -16,6 +16,8 @@ export interface Device {
   project_code: string;
   project_name: string;
   mac_address: string | null;
+  /** The MAC exactly as the device reports it (e.g. 78:1C:3C:B6:9:C2); commands are addressed with this form. */
+  mac_reported: string;
   firmware_version: string;
   serial: string;
   is_active: boolean;
@@ -47,6 +49,8 @@ export interface DeviceEnrollment {
   employee_name: string;
   device_user_id: string;
   status: EnrollmentStatus;
+  /** The session running on the device ("" when none), e.g. "enrolling", "verifying", "leaving". */
+  phase: string;
   fingers_done: number;
   progress_message: string;
   enrolled_at: string | null;

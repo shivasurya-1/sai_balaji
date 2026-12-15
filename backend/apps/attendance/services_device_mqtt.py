@@ -1,9 +1,11 @@
 """
 What the MQTT listener (`manage.py run_device_mqtt`) does with each message a biometric device sends.
 
-Known today (Petpooja Payroll thumb devices, firmware 2.28, observed on our own test broker on 30 Nov 2026):
+Known today (Petpooja Payroll thumb devices, firmware 2.28; enrolment confirmed by a live capture on 15 Dec 2026):
 - every ~15 s the device publishes `Petpooja_Payroll/pingTopic` with {"Mac_ID", "OrgID", "code_version"};
-- it subscribes to `<OrgID>/<MAC>/input` for commands from the server.
+- it subscribes to `<OrgID>/<MAC>/input` for commands and answers on `<OrgID>/<MAC>`, where <MAC> is its own string
+  from the heartbeat, verbatim (it drops leading zeros: '78:1C:3C:B6:9:C2'). The heartbeat stores that string on the
+  device (`mac_reported`); `normalise_mac` is only used to look the device up.
 
 The punch message and the enrolment command have not been observed yet. Until they are, every message that is not a
 heartbeat is kept in the device inbox (DeviceInboxMessage) so that nothing a device sends is lost; once the punch format
@@ -70,17 +72,20 @@ def parse_json(text: str) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def find_mac(topic: str, data: dict) -> str:
-    """The device's MAC from the message body, else from a topic part such as `<OrgID>/<MAC>/...`. '' if none."""
-    for key in _MAC_KEYS:
-        mac = normalise_mac(str(data.get(key, '')))
-        if mac:
-            return mac
-    for part in topic.split('/'):
-        mac = normalise_mac(part)
-        if mac:
-            return mac
+def find_reported_mac(topic: str, data: dict) -> str:
+    """The device's MAC exactly as it sent it (e.g. '78:1C:3C:B6:9:C2'), from the message body, else from a topic part
+    such as `<OrgID>/<MAC>/...`. '' if none. This is the form the device must be addressed with."""
+    candidates = [str(data.get(key, '') or '') for key in _MAC_KEYS] + topic.split('/')
+    for candidate in candidates:
+        candidate = candidate.strip()
+        if normalise_mac(candidate):
+            return candidate
     return ''
+
+
+def find_mac(topic: str, data: dict) -> str:
+    """The device's MAC in canonical form (for lookup and de-duplication only, never for addressing). '' if none."""
+    return normalise_mac(find_reported_mac(topic, data))
 
 
 def _store(topic: str, text: str, device) -> None:
@@ -90,10 +95,14 @@ def _store(topic: str, text: str, device) -> None:
     )
 
 
-def _record_heartbeat(device: AttendanceDevice, data: dict) -> None:
+def _record_heartbeat(device: AttendanceDevice, data: dict, reported_mac: str) -> None:
     now = timezone.now()
     firmware = str(data.get('code_version', '') or '')[:30]
     fields = []
+    if reported_mac and reported_mac != device.mac_reported:
+        # Kept verbatim: commands to the device are addressed with this exact string.
+        device.mac_reported = reported_mac[:32]
+        fields.append('mac_reported')
     if device.last_seen_at is None or now - device.last_seen_at >= LAST_SEEN_WRITE_INTERVAL:
         device.last_seen_at = now
         fields.append('last_seen_at')
@@ -109,7 +118,8 @@ def handle_message(topic: str, payload: bytes, publish=None) -> str:
     `publish(topic, payload_dict)`, when given, lets enrolment send the device its next command."""
     text = payload.decode('utf-8', errors='replace')
     data = parse_json(text)
-    mac = find_mac(topic, data)
+    reported_mac = find_reported_mac(topic, data)
+    mac = normalise_mac(reported_mac)
     device = (
         AttendanceDevice.objects.filter(mac_address=mac, is_active=True, protocol=AttendanceDevice.PROTOCOL_MQTT).first()
         if mac else None
@@ -117,7 +127,7 @@ def handle_message(topic: str, payload: bytes, publish=None) -> str:
 
     if topic.endswith(HEARTBEAT_SUFFIX):
         if device is not None:
-            _record_heartbeat(device, data)
+            _record_heartbeat(device, data, reported_mac)
             return OUTCOME_HEARTBEAT
         # Not registered (or switched off) in the HRMS: note it now and then, so an admin can see it and register it.
         if mac and cache.add(f'device-mqtt-unknown:{mac}', 1, UNKNOWN_DEVICE_NOTE_SECONDS):

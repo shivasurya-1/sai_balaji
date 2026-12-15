@@ -113,6 +113,9 @@ export default function DeviceEnrollmentsModal({ device, canEdit, onClose, onCha
                     {isRunning(enrollment) && (
                       <div className="text-xs text-[var(--on-variant)]">{enrollment.progress_message} ({enrollment.fingers_done}/2)</div>
                     )}
+                    {enrollment.status === "failed" && enrollment.progress_message && (
+                      <div className="text-xs text-[var(--on-variant)]">{enrollment.progress_message}</div>
+                    )}
                   </td>
                   <td className="py-2 text-right whitespace-nowrap">
                     {canEdit && device.protocol === "mqtt" && device.is_active && isRunning(enrollment) && (

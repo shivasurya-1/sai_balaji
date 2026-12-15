@@ -24,7 +24,7 @@ class DeviceSerializer(serializers.ModelSerializer):
         model = AttendanceDevice
         fields = [
             'id', 'code', 'name', 'type', 'protocol', 'branch', 'branch_name', 'project', 'project_code', 'project_name',
-            'mac_address', 'firmware_version', 'serial', 'is_active', 'last_seen_at', 'is_online', 'enrolled_count',
+            'mac_address', 'mac_reported', 'firmware_version', 'serial', 'is_active', 'last_seen_at', 'is_online', 'enrolled_count',
             'created_at', 'updated_at',
         ]
 
@@ -73,6 +73,9 @@ class DeviceWriteSerializer(serializers.ModelSerializer):
         elif branch is None:
             raise serializers.ValidationError({'branch': 'Choose the branch (or the project site) this device serves.'})
 
+        if self.instance is not None and 'mac_address' in attrs and attrs['mac_address'] != self.instance.mac_address:
+            attrs['mac_reported'] = ''  # a different device now: wait for its own heartbeat before addressing it
+
         protocol = current('protocol') or AttendanceDevice.PROTOCOL_HTTP_PUSH
         if protocol == AttendanceDevice.PROTOCOL_MQTT and not current('mac_address'):
             raise serializers.ValidationError({'mac_address': 'An MQTT device is recognised by its MAC address; enter it.'})
@@ -87,7 +90,7 @@ class EnrollmentSerializer(serializers.ModelSerializer):
         model = DeviceEnrollment
         fields = [
             'id', 'device', 'employee', 'employee_code', 'employee_name', 'device_user_id', 'status',
-            'fingers_done', 'progress_message', 'enrolled_at', 'removed_at', 'note', 'created_at', 'updated_at',
+            'phase', 'fingers_done', 'progress_message', 'enrolled_at', 'removed_at', 'note', 'created_at', 'updated_at',
         ]
 
 
