@@ -7,6 +7,7 @@ expired or missing is answered with 401, which is what ends the session on the f
 """
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.db.utils import OperationalError
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
@@ -15,6 +16,32 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.factories import make_role, make_user
+from apps.accounts.throttles import TokenRefreshRateThrottle
+
+
+class RefreshLimitTests(TestCase):
+    """Everyone in an office shares one IP address, so one person's refreshes must not use up everybody's allowance."""
+
+    def _refresh(self, token: str) -> int:
+        client = APIClient()
+        client.cookies['sbhrms_refresh_token'] = token
+        return client.post(reverse('token-refresh'), {}, format='json').status_code
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.limit = patch.object(TokenRefreshRateThrottle, 'rate', '2/hour', create=True)
+
+    def test_each_person_has_their_own_allowance(self):
+        first, second = (make_user(f'office{number}@test.com', employee_id=f'EMP0090{number}') for number in (1, 2))
+        with self.limit:
+            answers = [self._refresh(str(RefreshToken.for_user(first))) for _ in range(3)]
+            self.assertEqual(answers, [200, 200, 429])
+            self.assertEqual(self._refresh(str(RefreshToken.for_user(second))), 200)
+
+    def test_made_up_tokens_are_counted_together_by_address(self):
+        with self.limit:
+            self.assertEqual([self._refresh(f'forged-{number}') for number in range(3)], [401, 401, 429])
 
 
 class TokenRefreshResilienceTests(TestCase):

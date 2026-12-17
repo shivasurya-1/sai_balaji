@@ -44,8 +44,27 @@ class ResendInviteRateThrottle(UserRateThrottle):
 
 
 class TokenRefreshRateThrottle(AnonRateThrottle):
-    """Caps silent refresh attempts per client IP to block refresh-token brute force."""
+    """Caps silent refreshes per person, and attempts with a missing or forged token per IP address.
+
+    Everyone in an office shares one IP address and each signed-in person refreshes about every 11 minutes, so counting by
+    address alone would block a whole office of some 30 people."""
     scope = 'token_refresh'
+
+    def get_cache_key(self, request, view):
+        from rest_framework_simplejwt.exceptions import TokenBackendError
+        from rest_framework_simplejwt.settings import api_settings
+        from rest_framework_simplejwt.state import token_backend
+
+        from apps.accounts.services_session import get_refresh_cookie
+
+        token = get_refresh_cookie(request) or request.data.get('refresh')
+        try:
+            # Signature checked, so nobody can spend another person's allowance with a made-up token.
+            user_id = token_backend.decode(token, verify=True).get(api_settings.USER_ID_CLAIM) if token else None
+        except TokenBackendError:
+            user_id = None
+        ident = f'user-{user_id}' if user_id else self.get_ident(request)
+        return self.cache_format % {'scope': self.scope, 'ident': ident}
 
 
 class ExternalWebhookThrottle(ExternalAPIKeyThrottle):
