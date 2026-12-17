@@ -434,7 +434,7 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn('pan card', resp.data['message'].lower())
 
-    def test_hire_completes_with_only_the_five_required_documents(self):
+    def test_hire_completes_with_only_the_six_required_documents(self):
         """Cancelled Cheque and Signed Offer Letter are optional (migrations 0219 and 0222): the hire must not be refused
         for lacking them, and the message for a missing required one must not ask for them."""
         from apps.accounts.models import EmployeeDocument
@@ -444,7 +444,8 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
         # documents are what show which ones the hire went through with.
         stored = set(EmployeeDocument.objects.filter(user_id=resp.data['data']['created_employee']).values_list('document_type', flat=True))
         self.assertEqual(
-            stored, {'pan_card', 'aadhaar_card', 'tenth_certificate', 'twelfth_certificate', 'degree_certificate'},
+            stored,
+            {'pan_card', 'aadhaar_card', 'tenth_certificate', 'twelfth_certificate', 'degree_certificate', 'bank_passbook'},
         )
         self.assertNotIn('cancelled_cheque', stored)
         self.assertNotIn('signed_offer_letter', stored)

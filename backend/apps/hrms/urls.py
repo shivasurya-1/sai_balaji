@@ -63,6 +63,7 @@ from .views import (
 from .views.leave_rules import LeaveRuleSettingsView
 from .views.comp_off import CompOffGrantView
 from .views.project_shifts import ProjectShiftAssignView, ProjectShiftAvailabilityView, ProjectShiftDetailView, ProjectShiftListView
+from .views.project_worker_import import ProjectWorkerImportSampleView, ProjectWorkerImportView
 from .views.projects import (
     EmployeeSiteHistoryView,
     ProjectDetailView,
@@ -76,6 +77,8 @@ urlpatterns = [
     path('projects/',                                          ProjectListCreateView.as_view(),   name='project-list-create'),
     path('projects/<uuid:pk>/',                                ProjectDetailView.as_view(),       name='project-detail'),
     path('projects/<uuid:pk>/workers/',                        ProjectWorkersView.as_view(),      name='project-workers'),
+    path('projects/<uuid:pk>/workers/import/',                 ProjectWorkerImportView.as_view(), name='project-worker-import'),
+    path('projects/<uuid:pk>/workers/import/sample/',          ProjectWorkerImportSampleView.as_view(), name='project-worker-import-sample'),
     path('projects/<uuid:pk>/shifts/',                         ProjectShiftListView.as_view(),    name='project-shifts'),
     path('projects/<uuid:pk>/shift-availability/',             ProjectShiftAvailabilityView.as_view(), name='project-shift-availability'),
     path('projects/shifts/<uuid:shift_pk>/',                   ProjectShiftDetailView.as_view(),  name='project-shift-detail'),

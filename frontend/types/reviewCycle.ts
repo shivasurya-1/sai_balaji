@@ -3,6 +3,8 @@
 
 export interface ReviewSettingsData {
   probation_alert_days: number;
+  /** ISO date: probation reviews are only for people who joined on or after it. */
+  probation_reviews_from: string;
   reminder_every_days: number;
   reminders_enabled: boolean;
 }

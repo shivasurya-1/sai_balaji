@@ -31,7 +31,7 @@ from apps.accounts.serializers_profile_photo import ProfilePhotoUploadSerializer
 from apps.accounts.services_employee_id import category_for, fits_joining_date, issue_employee_id, release_employee_id
 from apps.accounts.services_hire_drafts import discard_draft, existing_employee_match
 from apps.accounts.services_hire_draft_fields import validate_draft_fields
-from apps.accounts.services_hire_documents import DraftNoLongerOpen, SameFileOtherType, find_other_type, store_document
+from apps.accounts.services_hire_documents import DraftNoLongerOpen, SameFileOtherType, _start_cleanup, find_other_type, store_document
 from apps.accounts.services_hire_duplicates import check_hire_duplicates
 from core.storage import StorageUnavailable
 from apps.accounts.services_placement import assign_position
@@ -200,7 +200,7 @@ class HireActionDetailView(APIView):
 
         # Same email or mobile as an existing employee / another open draft: a WARNING on the draft (shown to the person,
         # and the wizard will not advance past it), never a reason to refuse saving. Completing the hire is what blocks it.
-        warnings = self._duplicate_warnings(action, data)
+        warnings = self._duplicate_warnings(action, data, request.user)
 
         if data:
             action.draft_data = {**action.draft_data, **data}
@@ -247,11 +247,13 @@ class HireActionDetailView(APIView):
         update_fields += ['employment_type', 'reserved_employee_id']
 
     @staticmethod
-    def _duplicate_warnings(action, data: dict) -> list[dict]:
+    def _duplicate_warnings(action, data: dict, viewer) -> list[dict]:
         if 'email' not in data and 'phone' not in data:
             return []
         merged = {**action.draft_data, **data}
-        hits = check_hire_duplicates(str(merged.get('email') or ''), str(merged.get('phone') or ''), exclude_action=action)
+        hits = check_hire_duplicates(
+            str(merged.get('email') or ''), str(merged.get('phone') or ''), exclude_action=action, viewer=viewer,
+        )
         return [hit.as_dict() for hit in hits]
 
     def delete(self, request, pk):
@@ -359,9 +361,13 @@ class HireActionDocumentListCreateView(APIView):
         file_obj = serializer.validated_data['file']
         doc_type = serializer.validated_data['document_type']
         entry_ref = serializer.validated_data.get('entry_ref', '') or ''
-        type_config = _get_document_type_config(doc_type)
-        if not type_config:
+        is_family_aadhaar = doc_type == HireActionDocument.TYPE_FAMILY_AADHAAR
+        type_config = None if is_family_aadhaar else _get_document_type_config(doc_type)
+        if not type_config and not is_family_aadhaar:
             return error('Invalid document type.', http_status=status.HTTP_400_BAD_REQUEST)
+        if is_family_aadhaar and not entry_ref:
+            return error('Say which family member this Aadhaar card belongs to.', http_status=status.HTTP_400_BAD_REQUEST)
+        allow_multiple = bool(type_config and type_config.allow_multiple)
 
         # Not real content verification (nothing here confirms a "PAN card"
         # upload is actually a PAN card — that needs a real OCR/ID-
@@ -372,20 +378,20 @@ class HireActionDocumentListCreateView(APIView):
         file_obj.seek(0)
         dup = find_other_type(action, doc_type, content_hash)
         if dup:
-            return error(_same_file_message(dup.document_type, type_config.label))
+            return error(_same_file_message(dup.document_type, doc_type))
 
         # A per-entry attachment (one certificate per education entry) replaces only that entry's file; a one-slot type replaces
         # its previous file; a multi-file type keeps all. The rules and the concurrency guarantees live in the service.
         try:
             doc, created = store_document(
-                action, serializer, document_type=doc_type, entry_ref=entry_ref, allow_multiple=type_config.allow_multiple,
+                action, serializer, document_type=doc_type, entry_ref=entry_ref, allow_multiple=allow_multiple,
                 file_name=file_obj.name, file_size=file_obj.size, content_hash=content_hash,
             )
         except StorageUnavailable:
             return error('The file storage did not respond in time, so nothing was saved. Please upload the file again.',
                          http_status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except SameFileOtherType as clash:
-            return error(_same_file_message(clash.document_type, type_config.label))
+            return error(_same_file_message(clash.document_type, doc_type))
         except DraftNoLongerOpen:
             return error('Hire action not found or already completed.', http_status=status.HTTP_404_NOT_FOUND)
 
@@ -452,14 +458,21 @@ class HireActionDocumentDetailView(APIView):
         doc = HireActionDocument.objects.filter(pk=doc_id, hire_action=action).first()
         if not doc:
             return error('Document not found.', http_status=status.HTTP_404_NOT_FOUND)
+        stored_name = doc.file.name
         doc.delete()
+        _start_cleanup([stored_name])   # a removed ID card must not stay behind in storage
         # Logged like uploads: without it a successful delete left no trace, so a later
         # "document not found" could not be explained from the logs.
         logger.info('Hire action document %s (%s) deleted for %s by %s', doc_id, doc.document_type, pk, request.user.email)
         return success('Document deleted.')
 
 
-def _same_file_message(existing_type: str, wanted_label: str) -> str:
-    existing = _get_document_type_config(existing_type)
-    existing_label = existing.label if existing else existing_type
-    return f'This file is already uploaded as "{existing_label}". Upload the correct document for {wanted_label} instead.'
+def _type_label(document_type: str) -> str:
+    if document_type == HireActionDocument.TYPE_FAMILY_AADHAAR:
+        return HireActionDocument.FAMILY_AADHAAR_LABEL
+    config = _get_document_type_config(document_type)
+    return config.label if config else document_type
+
+
+def _same_file_message(existing_type: str, wanted_type: str) -> str:
+    return f'This file is already uploaded as "{_type_label(existing_type)}". Upload the correct document for {_type_label(wanted_type)} instead.'

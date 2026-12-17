@@ -156,7 +156,7 @@ export default function StatutoryAccountsStep({ value, onChange, documents, uplo
           <label>{t("Passport issue date")}</label>
           <DateInput value={value.passport_issue_date} onChange={iso => set("passport_issue_date", iso)} disabled={!value.passport_number} className="finput" />
         </div>
-        <div className="f">
+        <div {...mark("passport_expiry")}>
           <label>{t("Passport expiry")}</label>
           <DateInput value={value.passport_expiry} onChange={iso => set("passport_expiry", iso)} disabled={!value.passport_number} className="finput" />
           {value.passport_issue_date && value.passport_expiry && value.passport_expiry <= value.passport_issue_date && (
@@ -181,7 +181,7 @@ export default function StatutoryAccountsStep({ value, onChange, documents, uplo
         <Toggle value={value.pf_covered} onChange={v => set("pf_covered", v)} />
       </div>
       <div className="g3">
-        <div className="f">
+        <div {...mark("uan_number")}>
           <label>{t("UAN")}</label>
           <input value={value.uan_number} onChange={e => set("uan_number", e.target.value.replace(/\D/g, ""))} placeholder={t("12 digits, if available")} maxLength={12} className="finput" />
           {value.uan_number && value.uan_number.length !== 12 ? (

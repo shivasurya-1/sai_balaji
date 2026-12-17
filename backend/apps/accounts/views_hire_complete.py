@@ -29,7 +29,9 @@ from apps.accounts.services_employee_id import fits_joining_date, issue_employee
 from apps.accounts.services_placement import assign_position
 from apps.accounts.services_access_guards import assignment_refusal
 from apps.accounts.services_approver_assignment import FIELD_KINDS, AssignmentError, set_leave_l1_override, validate_assignments
+from apps.accounts.services_family_identity import attach_draft_files, clean_identity, draft_family_problems
 from apps.accounts.services_hire_duplicates import blocking_message, check_hire_duplicates
+from apps.accounts.services_joining_promises import create_from_draft, draft_promise_problems
 from apps.accounts.services_work_location import work_location_for_branch
 from apps.accounts.views_pincode import fill_state_and_district
 from apps.attendance.services_face_policy import hire_summary
@@ -120,6 +122,9 @@ def _missing_hire_requirements(action, draft):
     for scheme, total in totals.items():
         if total > 100:
             missing.append(f'nominee shares for {scheme} exceed 100% ({total:g}%) — adjust before hiring')
+
+    missing += draft_family_problems(action, draft)
+    missing += draft_promise_problems(draft)
 
     # Education & Experience: what Settings → Onboarding fields demands (the
     # "at least one qualification" switch and per-field Required toggles),
@@ -222,7 +227,7 @@ def _copy_hire_action_documents(user, action, reviewer=None):
     action.documents.all().delete()
 
 
-def _apply_wizard_records(user, draft):
+def _apply_wizard_records(user, draft, action=None):
     """Everything the wizard's Personal identity/Statutory & accounts/Family &
     nomination/Education & experience/Assets steps collected into draft_data,
     applied to real rows now that a real employee exists to attach them to."""
@@ -252,9 +257,11 @@ def _apply_wizard_records(user, draft):
             employee=user, name=entry['name'].strip(), relationship=entry.get('relationship') or 'child',
             date_of_birth=entry.get('date_of_birth') or None, gender=entry.get('gender') or '',
             blood_group=entry.get('blood_group') or '', is_dependent=str(entry.get('is_dependent')).lower() == 'true',
-            order=i,
+            order=i, **clean_identity(entry, entry['name'].strip()),
         )
         family_id_map[entry.get('id')] = member
+    if action is not None:
+        attach_draft_files(action, family_id_map)   # before _copy_hire_action_documents, which turns the rest into employee documents
 
     for i, entry in enumerate(draft.get('nominee_entries') or []):
         member = family_id_map.get(entry.get('family_member'))
@@ -346,7 +353,9 @@ class HireActionCompleteView(APIView):
                 data={'missing_fields': missing},
             )
 
-        message, field_errors = blocking_message(check_hire_duplicates(email, str(draft.get('phone') or ''), exclude_action=action))
+        message, field_errors = blocking_message(check_hire_duplicates(
+            email, str(draft.get('phone') or ''), exclude_action=action, viewer=request.user,
+        ))
         if message:
             return error(message, data=field_errors)
 
@@ -439,8 +448,9 @@ class HireActionCompleteView(APIView):
                 assign_weekly_off(action.reserved_employee_id, policy, action.effective_from, actor=request.user)
 
             _assign_salary_and_tax(user, draft, request.user)
-            _apply_wizard_records(user, draft)
+            _apply_wizard_records(user, draft, action)
             _copy_hire_action_documents(user, action, reviewer=request.user)
+            create_from_draft(user, draft, recorded_by=request.user)
 
             # Assessments are opt-in per hire (assigned manually, e.g. from
             # the Assessments admin page), not auto-assigned here — this used

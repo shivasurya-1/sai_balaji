@@ -81,6 +81,10 @@ import EditRecordEmploymentStep from "./EditRecordEmploymentStep";
 import DocumentsChecklistStep, { docItemsFromConfig, EMPTY_VERIFICATION, type VerificationDraft } from "../../hire/[hireActionId]/_components/DocumentsChecklistStep";
 import type { DocumentTypeConfig } from "@/types/documentTypeConfig";
 import { useFetch } from "@/hooks/useFetch";
+import { useFamilyAadhaarFiles } from "@/hooks/useFamilyAadhaarFiles";
+import { familyIdentityProblem, identityPayload } from "@/lib/familyIdentity";
+import FamilyIdentityFields from "@/app/onboarding/_components/FamilyIdentityFields";
+import NomineeIdentity from "@/app/onboarding/_components/NomineeIdentity";
 import EmergencyContactsList, { type EmergencyContactEntry } from "../../hire/[hireActionId]/_components/EmergencyContactsList";
 import AddressFields, { EMPTY_ADDRESS_EXTRAS, type AddressExtras, type AddressFormFields } from "../../hire/[hireActionId]/_components/AddressFields";
 import { type FamilyEntry, type NomineeEntry } from "@/app/onboarding/_components/FamilyNominationStep";
@@ -338,6 +342,8 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
   const [assetErr, setAssetErr] = useState<string | null>(null);
   const [eduExpErr, setEduExpErr] = useState<string | null>(null);
   const deletedFamilyIds = useRef<Set<string>>(new Set());
+  const familyDocumentPath = useCallback((memberId: string) => API.onboarding.employees.familyDocument(uuid, memberId), [uuid]);
+  const { files: aadhaarFiles, uploadAll: uploadAadhaarCards, discard: discardAadhaarCard, hasWaiting: hasAadhaarCardWaiting } = useFamilyAadhaarFiles(familyDocumentPath);
   const deletedNomineeIds = useRef<Set<string>>(new Set());
   const deletedAssetIds = useRef<Set<string>>(new Set());
   const deletedEducationIds = useRef<Set<string>>(new Set());
@@ -356,7 +362,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
     setSaveError(null);
   }, [
     personal, employment, statutory, values, familyEntries, nomineeEntries,
-    educationEntries, experienceEntries, assetEntries, coreSkills, certifications, emergencyContacts,
+    educationEntries, experienceEntries, assetEntries, coreSkills, certifications, emergencyContacts, hasAadhaarCardWaiting,
   ]);
 
   // Dirty-tracking for the close (X) confirmation — baselineRef is captured
@@ -469,7 +475,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
 
   function isDirty(): boolean {
     if (!baselineRef.current) return false; // nothing loaded yet to compare against
-    return JSON.stringify(buildSnapshot()) !== baselineRef.current;
+    return hasAadhaarCardWaiting || JSON.stringify(buildSnapshot()) !== baselineRef.current;
   }
 
   // Kept in sync every render so the native `beforeunload` listener (added
@@ -605,9 +611,13 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
     ]).then(() => setListsLoaded(true));
   }, [uuid]);
 
+  const changeFamilyField = (id: string, field: keyof FamilyEntry, value: string) => setFamilyEntries(p => p.map(x => (x.id === id ? { ...x, [field]: value } : x)));
+
   const saveFamilyAndNominees = useCallback(async () => {
     if (!familyEntries.every(e => e.name.trim())) { setFamilyErr(t("Name is required for every family member entry.")); return false; }
     if (!nomineeEntries.every(e => e.family_member)) { setFamilyErr(t("Select a family member for every nominee entry.")); return false; }
+    const identityProblem = familyIdentityProblem(familyEntries);
+    if (identityProblem) { setFamilyErr(identityProblem); return false; }
     setFamilyErr(null);
     try {
       for (const id of deletedFamilyIds.current) await clientApi.delete(API.onboarding.employees.familyDetail(uuid, id));
@@ -616,7 +626,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
       const idMap = new Map<string, string>();
       const savedFamily: FamilyEntry[] = [];
       for (const entry of familyEntries) {
-        const payload = { name: entry.name.trim(), relationship: entry.relationship, date_of_birth: entry.date_of_birth || null, gender: entry.gender, blood_group: entry.blood_group, is_dependent: entry.is_dependent };
+        const payload = { name: entry.name.trim(), relationship: entry.relationship, date_of_birth: entry.date_of_birth || null, gender: entry.gender, blood_group: entry.blood_group, is_dependent: entry.is_dependent, ...identityPayload(entry) };
         const isNew = entry.id.startsWith("temp-");
         const res = isNew
           ? await clientApi.post<{ data: FamilyEntry }>(API.onboarding.employees.family(uuid), payload)
@@ -641,13 +651,16 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
         savedNominees.push(res.data?.data ?? { ...entry, family_member: realFamilyId });
       }
       setNomineeEntries(savedNominees);
+      const cards = await uploadAadhaarCards(savedFamily, idMap);
+      setFamilyEntries(cards.people);
+      if (cards.problem) { setFamilyErr(cards.problem); return false; }
       return true;
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setFamilyErr(msg ?? t("Failed to save family & nomination details."));
       return false;
     }
-  }, [familyEntries, nomineeEntries, uuid, t]);
+  }, [familyEntries, nomineeEntries, uuid, t, uploadAadhaarCards]);
 
   const saveAssets = useCallback(async () => {
     if (!assetEntries.every(e => e.asset_type)) { setAssetErr(t("Select an asset type for every entry.")); return false; }
@@ -1251,7 +1264,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
 
               {step === 4 && (
                 <div className="mstep on">
-                  {familyErr && <div className="alert alert-error" style={{ marginBottom: 16 }}>{familyErr}</div>}
+                  {(familyErr || aadhaarFiles.error) && <div className="alert alert-error" style={{ marginBottom: 16 }}>{familyErr || aadhaarFiles.error}</div>}
 
                   <div className="sechead">{t("FAMILY MEMBERS")}</div>
                   <div className="hint" style={{ marginBottom: 14 }}>
@@ -1262,7 +1275,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                         <span className="text-[11px] font-bold uppercase tracking-wide" style={{ color: "var(--on-variant)" }}>{t("Family member")}</span>
                         <button className="btn btn-ghost btn-sm" type="button" style={{ color: "var(--error)" }}
-                          onClick={() => { if (!entry.id.startsWith("temp-")) deletedFamilyIds.current.add(entry.id); setFamilyEntries(p => p.filter(e => e.id !== entry.id)); setNomineeEntries(p => p.filter(n => n.family_member !== entry.id)); }}>
+                          onClick={() => { if (!entry.id.startsWith("temp-")) deletedFamilyIds.current.add(entry.id); discardAadhaarCard(entry.id); setFamilyEntries(p => p.filter(e => e.id !== entry.id)); setNomineeEntries(p => p.filter(n => n.family_member !== entry.id)); }}>
                           {t("Remove")}
                         </button>
                       </div>
@@ -1290,6 +1303,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
                             <option value="yes">{t("Yes")}</option><option value="no">{t("No")}</option>
                           </select>
                         </div>
+                        <FamilyIdentityFields isCompact entry={entry} files={aadhaarFiles} onChange={(field, value) => changeFamilyField(entry.id, field, value)} />
                       </div>
                     </div>
                   ))}
@@ -1336,6 +1350,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
                           </div>
                           <div className="f"><label>{t("Share %")}</label><input className="finput" type="number" min={0} max={100} value={entry.share_percentage} onChange={e => setNomineeEntries(p => p.map(x => x.id === entry.id ? { ...x, share_percentage: e.target.value.replace(/[^0-9]/g, "") } : x))} /></div>
                         </div>
+                        {familyMember && <NomineeIdentity key={familyMember.id} isCompact member={familyMember} files={aadhaarFiles} onChange={(field, value) => changeFamilyField(familyMember.id, field, value)} />}
                       </div>
                     );
                   })}

@@ -867,6 +867,11 @@ class HireActionDocument(models.Model):
     (HireActionCompleteView), the same way HireAction.photo above copies
     onto User.profile_photo — then deleted here, since the real
     EmployeeDocument row is the one that matters from that point on."""
+    # A family member's Aadhaar card. `entry_ref` says whose. Not a DocumentTypeConfig type, and never 'aadhaar_card': that is
+    # the employee's own card, which hiring requires. At Stage 2 it moves onto the FamilyMember, not into EmployeeDocument.
+    TYPE_FAMILY_AADHAAR = 'family_aadhaar'
+    FAMILY_AADHAAR_LABEL = "Family member's Aadhaar card"
+
     id            = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     hire_action   = models.ForeignKey(HireAction, on_delete=models.CASCADE, related_name='documents')
     document_type = models.CharField(max_length=64)
@@ -2653,6 +2658,12 @@ class WorkExperienceRecord(models.Model):
         return f'{self.employee.full_name} — {self.employer_name}'
 
 
+def _family_document_path(instance, filename):
+    import os
+    uid = getattr(instance.employee, 'employee_id', None) or str(instance.employee_id)
+    return os.path.join('family_documents', str(uid), os.path.basename(filename))
+
+
 class FamilyMember(models.Model):
     """One row per dependant/family member — a genuine, unbounded add/remove
     list (same shape as WorkExperienceRecord above), captured for both
@@ -2686,6 +2697,11 @@ class FamilyMember(models.Model):
     last_name    = models.CharField(max_length=100, blank=True)
     is_nominee_eligible = models.BooleanField(default=True)
     occupation   = models.CharField(max_length=150, blank=True)
+    contact_number = models.CharField(max_length=15, blank=True, default='')
+    # Encrypted at rest and only ever sent out masked (services_family_identity).
+    aadhaar_number = EncryptedCharField(max_length=500, blank=True, default='')
+    aadhaar_document = models.FileField(upload_to=_family_document_path, storage=AuthenticatedImageKitStorage(), max_length=255, blank=True, default='')
+    aadhaar_document_name = models.CharField(max_length=255, blank=True, default='')
     created_at   = models.DateTimeField(auto_now_add=True)
     updated_at   = models.DateTimeField(auto_now=True)
 
@@ -3266,3 +3282,6 @@ from .models_import_job import EmployeeImportJob, EmployeeImportJobError  # noqa
 
 # Employee ID format (Settings > Employee ID) - see models_employee_id.py.
 from .models_employee_id import EmployeeIdCounter, EmployeeIdScheme  # noqa: E402,F401
+
+# What a person was promised at joining, with a reminder before it is due - see models_joining_promise.py.
+from .models_joining_promise import JoiningPromise  # noqa: E402,F401

@@ -275,11 +275,13 @@ class PerformanceOverviewView(APIView):
             # The probation employee whose probation ends soonest. The end comes from the company rule (Settings → Leave
             # rules → probation days, plus any extension from a probation review), the same date leave and payroll use; it
             # used to be joining date + the per-person month count × 30, which nothing else read.
+            # Only people who get a probation review: those who joined on or after the date in Settings > Reviews.
             from apps.hrms.services_leave_rules import probation_end, rules as leave_rules
+            from apps.performance.services_case_probation import reviews_from
             rule_row = leave_rules()
             probation_rows = []
             for u in User.objects.filter(
-                is_active=True, employment_status=User.EMPLOYMENT_STATUS_PROBATION, date_of_joining__isnull=False,
+                is_active=True, employment_status=User.EMPLOYMENT_STATUS_PROBATION, date_of_joining__gte=reviews_from(),
             ).only('id', 'full_name', 'date_of_joining', 'probation_end_override'):
                 due = probation_end(u, rule_row)
                 if due is not None:

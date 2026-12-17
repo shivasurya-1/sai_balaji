@@ -51,9 +51,10 @@ MAX_IMPORT_BYTES = 5 * 1024 * 1024   # the project's upload limit
 MAX_IMPORT_ROWS = 5000               # well above Sai Balaji's headcount; stops a runaway sheet
 
 
-def read_tabular_rows(uploaded_file) -> list[tuple[int, dict[str, object]]]:
+def read_tabular_rows(uploaded_file, sheet_name: str | None = None) -> list[tuple[int, dict[str, object]]]:
     """Read an uploaded .xlsx or .csv file into [(excel_row_num, {normalized_header: value}), ...]. Only .xlsx and .csv,
-    at most 5 MB and 5,000 rows; a file that cannot be read is a ValueError (shown to the user), never a server error."""
+    at most 5 MB and 5,000 rows; a file that cannot be read is a ValueError (shown to the user), never a server error.
+    An .xlsx is read from the sheet called `sheet_name` when there is one, otherwise from the sheet that was open when saved."""
     name = (getattr(uploaded_file, 'name', '') or '').lower()
     if not (name.endswith('.xlsx') or name.endswith('.csv')):
         raise ValueError('Upload the template as .xlsx or .csv.')
@@ -73,7 +74,7 @@ def read_tabular_rows(uploaded_file) -> list[tuple[int, dict[str, object]]]:
             if len(rows) > MAX_IMPORT_ROWS + 1:
                 raise ValueError(f'The file has more than {MAX_IMPORT_ROWS:,} rows.')
     else:
-        rows = _xlsx_rows(content)
+        rows = _xlsx_rows(content, sheet_name)
 
     if not rows:
         raise ValueError('Spreadsheet contains no rows.')
@@ -130,7 +131,7 @@ def styled_workbook(
     return buf.getvalue()
 
 
-def _xlsx_rows(content: bytes) -> list[list]:
+def _xlsx_rows(content: bytes, sheet_name: str | None = None) -> list[list]:
     import zipfile
 
     import openpyxl
@@ -141,7 +142,8 @@ def _xlsx_rows(content: bytes) -> list[list]:
         raise ValueError('This is not a readable .xlsx file. Download the template and fill that in.') from exc
     try:
         rows = []
-        for row in workbook.active.iter_rows(values_only=True):
+        sheet = workbook[sheet_name] if sheet_name in workbook.sheetnames else workbook.active
+        for row in sheet.iter_rows(values_only=True):
             rows.append(list(row))
             if len(rows) > MAX_IMPORT_ROWS + 1:
                 raise ValueError(f'The file has more than {MAX_IMPORT_ROWS:,} rows.')

@@ -12,12 +12,13 @@
 import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
 import { usePermission } from "@/hooks/usePermission";
-import type { Employee } from "../_data";
+import JoiningPromisesModal from "@/components/promises/JoiningPromisesModal";
+import { fullName, type Employee } from "../_data";
 import PerformActionModal from "./PerformActionModal";
 import EmployeeBasicPayModal from "./EmployeeBasicPayModal";
 import EmployeeLeaveModal from "./EmployeeLeaveModal";
 
-type Open = "action" | "pay" | "leave" | null;
+type Open = "action" | "pay" | "leave" | "promises" | null;
 
 interface Props {
   employee: Employee;
@@ -37,7 +38,7 @@ export default function EmployeeDrawerActions({ employee, onChanged, isExited = 
   const [open, setOpen] = useState<Open>(null);
 
   const canAct = (canEdit || canRaise) && !isExited;
-  if (!canAct && !canPay && !canLeave) return null;
+  if (!canAct && !canPay && !canLeave && !canEdit) return null;
 
   return (
     <>
@@ -45,6 +46,7 @@ export default function EmployeeDrawerActions({ employee, onChanged, isExited = 
         {canAct   && <button className="rvbtn" type="button" onClick={() => setOpen("action")}>{t("Perform an action")}</button>}
         {canPay   && <button className="rvbtn" type="button" onClick={() => setOpen("pay")}>{t("Basic pay")}</button>}
         {canLeave && <button className="rvbtn" type="button" onClick={() => setOpen("leave")}>{t("Leave")}</button>}
+        {canEdit  && <button className="rvbtn" type="button" onClick={() => setOpen("promises")}>{t("Joining promises")}</button>}
       </div>
       <div className="hint">
         {canEditRecord
@@ -61,6 +63,12 @@ export default function EmployeeDrawerActions({ employee, onChanged, isExited = 
       )}
       {open === "pay"   && <EmployeeBasicPayModal employee={employee} onClose={() => { setOpen(null); onChanged(); }} />}
       {open === "leave" && <EmployeeLeaveModal employee={employee} onClose={() => setOpen(null)} />}
+      {open === "promises" && (
+        <JoiningPromisesModal
+          employee={{ id: employee.code, name: fullName(employee), joinedOn: employee.dateOfJoining ?? "", canAdd: !isExited }}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </>
   );
 }

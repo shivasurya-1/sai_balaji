@@ -14,6 +14,7 @@ from .services_profile_change import ProfileChangeError, clean_new_value, displa
 from .services_profile_correction import parse_profile_correction, profile_correction_problem
 from .models import (
     APPROVAL_PENDING,
+    CARRY_FORWARD_LIMITED, CARRY_FORWARD_UNLIMITED,
     CarryForwardLog,
     Expense, ExpenseReceipt,
     Holiday,
@@ -337,7 +338,7 @@ class LeavePolicyCreateSerializer(serializers.Serializer):
             # not just disabled in the UI. Prevents a disabled-but-nonzero value
             # from silently persisting to the database.
             data['max_carry_forward_days'] = 0
-        elif max_carry_forward_days < 1:
+        elif data.get('carry_forward_type') != CARRY_FORWARD_UNLIMITED and max_carry_forward_days < 1:
             raise serializers.ValidationError(
                 {'max_carry_forward_days': 'Must be at least 1 when carry forward is enabled.'}
             )
@@ -389,12 +390,17 @@ class LeavePolicyUpdateSerializer(serializers.ModelSerializer):
             'max_carry_forward_days',
             self.instance.max_carry_forward_days if self.instance else 0,
         )
+        carry_forward_type = data.get(
+            'carry_forward_type',
+            self.instance.carry_forward_type if self.instance else CARRY_FORWARD_LIMITED,
+        )
         if not can_carry_forward:
             # Carry forward is off — any stale days left in the field are ignored,
             # not just disabled in the UI. Prevents a disabled-but-nonzero value
             # from silently persisting to the database.
             data['max_carry_forward_days'] = 0
-        elif max_carry_forward_days < 1:
+        elif carry_forward_type != CARRY_FORWARD_UNLIMITED and max_carry_forward_days < 1:
+            # No maximum applies when carry forward is unlimited (casual leave).
             raise serializers.ValidationError(
                 {'max_carry_forward_days': 'Must be at least 1 when carry forward is enabled.'}
             )

@@ -75,7 +75,7 @@ function firstText(value: unknown): string | null {
 }
 
 /** "Gratuity: Gratuity cannot be negative." reads as a stutter, so the label is added only when the text lacks it. */
-function withLabel(label: string, text: string): string {
+export function withLabel(label: string, text: string): string {
   return text.toLowerCase().includes(label.toLowerCase()) ? text : `${label}: ${text}`;
 }
 

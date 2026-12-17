@@ -123,6 +123,7 @@ class PerformanceOverviewProbationDueTests(TestCase):
         from apps.dashboard.views.module_overviews import PerformanceOverviewView
         from apps.hrms.models_leave_rules import LeaveRuleSettings
         from apps.performance.models import ReviewCycle
+        from apps.performance.models_cycles import ReviewSettings
         today = date.today()
         LeaveRuleSettings.current()
         LeaveRuleSettings.objects.update(probation_days=200)
@@ -131,6 +132,9 @@ class PerformanceOverviewProbationDueTests(TestCase):
                                    status='active')
         admin = make_user('perf.admin@example.com', is_superuser=True, full_name='Perf Admin', employment_status='active')
         joined = today - timedelta(days=150)
+        ReviewSettings.current()
+        ReviewSettings.objects.update(probation_reviews_from=joined)
+        make_user('veteran@example.com', full_name='Ten Years Here', date_of_joining=today - timedelta(days=3650), employment_status='probation')
         make_user('probationer@example.com', full_name='New Joiner', date_of_joining=joined,
                   employment_status='probation', probation_period_months=3)
         request = APIRequestFactory().get('/dashboard/module/performance-overview/')

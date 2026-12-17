@@ -12,11 +12,12 @@ import { INPUT, LABEL, apiErrorMessage, todayIso } from "./projectUi";
 interface Props {
   projectId: string;
   onAssigned: () => void;
+  onImport: () => void;
 }
 
 /** Pick one or many workers and the date they start at this site. Someone at another site is moved here, and their old
     site ends the day before; the history is kept. */
-export default function AssignWorkersForm({ projectId, onAssigned }: Props) {
+export default function AssignWorkersForm({ projectId, onAssigned, onImport }: Props) {
   const t = useT();
   const { showToast } = useToast();
   const [picked, setPicked] = useState<PickedEmployee[]>([]);
@@ -53,7 +54,12 @@ export default function AssignWorkersForm({ projectId, onAssigned }: Props) {
 
   return (
     <div className="border border-[color:var(--outline-v)] rounded-xl p-4 flex flex-col gap-3">
-      <div className="text-sm font-semibold text-[color:var(--on-bg)]">{t("Assign or move workers to this site")}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm font-semibold text-[color:var(--on-bg)]">{t("Assign or move workers to this site")}</div>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onImport}>
+          <i className="ti ti-file-spreadsheet" /> {t("Import from Excel")}
+        </button>
+      </div>
       {saveError && <div className="text-xs text-[color:var(--error)]">{saveError}</div>}
       <EmployeePickerField value={null} onChange={add} placeholder={t("Search employees to assign…")} />
       {picked.length > 0 && (

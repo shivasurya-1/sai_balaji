@@ -6,15 +6,19 @@ undoes the whole decision. Nobody is ever confirmed automatically.
 from datetime import timedelta
 
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.accounts.factories import make_role, make_user
 from apps.accounts.models import User
 from apps.hrms.models import SeparationRequest
 from apps.hrms.services_leave_rules import probation_end, rules
 from apps.notifications.models import Notification
+from apps.performance.models_cycles import ReviewSettings
 from apps.performance.models_cases import CASE_DECIDED, CASE_OPEN, CASE_PROBATION, ReviewCase
-from apps.performance.services_case_probation import extensions_of, probation_pipeline, run_probation_rule
+from apps.performance.services_case_probation import extensions_of, open_probation_case, probation_pipeline, run_probation_rule
+from apps.performance.services_case_reminders import remind_admin_overdue_probation
 from apps.performance.services_cases import CaseError, decide_case, open_case
 
 ADMIN = make_role('review_admin', permission_codenames=['performance.admin', 'employees.confirm', 'employees.view'],
@@ -29,6 +33,8 @@ def joined_so_probation_ends_in(days: int):
 
 class ProbationFixture(TestCase):
     def setUp(self):
+        ReviewSettings.current()
+        ReviewSettings.objects.update(probation_reviews_from=timezone.localdate() - timedelta(days=1000))
         self.admin = make_user('admin@example.com', role=ADMIN, full_name='Asha Admin')
         self.soon = make_user('soon@example.com', full_name='Soon Ending', employee_id='SB-P001',
                               date_of_joining=joined_so_probation_ends_in(3), employment_status=User.EMPLOYMENT_STATUS_PROBATION)
@@ -64,7 +70,6 @@ class DailyRuleTests(ProbationFixture):
         self.assertEqual(len(probation_pipeline(30, '  ')), 2)
 
     def test_a_review_opened_after_the_end_is_due_today_not_in_the_past(self):
-        from apps.performance.services_case_probation import open_probation_case
         overdue = make_user('past@example.com', full_name='Past End', employee_id='SB-P004',
                             date_of_joining=joined_so_probation_ends_in(-30), employment_status=User.EMPLOYMENT_STATUS_PROBATION)
         case = open_probation_case(overdue, actor=self.admin)
@@ -74,6 +79,35 @@ class DailyRuleTests(ProbationFixture):
     def test_confirmed_people_are_never_picked_up(self):
         User.objects.filter(pk=self.soon.pk).update(employment_status=User.EMPLOYMENT_STATUS_CONFIRMED)
         self.assertEqual(run_probation_rule()['opened'], [])
+
+
+class OlderEmployeesTests(ProbationFixture):
+    """Everyone loaded into the system starts as "Probation": people already working here must not get a probation review."""
+
+    def setUp(self):
+        super().setUp()
+        ReviewSettings.objects.update(probation_reviews_from=self.later.date_of_joining)
+
+    def test_only_people_who_joined_from_the_date_on_are_listed(self):
+        self.assertEqual([row['employee']['employee_id'] for row in probation_pipeline(90)], ['SB-P002'])
+
+    def test_no_review_is_opened_for_an_older_employee(self):
+        self.assertEqual(run_probation_rule()['opened'], [])
+        with self.assertRaises(CaseError):
+            open_probation_case(self.soon, actor=self.admin)
+
+    def test_admin_is_not_reminded_about_an_older_employees_review(self):
+        open_case(employee=self.soon, actor=None, case_type=CASE_PROBATION, due_date=timezone.localdate() - timedelta(days=3))
+        self.assertEqual(remind_admin_overdue_probation(timezone.localdate(), 1), 0)
+
+    def test_admin_changes_the_date_in_settings(self):
+        client = APIClient()
+        client.force_authenticate(user=self.admin)
+        url = reverse('review-settings')
+        self.assertEqual(client.put(url, {'probation_reviews_from': '2026-02-31'}, format='json').status_code, 400)
+        response = client.put(url, {'probation_reviews_from': self.soon.date_of_joining.isoformat()}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(probation_pipeline(90)), 2)
 
 
 class OutcomeTests(ProbationFixture):

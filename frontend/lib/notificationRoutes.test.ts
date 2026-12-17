@@ -8,6 +8,9 @@ describe("notificationRoute", () => {
   it("opens the dashboard for your own welcome notice", () => {
     expect(notificationRoute({ module: "system", reference_id: "profile" })).toBe("/dashboard")
   })
+  it("opens the due list for a promise made at joining", () => {
+    expect(notificationRoute({ module: "system", reference_id: "joining-promises" })).toBe("/dashboard/employees?promises=due")
+  })
   it("escapes the employee id", () => {
     expect(notificationRoute({ module: "system", reference_id: "employee:A/B" })).toBe("/dashboard/employees/A%2FB")
   })

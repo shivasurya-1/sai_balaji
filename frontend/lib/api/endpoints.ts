@@ -13,6 +13,8 @@ export const API = {
     list: "/projects/",
     detail: (id: string) => `/projects/${id}/`,
     workers: (id: string) => `/projects/${id}/workers/`,
+    workersImport: (id: string) => `/projects/${id}/workers/import/`,
+    workersImportSample: (id: string) => `/projects/${id}/workers/import/sample/`,
     endWorker: (id: string) => `/projects/${id}/workers/end/`,
     siteHistory: (employeeId: string) => `/projects/employees/${employeeId}/site-history/`,
     shifts: (id: string) => `/projects/${id}/shifts/`,
@@ -143,6 +145,11 @@ export const API = {
     bulkImportStatus: (batchId: string) => `/employees/bulk-import/status/${batchId}/`,
   },
 
+  joiningPromises: {
+    list: "/joining-promises/",
+    decision: (id: string) => `/joining-promises/${id}/decision/`,
+  },
+
   hireActions: {
     list:         "/hire-actions/",
     detail:       (id: string) => `/hire-actions/${id}/`,
@@ -269,6 +276,7 @@ export const API = {
     experienceDetail: (id: string) => `/onboarding/experience/${id}/`,
     family: "/onboarding/family/",
     familyDetail: (id: string) => `/onboarding/family/${id}/`,
+    familyDocument: (id: string) => `/onboarding/family/${id}/document/`,
     nominees: "/onboarding/nominees/",
     nomineeDetail: (id: string) => `/onboarding/nominees/${id}/`,
     assets: "/onboarding/assets/",
@@ -293,6 +301,7 @@ export const API = {
       experienceDetail: (userId: string, id: string) => `/onboarding/employees/${userId}/experience/${id}/`,
       family: (userId: string) => `/onboarding/employees/${userId}/family/`,
       familyDetail: (userId: string, id: string) => `/onboarding/employees/${userId}/family/${id}/`,
+      familyDocument: (userId: string, id: string) => `/onboarding/employees/${userId}/family/${id}/document/`,
       nominees: (userId: string) => `/onboarding/employees/${userId}/nominees/`,
       nomineeDetail: (userId: string, id: string) => `/onboarding/employees/${userId}/nominees/${id}/`,
       assets: (userId: string) => `/onboarding/employees/${userId}/assets/`,

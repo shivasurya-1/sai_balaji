@@ -2,8 +2,10 @@
 from datetime import date
 
 from django.test import TestCase
+from rest_framework.test import APIClient
 
 from apps.accounts.factories import make_user
+from apps.accounts.models import AuditLog
 from apps.attendance.models import AttendanceRecord
 from apps.branch.models import Branch, City, State
 from apps.hrms.models import LeaveRequest
@@ -55,6 +57,30 @@ class ProjectShiftTests(TestCase):
         elsewhere = ProjectShift.objects.create(project=self.other, name='Night', start_time='22:00', end_time='06:00')
         with self.assertRaises(ShiftAssignmentError):
             assign_to_shift([self.workers[1]], elsewhere, date(2026, 12, 10), self.manager)
+
+    def test_choosing_another_shift_for_the_same_day_corrects_it(self):
+        evening = ProjectShift.objects.create(project=self.project, name='Evening', start_time='14:00', end_time='22:00')
+        assign_to_shift([self.workers[0]], self.morning, self.day, self.manager)
+        self.assertEqual(assign_to_shift([self.workers[0]], evening, self.day, self.manager), 1)
+        row = ProjectShiftAssignment.objects.get(employee=self.workers[0])
+        self.assertEqual((row.shift, row.effective_from, row.effective_to), (evening, self.day, None))
+        log = AuditLog.objects.filter(action='shift_assigned', object_id=str(self.workers[0].pk)).latest('created_at')
+        self.assertEqual((log.changes['previous_shift'], log.changes['shift']), ('Morning', 'Evening'))
+
+    def test_a_day_before_the_current_shift_is_refused_and_says_why(self):
+        evening = ProjectShift.objects.create(project=self.project, name='Evening', start_time='14:00', end_time='22:00')
+        assign_to_shift([self.workers[0]], self.morning, self.day, self.manager)
+        with self.assertRaisesMessage(ShiftAssignmentError, 'is on the Morning shift from 02 Dec 2026'):
+            assign_to_shift([self.workers[0]], evening, date(2026, 12, 1), self.manager)
+
+    def test_assigning_through_the_api_puts_the_worker_on_the_shift(self):
+        client = APIClient()
+        client.force_authenticate(make_user('shift_admin@example.com', employee_id='PSADMIN', is_superuser=True))
+        response = client.post(f'/api/projects/shifts/{self.morning.pk}/assign/',
+                               {'employee_ids': [str(self.workers[0].pk)], 'effective_from': '2026-12-02'}, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        data = client.get(f'/api/projects/{self.project.pk}/shift-availability/?date=2026-12-02').json()['data']
+        self.assertEqual([member['id'] for member in data['shifts'][0]['workers']], [str(self.workers[0].pk)])
 
 
 class ProjectManagerApproverTests(TestCase):

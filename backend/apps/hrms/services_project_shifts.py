@@ -22,7 +22,8 @@ def _on(day: date) -> Q:
 @transaction.atomic
 def assign_to_shift(employees, shift: ProjectShift, effective_from: date, actor) -> int:
     """Put each employee on `shift` from `effective_from`, ending any earlier open shift the day before. Every employee
-    must be working at the shift's project on that date."""
+    must be working at the shift's project on that date. Choosing another shift for the very day the current one starts
+    corrects that assignment: the old shift was never worked, so there is no day before to end it on."""
     if not shift.is_active:
         raise ShiftAssignmentError('This shift is no longer active.')
     changed = 0
@@ -33,14 +34,22 @@ def assign_to_shift(employees, shift: ProjectShift, effective_from: date, actor)
         current = ProjectShiftAssignment.objects.select_for_update().filter(employee=employee, effective_to__isnull=True).first()
         if current and current.shift_id == shift.pk:
             continue
+        if current and current.effective_from > effective_from:
+            raise ShiftAssignmentError(
+                f'{employee.full_name} is on the {current.shift.name} shift from {current.effective_from:%d %b %Y}. '
+                'Choose that day or a later one.')
+        changes = {'shift': shift.name, 'project': str(shift.project_id), 'from': effective_from.isoformat()}
         if current:
-            if current.effective_from >= effective_from:
-                raise ShiftAssignmentError(f'{employee.full_name} already has a shift starting on or after that date.')
-            current.effective_to = effective_from - timedelta(days=1)
-            current.save(update_fields=['effective_to', 'updated_at'])
-        ProjectShiftAssignment.objects.create(shift=shift, employee=employee, effective_from=effective_from, assigned_by=actor)
-        AuditLog.objects.create(user=actor, action='shift_assigned', module='projects', object_id=str(employee.pk),
-                                changes={'shift': shift.name, 'project': str(shift.project_id), 'from': effective_from.isoformat()})
+            changes['previous_shift'] = current.shift.name
+        if current and current.effective_from == effective_from:
+            current.shift, current.assigned_by = shift, actor
+            current.save(update_fields=['shift', 'assigned_by', 'updated_at'])
+        else:
+            if current:
+                current.effective_to = effective_from - timedelta(days=1)
+                current.save(update_fields=['effective_to', 'updated_at'])
+            ProjectShiftAssignment.objects.create(shift=shift, employee=employee, effective_from=effective_from, assigned_by=actor)
+        AuditLog.objects.create(user=actor, action='shift_assigned', module='projects', object_id=str(employee.pk), changes=changes)
         changed += 1
     return changed
 

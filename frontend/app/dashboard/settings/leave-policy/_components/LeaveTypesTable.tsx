@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
-import { BUILTIN_TYPES, filterLeaveTypes, leaveTypeColour, leaveTypeIcon, tint, type LeavePolicy, type StatusFilter } from "./leaveTypeView";
+import { BUILTIN_TYPES, filterLeaveTypes, hasUnlimitedCarryForward, leaveTypeColour, leaveTypeIcon, tint, type LeavePolicy, type StatusFilter } from "./leaveTypeView";
 
 interface Props {
   list: LeavePolicy[];
@@ -99,7 +99,7 @@ export default function LeaveTypesTable({ list, loading, error, rowError, busyTy
                     </td>
                     <td style={{ textAlign: "center" }}><Pill colour={policy.accrual_frequency === "monthly" ? "#2563EB" : "#64748B"}>{policy.accrual_frequency === "monthly" ? t("Monthly") : t("Annual")}</Pill></td>
                     <td style={{ textAlign: "center" }}>
-                      {policy.can_carry_forward ? <Pill colour="#16A34A">{t("Yes · up to {count}d", { count: policy.max_carry_forward_days })}</Pill> : <Pill colour="#64748B">{t("No")}</Pill>}
+                      {policy.can_carry_forward ? <Pill colour="#16A34A">{hasUnlimitedCarryForward(policy) ? t("No limit") : t("Yes · up to {count}d", { count: policy.max_carry_forward_days })}</Pill> : <Pill colour="#64748B">{t("No")}</Pill>}
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <button

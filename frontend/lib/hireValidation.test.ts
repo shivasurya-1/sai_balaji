@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { issueFor, validateHireStep, type HireSnapshot } from "./hireValidation"
+import { issueFor, stepOfField, validateHireStep, type HireSnapshot } from "./hireValidation"
 
 const NOW = new Date("2026-11-18T10:00:00Z")
 const base: HireSnapshot = {
@@ -10,7 +10,7 @@ const base: HireSnapshot = {
     pan_number: "ABCDE1234F", aadhaar_number: "123456789012", account_holder_name: "Asha Verma", account_number: "123456789",
     ifsc_code: "HDFC0001234", uan_number: "", passport_issue_date: "", passport_expiry: "",
   },
-  familyEntries: [], nomineeEntries: [], educationEntries: [{ level: "bachelors", institution: "JNTU" }], experienceEntries: [],
+  familyEntries: [], nomineeEntries: [], educationEntries: [{ level: "bachelors", institution: "JNTU" }], experienceEntries: [], joiningPromises: [],
   eduExpFieldConfig: { education: [], experience: [] },
   // A fresh installation's Settings → Onboarding fields: CTC required, a qualification not.
   requirements: { annual_ctc_required: true, education_entry_required: false },
@@ -51,6 +51,18 @@ describe("every problem is reported at once, not one at a time", () => {
   it("never gives one field two messages", () => {
     const issues = validateHireStep(0, withPatch({ firstName: "", email: "bad", phone: "12" }))
     expect(new Set(issues.map(issue => issue.field)).size).toBe(issues.length)
+  })
+})
+
+describe("every problem can be found again", () => {
+  it("has a short name, and every plain field knows its step", () => {
+    const empty = { pan_number: "", aadhaar_number: "", account_holder_name: "", account_number: "", ifsc_code: "", uan_number: "12", passport_issue_date: "", passport_expiry: "" }
+    for (const [step, patch] of [[0, { firstName: "", email: "bad", phone: "1" }], [1, { employment: { employment_type: "", branch: "", work_email: "x", annual_ctc: "" } }], [3, { statutory: empty }]] as const) {
+      const issues = validateHireStep(step, withPatch(patch))
+      expect(issues.length).toBeGreaterThan(0)
+      for (const issue of issues) { expect(issue.label).not.toBe(""); expect(stepOfField(issue.field)).toBe(step) }
+    }
+    expect(stepOfField("saved_fields")).toBeNull()
   })
 })
 
@@ -121,7 +133,7 @@ describe("family, education and documents", () => {
     const issues = validateHireStep(5, withPatch({
       experienceEntries: [{ employer_name: "Acme", is_current: false }], eduExpFieldConfig: { education: [], experience: [reason] },
     }))
-    expect(issues).toEqual([{ field: "experience", message: "Reason for Leaving for experience 1 is required." }])
+    expect(issues).toMatchObject([{ field: "experience", message: "Reason for Leaving for experience 1 is required." }])
   })
 
   it("asks for the Annual fixed CTC only while Settings requires it", () => {

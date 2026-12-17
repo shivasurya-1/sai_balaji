@@ -9,6 +9,7 @@ import { runReviewAutomation, startProbationReview } from "@/hooks/reviewCaseAct
 import { useT } from "@/hooks/useI18n";
 import { PROBATION_PAGE_SIZE, useProbationPipeline } from "@/hooks/useReviewCases";
 import Pagination from "@/components/shared/Pagination";
+import { formatDate } from "@/lib/formatDate";
 import { parseApiError } from "@/lib/apiError";
 import type { ProbationRow } from "@/types/reviewCase";
 
@@ -69,7 +70,9 @@ export default function ProbationPipeline() {
           </button>
         </div>
       </div>
-      <p className="rv-card-sub">{t("A review opens by itself a week before each probation ends, and you are alerted. Nobody is confirmed until you decide.")}</p>
+      <p className="rv-card-sub">{t("A review opens by itself a week before each probation ends, and you are alerted. Nobody is confirmed until you decide.")}
+        {data?.joined_from && ` ${t("Only people who joined on or after {date} are listed; change the date in Settings › Reviews.", { date: formatDate(data.joined_from) })}`}
+      </p>
       <input className="field-input" style={{ margin: "0 0 14px", maxWidth: 360 }} value={search} aria-label={t("Search probation list")}
         placeholder={t("Search by name or employee ID")} onChange={event => { setSearch(event.target.value); setPage(1); }} />
       {message && <div className="alert alert-info" style={{ marginBottom: 12 }}>{message}</div>}

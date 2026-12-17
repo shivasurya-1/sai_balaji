@@ -116,6 +116,16 @@ def notify_joining_today():
 
 
 @shared_task
+def remind_joining_promises():
+    """Daily: remind HR and Admin of promises made at joining that are nearly due (see services_joining_promise_reminders)."""
+    from apps.accounts.services_joining_promise_reminders import send_reminders
+
+    result = send_reminders()
+    logger.info('remind_joining_promises completed: %s', result)
+    return result
+
+
+@shared_task
 def apply_scheduled_employment_actions():
     """
     Phase 5B Task F.1 — the daily job that applies due `EmploymentAction`

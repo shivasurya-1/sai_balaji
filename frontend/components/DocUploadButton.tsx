@@ -27,6 +27,8 @@ interface Props {
    * per employer), left unset for the one-slot-per-type documents
    * (PAN, Aadhaar, Passport, etc). */
   entryRef?: string;
+  /** Shown in place of "Uploaded" for a file that is only chosen so far (screens that upload on Save). */
+  statusLabel?: string;
 }
 
 /** Small inline "Upload"/"Uploaded" control shared by the Hire wizard's
@@ -35,7 +37,7 @@ interface Props {
  * same hire-action document endpoint, so a file uploaded from any of these
  * places shows up as already-uploaded everywhere else, with no separate
  * state to keep in sync. */
-export default function DocUploadButton({ documentType, label, existing, uploading, onUpload, onDelete, entryRef }: Props) {
+export default function DocUploadButton({ documentType, label, existing, uploading, onUpload, onDelete, entryRef, statusLabel }: Props) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -53,7 +55,7 @@ export default function DocUploadButton({ documentType, label, existing, uploadi
       // neighbouring column. The filename is the only part that shrinks (ellipsis).
       <div className="flex items-center" style={{ fontSize: 12, flexWrap: "wrap", gap: 6, minWidth: 0, maxWidth: "100%" }}>
         <div className="flex items-center gap-2" style={{ flex: "1 1 120px", minWidth: 0 }}>
-          <span className="badge badge-success" style={{ flexShrink: 0, whiteSpace: "nowrap" }}><i className="ti ti-circle-check" /> {t("Uploaded")}</span>
+          <span className={`badge ${statusLabel ? "badge-warn" : "badge-success"}`} style={{ flexShrink: 0, whiteSpace: "nowrap" }}><i className={`ti ${statusLabel ? "ti-clock" : "ti-circle-check"}`} /> {statusLabel ?? t("Uploaded")}</span>
           <span
             style={{ color: "var(--on-variant)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
             title={existing.file_name}

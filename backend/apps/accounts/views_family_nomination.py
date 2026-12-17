@@ -28,6 +28,7 @@ from rest_framework.views import APIView
 from core.responses import error, success
 
 from apps.accounts.models import EPFNominee, FamilyMember, User
+from apps.accounts.services_family_identity import FamilyIdentityError, clean_identity, discard_aadhaar_file, mask_aadhaar
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,10 @@ def family_dict(r: 'FamilyMember') -> dict:
         'blood_group':    r.blood_group,
         'is_dependent':   r.is_dependent,
         'order':          r.order,
+        'contact_number': r.contact_number,
+        # Never the full number: the screens show the last four digits and send a number back only when a new one is typed.
+        'aadhaar_masked': mask_aadhaar(r.aadhaar_number),
+        'aadhaar_document_name': r.aadhaar_document_name if r.aadhaar_document else '',
     }
 
 
@@ -92,6 +97,10 @@ def add_family_member(target_user: 'User', data: dict):
     gender = (data.get('gender') or '').strip()
     if gender and gender not in _VALID_GENDERS:
         return None, f'"{gender}" is not a valid gender.'
+    try:
+        identity = clean_identity(data, name)
+    except FamilyIdentityError as exc:
+        return None, str(exc)
     max_order = FamilyMember.objects.filter(employee=target_user).count()
     record = FamilyMember.objects.create(
         employee=target_user,
@@ -102,6 +111,7 @@ def add_family_member(target_user: 'User', data: dict):
         blood_group=(data.get('blood_group') or '').strip(),
         is_dependent=bool(data.get('is_dependent')),
         order=max_order,
+        **identity,
     )
     return record, None
 
@@ -124,9 +134,15 @@ def update_family_member(target_user: 'User', pk: str, data: dict):
         gender = (data.get('gender') or '').strip()
         if gender and gender not in _VALID_GENDERS:
             return None, f'"{gender}" is not a valid gender.'
+    try:
+        identity = clean_identity(data, (data.get('name') or record.name).strip())
+    except FamilyIdentityError as exc:
+        return None, str(exc)
     for field in ('name', 'relationship', 'gender', 'blood_group'):
         if field in data:
             setattr(record, field, (data.get(field) or '').strip())
+    for field, value in identity.items():
+        setattr(record, field, value)
     if 'date_of_birth' in data:
         record.date_of_birth = data.get('date_of_birth') or None
     if 'is_dependent' in data:
@@ -139,6 +155,7 @@ def delete_family_member(target_user: 'User', pk: str) -> bool:
     record = FamilyMember.objects.filter(pk=pk, employee=target_user).first()
     if not record:
         return False
+    discard_aadhaar_file(record)
     record.delete()  # cascades to any EPFNominee rows pointing at this member
     return True
 

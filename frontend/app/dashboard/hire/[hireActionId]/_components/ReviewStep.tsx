@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useFaceVerificationStatus } from "@/hooks/useFaceVerificationStatus";
 import type { ProfileForm } from "@/app/onboarding/_types";
 import type { EducationEntry } from "@/app/onboarding/_components/EducationChecklist";
@@ -9,6 +10,8 @@ import type { AssetEntry } from "@/app/onboarding/_components/AssetsList";
 import type { EmploymentDraft } from "./EmploymentStep";
 import type { BasicPayDraft } from "./BasicPayStep";
 import type { StatutoryDraft } from "./StatutoryAccountsStep";
+import HireBlockers from "./HireBlockers";
+import type { HireProblem } from "./hireProblems";
 import { maritalStatusLabel } from "@/lib/maritalStatus";
 import { formatDate, formatDateSlash } from "@/lib/formatDate";
 import { useT } from "@/hooks/useI18n";
@@ -36,13 +39,12 @@ interface Props {
   uploadedDocTypes: Set<string>;
   /** Required documents, from Settings → Document types (requiredDocsOf). */
   requiredDocs: { key: string; label: string }[];
-  /** What Settings → Onboarding fields still wants on the Education & Experience step (educationExperienceMissing). */
-  educationExperienceIssues: string[];
-  /** Settings → Onboarding fields → Employment: Annual fixed CTC is required. */
-  ctcRequired: boolean;
-  onHire: () => void;
-  hiring: boolean;
+  /** What still stops the hire. The Hire button itself is in the wizard's footer. */
+  problems: HireProblem[];
+  onGoTo: (problem: HireProblem) => void;
   hireError: string | null;
+  /** The "Promises made at joining" section. */
+  promises: ReactNode;
 }
 
 function Row({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
@@ -60,15 +62,14 @@ export default function ReviewStep(props: Props) {
   const {
     reservedEmployeeId, positionTitle, orgUnitName, grade, effectiveFrom, firstName, lastName,
     form, employment, basicPay, statutory, emergencyContactCount, panNumber, aadhaarNumber, familyEntries, nomineeEntries,
-    educationEntries, experienceEntries, assetEntries, uploadedDocTypes, requiredDocs, educationExperienceIssues, ctcRequired,
-    onHire, hiring, hireError,
+    educationEntries, experienceEntries, assetEntries, uploadedDocTypes, requiredDocs, problems, onGoTo, hireError, promises,
   } = props;
 
   // Org-wide toggle, Attendance Settings -> Face ID Verification. Advisory
   // only, same reasoning as the HR-run onboarding page's own note: face
   // capture is an in-person webcam interaction (HRFaceCaptureModal, via
   // Face ID Registrations), not something this wizard can collect itself —
-  // so it can never be a blockingReasons entry, only a reminder here.
+  // so it can never be a blocking reason, only a reminder here.
   const { isMandatory: faceIdMandatory, registrationMode: faceIdMode, fallbackActive: faceFallbackActive } = useFaceVerificationStatus();
 
   const missingRequiredDocs = requiredDocs.filter(document => !uploadedDocTypes.has(document.key));
@@ -77,36 +78,6 @@ export default function ReviewStep(props: Props) {
   // A blank row left in the list is not a qualification / employer: only completed rows are counted.
   const completedEducation = educationEntries.filter(entry => entry.institution?.trim()).length;
   const completedExperience = experienceEntries.filter(entry => entry.employer_name?.trim()).length;
-  const nomineeTotals: Record<string, number> = {};
-  for (const n of nomineeEntries) {
-    const scheme = n.scheme || "epf_eps";
-    nomineeTotals[scheme] = (nomineeTotals[scheme] ?? 0) + (Number(n.share_percentage) || 0);
-  }
-  const overSharedScheme = Object.entries(nomineeTotals).find(([, total]) => total > 100);
-
-  // Mirrors HireActionCompleteView's own server-side check (the real gate —
-  // this is just so the button reflects it immediately instead of only
-  // failing after a round trip). Anything appearing here blocks hiring;
-  // this is no longer "can finish later" advisory text.
-  const blockingReasons: string[] = [];
-  if (!firstName.trim()) blockingReasons.push(t("First name"));
-  if (!lastName.trim()) blockingReasons.push(t("Last name"));
-  if (!form.date_of_birth) blockingReasons.push(t("Date of birth"));
-  if (!form.gender) blockingReasons.push(t("Gender"));
-  if (!employment.employment_type) blockingReasons.push(t("Employment type"));
-  if (!employment.branch) blockingReasons.push(t("Branch"));
-  if (ctcRequired && !employment.annual_ctc.trim()) blockingReasons.push(t("Annual fixed CTC"));
-  if (!panNumber.trim()) blockingReasons.push(t("PAN"));
-  if (!aadhaarNumber.trim()) blockingReasons.push(t("Aadhaar"));
-  if (!statutory.account_holder_name.trim()) blockingReasons.push(t("Account holder name"));
-  if (!statutory.account_number.trim()) blockingReasons.push(t("Account number"));
-  if (!statutory.ifsc_code.trim()) blockingReasons.push(t("IFSC code"));
-  if (statutory.uan_number && statutory.uan_number.length !== 12) blockingReasons.push(t("UAN must be 12 digits"));
-  // Whatever Settings → Onboarding fields asks for on Education & Experience (QA: a hard-coded "at least one" rule
-  // used to apply even with nothing marked required).
-  blockingReasons.push(...educationExperienceIssues);
-  if (missingRequiredDocs.length) blockingReasons.push(t("{count} required document(s)", { count: missingRequiredDocs.length }));
-  if (overSharedScheme) blockingReasons.push(t("nominee shares for {scheme} exceed 100%", { scheme: overSharedScheme[0] }));
 
   const notPayrollReasons: string[] = [];
   if (!form.father_name?.trim()) notPayrollReasons.push(t("father/mother's name is missing (EPF Form 2)"));
@@ -122,16 +93,13 @@ export default function ReviewStep(props: Props) {
       {/* QA report #50 — this used to say "Ready to hire" unconditionally,
           even with 10 blocking items still listed right below it. Now it
           only claims that when it's actually true. */}
-      {blockingReasons.length === 0 ? (
+      {problems.length === 0 ? (
         <div className="note info" style={{ marginBottom: 14 }}>
           <b>{t("Ready to hire")}</b>
           {t("The record is created in Onboarding status. Optional details (father/mother's name, non-required documents) can still be finished afterward.")}
         </div>
       ) : (
-        <div className="note warn" style={{ marginBottom: 14, borderColor: "var(--error)" }}>
-          <b>{t("Not ready to hire — complete these first")}</b>
-          {blockingReasons.join(", ")}.
-        </div>
+        <HireBlockers problems={problems} onGoTo={onGoTo} />
       )}
 
       <div className="kv" style={{ marginBottom: 6 }}>
@@ -174,6 +142,8 @@ export default function ReviewStep(props: Props) {
           <span className="text-[13px]">{hireError}</span>
         </div>
       )}
+
+      {promises}
 
       <div className="g2" style={{ marginBottom: 16 }}>
         <div className="rvcard">
@@ -257,15 +227,6 @@ export default function ReviewStep(props: Props) {
           </div>
         </div>
       </div>
-
-      <button
-        onClick={onHire}
-        disabled={hiring || blockingReasons.length > 0}
-        title={blockingReasons.length > 0 ? t("Complete these first: {reasons}", { reasons: blockingReasons.join(", ") }) : undefined}
-        className="btn btn-filled"
-      >
-        {hiring ? t("Hiring…") : t("Hire employee →")}
-      </button>
     </div>
   );
 }

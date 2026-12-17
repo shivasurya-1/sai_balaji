@@ -47,7 +47,7 @@ export const PROBATION_PAGE_SIZE = 25;
 /** Probations ending within `days` days, or already ended without a decision (Admin only), optionally searched. */
 export function useProbationPipeline(days: number, page: number, search: string, isEnabled: boolean) {
   const query = `days=${days}&page=${page}&page_size=${PROBATION_PAGE_SIZE}&search=${encodeURIComponent(search.trim())}`;
-  return useFetch<Paged<ProbationRow>>(isEnabled ? `${API.reviews.probation}?${query}` : null);
+  return useFetch<Paged<ProbationRow> & { joined_from: string }>(isEnabled ? `${API.reviews.probation}?${query}` : null);
 }
 
 /** Admin: current CTC, reasons and positions for a pay change or promotion decision. */

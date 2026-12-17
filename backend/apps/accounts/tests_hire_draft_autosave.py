@@ -16,7 +16,7 @@ from apps.accounts.models import HireAction, User
 from apps.accounts.tests_hire_wizard import HireWizardTestCase
 
 SHARED_EMAIL = 'shared.person@test.com'
-DUPLICATE_DRAFT = 'Another open hire draft already uses this email.'
+DUPLICATE_DRAFT = 'Another open hire draft already uses this email'
 MISSING_LABEL = {'first_name': 'First name', 'last_name': 'Last name', 'email': 'Personal email', 'branch': 'Branch'}
 
 
@@ -32,7 +32,7 @@ class TwoDraftsSharingAnEmailTests(HireWizardTestCase):
         for draft in (first, second):
             draft.refresh_from_db()
             self.assertEqual(draft.draft_data, wizard_snapshot)
-        self.assertIn(DUPLICATE_DRAFT, [w['message'] for w in saved_second.json()['data']['warnings']])
+        self.assertTrue(any(DUPLICATE_DRAFT in w['message'] for w in saved_second.json()['data']['warnings']))
 
         # Later steps keep saving on BOTH drafts, even though each now sees the other.
         for draft in (first, second):
@@ -49,8 +49,8 @@ class TwoDraftsSharingAnEmailTests(HireWizardTestCase):
 
         refused = self._complete(first)
         self.assertEqual(refused.status_code, 400)
-        self.assertEqual(refused.json()['message'], DUPLICATE_DRAFT)
-        self.assertEqual(refused.json()['data']['email'], DUPLICATE_DRAFT)
+        self.assertIn(DUPLICATE_DRAFT, refused.json()['message'])
+        self.assertIn(DUPLICATE_DRAFT, refused.json()['data']['email'])
         first.refresh_from_db()
         self.assertEqual(first.status, HireAction.STATUS_DRAFT)
         self.assertFalse(User.objects.filter(email=SHARED_EMAIL).exists())

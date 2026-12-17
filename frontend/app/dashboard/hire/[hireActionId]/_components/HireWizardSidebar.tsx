@@ -24,6 +24,9 @@ interface Props {
   /** Overall progress of the hire, shown at the top of the rail. */
   progressPct?: number;
   missingByStep: Record<number, string[]>; // step index -> field labels still missing
+  /** Steps the person has already worked on. Only their counts are red: on a form just opened nothing is wrong yet.
+   *  Left out: every count is red. */
+  attemptedSteps?: ReadonlySet<number>;
 }
 
 // Left rail matching the reference mockup exactly: numbered circles (green
@@ -37,8 +40,9 @@ interface Props {
 // deliberately does NOT mirror that anymore, since HR filling this out
 // needs to be able to jump ahead — e.g. to Documents or Review — without
 // being forced through every step in order first).
-export default function HireWizardSidebar({ steps, currentStep, highestSaved, onStepClick, missingByStep, progressPct }: Props) {
+export default function HireWizardSidebar({ steps, currentStep, highestSaved, onStepClick, missingByStep, attemptedSteps, progressPct }: Props) {
   const t = useT();
+  const hasAttempted = attemptedSteps === undefined || attemptedSteps.size > 0;
   const totalMissing = Object.values(missingByStep).reduce((n, arr) => n + arr.length, 0);
 
   return (
@@ -86,7 +90,7 @@ export default function HireWizardSidebar({ steps, currentStep, highestSaved, on
                   {t(step.label)}
                   {step.tag && <span className={`tag ${step.tag.tone}`}>{t(step.tag.label)}</span>}
                   {!!requiredBadge && requiredBadge > 0 && (
-                    <span className="step-req" title={requiredBadge === 1 ? t("{count} required field left", { count: requiredBadge }) : t("{count} required fields left", { count: requiredBadge })}>{requiredBadge}</span>
+                    <span className={`step-req${!attemptedSteps || attemptedSteps.has(i) ? "" : " is-todo"}`} title={requiredBadge === 1 ? t("{count} required field left", { count: requiredBadge }) : t("{count} required fields left", { count: requiredBadge })}>{requiredBadge}</span>
                   )}
                 </div>
                 <div className="t2">{t(step.sub)}</div>
@@ -97,8 +101,8 @@ export default function HireWizardSidebar({ steps, currentStep, highestSaved, on
       })}
 
       {totalMissing > 0 && (
-        <div className="hw-missing">
-          <div className="hw-missing-title"><i className="ti ti-alert-circle" /> {totalMissing === 1 ? t("{count} field still required", { count: totalMissing }) : t("{count} fields still required", { count: totalMissing })}</div>
+        <div className={`hw-missing${hasAttempted ? "" : " is-todo"}`}>
+          <div className="hw-missing-title"><i className={`ti ${hasAttempted ? "ti-alert-circle" : "ti-list-check"}`} /> {totalMissing === 1 ? t("{count} field still required", { count: totalMissing }) : t("{count} fields still required", { count: totalMissing })}</div>
           {Object.entries(missingByStep).filter(([, fields]) => fields.length > 0).map(([stepIdx, fields]) => (
             <button key={stepIdx} type="button" className="hw-missing-row" onClick={() => onStepClick(Number(stepIdx))}>
               <span>{t(steps[Number(stepIdx)]?.label ?? "")}</span>

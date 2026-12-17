@@ -48,8 +48,9 @@ def remind_inputs(today: date, every: int) -> int:
 
 def remind_admin_overdue_probation(today: date, every: int) -> int:
     from apps.performance.services_case_notify import TYPE_UPDATE, _notify
-    from apps.performance.services_case_probation import review_admins
-    overdue = ReviewCase.objects.filter(case_type=CASE_PROBATION, status=CASE_OPEN, due_date__lt=today).select_related('employee')
+    from apps.performance.services_case_probation import review_admins, reviews_from
+    overdue = ReviewCase.objects.filter(case_type=CASE_PROBATION, status=CASE_OPEN, due_date__lt=today,
+                                         employee__date_of_joining__gte=reviews_from()).select_related('employee')
     admins = None
     flagged = 0
     for case in overdue:

@@ -46,6 +46,8 @@ from apps.accounts.views_education_experience import (
     HREmployeeTotalExperienceView,
     TotalExperienceView,
 )
+from apps.accounts.views_family_documents import FamilyMemberDocumentView, HREmployeeFamilyMemberDocumentView
+from apps.accounts.views_joining_promises import JoiningPromiseDecisionView, JoiningPromiseListView
 from apps.accounts.views_family_nomination import (
     FamilyMemberDetailView,
     FamilyMemberListView,
@@ -294,6 +296,7 @@ urlpatterns = [
 
     path('onboarding/family/',                       FamilyMemberListView.as_view(),   name='onboarding-family'),
     path('onboarding/family/<str:pk>/',              FamilyMemberDetailView.as_view(), name='onboarding-family-detail'),
+    path('onboarding/family/<str:pk>/document/',     FamilyMemberDocumentView.as_view(), name='onboarding-family-document'),
     path('onboarding/nominees/',                     NomineeListView.as_view(),        name='onboarding-nominees'),
     path('onboarding/nominees/<str:pk>/',            NomineeDetailView.as_view(),      name='onboarding-nominees-detail'),
     path('onboarding/assets/',                       AssetListView.as_view(),          name='onboarding-assets'),
@@ -323,6 +326,7 @@ urlpatterns = [
     path('onboarding/employees/<str:user_id>/experience/<str:pk>/',  HREmployeeExperienceDetailView.as_view(),     name='onboarding-employee-experience-detail'),
     path('onboarding/employees/<str:user_id>/family/',               HREmployeeFamilyMemberListView.as_view(),     name='onboarding-employee-family'),
     path('onboarding/employees/<str:user_id>/family/<str:pk>/',      HREmployeeFamilyMemberDetailView.as_view(),   name='onboarding-employee-family-detail'),
+    path('onboarding/employees/<str:user_id>/family/<str:pk>/document/', HREmployeeFamilyMemberDocumentView.as_view(), name='onboarding-employee-family-document'),
     path('onboarding/employees/<str:user_id>/nominees/',             HREmployeeNomineeListView.as_view(),          name='onboarding-employee-nominees'),
     path('onboarding/employees/<str:user_id>/nominees/<str:pk>/',    HREmployeeNomineeDetailView.as_view(),        name='onboarding-employee-nominees-detail'),
     path('onboarding/employees/<str:user_id>/assets/',               HREmployeeAssetListView.as_view(),            name='onboarding-employee-assets'),
@@ -341,6 +345,8 @@ urlpatterns = [
     path('org-structure/overview/',                       OrgOverviewView.as_view(),              name='org-overview'),
 
     # Two-stage Hire flow
+    path('joining-promises/',                    JoiningPromiseListView.as_view(),     name='joining-promise-list'),
+    path('joining-promises/<uuid:pk>/decision/', JoiningPromiseDecisionView.as_view(), name='joining-promise-decision'),
     path('hire-actions/',              HireActionListCreateView.as_view(), name='hire-action-list'),
     path('hire-actions/<uuid:pk>/',    HireActionDetailView.as_view(),     name='hire-action-detail'),
     path('hire-actions/<uuid:pk>/complete/', HireActionCompleteView.as_view(), name='hire-action-complete'),

@@ -65,12 +65,15 @@ export default function PolicyTab() {
     setSaveError(null);
   }
 
+  // Set on the Leave Policy tab. With no limit there is no maximum to ask for.
+  const isEditingUnlimited = editing?.carry_forward_type === "unlimited" && form.can_carry_forward;
+
   function closeEdit() { setEditing(null); }
 
   function validateEdit(): boolean {
     const e: Record<string, string> = {};
     if (form.annual_days < 0) e.annual_days = t("Annual days cannot be negative.");
-    if (form.can_carry_forward && form.max_carry_forward_days < 1) e.max_carry_forward_days = t("Must be at least 1 when carry forward is enabled.");
+    if (form.can_carry_forward && !isEditingUnlimited && form.max_carry_forward_days < 1) e.max_carry_forward_days = t("Must be at least 1 when carry forward is enabled.");
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -216,7 +219,7 @@ export default function PolicyTab() {
             </div>
             <div className="field-group mb-16">
               <label className="field-label">{t("Max Carry Fwd (days)")}</label>
-              <input className={`field-input${errors.max_carry_forward_days ? " field-error" : ""}`} type="number" min={0} value={form.max_carry_forward_days} onChange={e => editField("max_carry_forward_days", Number(e.target.value))} disabled={!form.can_carry_forward} />
+              <input className={`field-input${errors.max_carry_forward_days ? " field-error" : ""}`} type="number" min={0} value={isEditingUnlimited ? "" : form.max_carry_forward_days} placeholder={isEditingUnlimited ? t("No limit") : undefined} onChange={e => editField("max_carry_forward_days", Number(e.target.value))} disabled={!form.can_carry_forward || isEditingUnlimited} />
               {errors.max_carry_forward_days && <p className="field-error-msg">{errors.max_carry_forward_days}</p>}
             </div>
           </div>

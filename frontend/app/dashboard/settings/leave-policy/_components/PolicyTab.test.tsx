@@ -48,6 +48,13 @@ describe("leave type helpers", () => {
   it("counts the types, the active ones, carry forward and the yearly days of the active ones", () => {
     expect(summarise(mock.list as unknown as LeavePolicy[])).toEqual({ total: 3, active: 2, carryForward: 1, annualDays: 27 });
   });
+  it("leaves switched-off types out of carry forward, and leave granted on request out of the yearly days", () => {
+    const list = [
+      POLICY("casual", "Casual Leave", { can_carry_forward: true }), POLICY("maternity", "Maternity Leave", { annual_days: 90, grant_mode: "on_request" }),
+      POLICY("earned", "Earned Leave", { annual_days: 15, can_carry_forward: true, is_active: false }),
+    ] as unknown as LeavePolicy[];
+    expect(summarise(list)).toEqual({ total: 3, active: 2, carryForward: 1, annualDays: 12 });
+  });
 });
 
 describe("the Leave Types tab", () => {
@@ -108,6 +115,15 @@ describe("the Leave Types tab", () => {
     fireEvent.change(dialog.getByDisplayValue("15"), { target: { value: "18" } });
     fireEvent.click(dialog.getByRole("button", { name: "Save Changes" }));
     await waitFor(() => expect(put).toHaveBeenCalledWith("/leave/policy/earned/", expect.objectContaining({ annual_days: 18, can_carry_forward: true, max_carry_forward_days: 30 })));
+  });
+
+  it("shows and saves a type whose carry forward has no limit", async () => {
+    mock.list = [POLICY("casual", "Casual Leave", { can_carry_forward: true, carry_forward_type: "unlimited" })];
+    render(<PolicyTab />);
+    expect(table().getByText("No limit")).toBeTruthy();
+    fireEvent.click(table().getByRole("button", { name: "Edit Casual Leave" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith("/leave/policy/casual/", expect.objectContaining({ can_carry_forward: true })));
   });
 
   it("opens the add window, checks the name, and creates the type", async () => {

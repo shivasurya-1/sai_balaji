@@ -6,6 +6,8 @@ import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { usePermission } from "@/hooks/usePermission";
 import { useT } from "@/hooks/useI18n";
+import { useFamilyAadhaarFiles } from "@/hooks/useFamilyAadhaarFiles";
+import { familyIdentityProblem, identityPayload } from "@/lib/familyIdentity";
 import { tr } from "@/lib/i18n/tr";
 import { useOnboardingRequirements } from "@/hooks/useOnboardingRequirements";
 import { startedEducation } from "@/lib/onboardingRequirements";
@@ -372,6 +374,10 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
     }
   }, [experienceEntries, employeeUuid, refetchTotalExperience]);
 
+  const familyDocumentPath = useCallback((memberId: string) => API.onboarding.employees.familyDocument(employeeUuid, memberId), [employeeUuid]);
+  const aadhaarFiles = useFamilyAadhaarFiles(familyDocumentPath);
+  const uploadAadhaarCards = aadhaarFiles.uploadAll;
+
   function handleAddFamily() {
     tempFamilyIdRef.current += 1;
     setFamilyEntries(prev => [...prev, {
@@ -386,6 +392,7 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
 
   function handleRemoveFamily(id: string) {
     if (!id.startsWith("temp-")) deletedFamilyIdsRef.current.add(id);
+    aadhaarFiles.discard(id);
     setFamilyEntries(prev => prev.filter(e => e.id !== id));
     // A nominee pointing at the removed family member no longer has anyone
     // to reference — drop it locally too, same as the self-service wizard.
@@ -423,6 +430,8 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
       setFamilyNominationErr(tr("Select a family member for every nominee entry."));
       return false;
     }
+    const identityProblem = familyIdentityProblem(familyEntries);
+    if (identityProblem) { setFamilyNominationErr(identityProblem); return false; }
     setFamilyNominationErr(null);
     try {
       for (const id of deletedFamilyIdsRef.current) {
@@ -440,6 +449,7 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
           gender: entry.gender,
           blood_group: entry.blood_group,
           is_dependent: entry.is_dependent,
+          ...identityPayload(entry),
         };
         const isNew = entry.id.startsWith("temp-");
         const res = isNew
@@ -471,13 +481,16 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
         savedNominees.push(res.data?.data ?? { ...entry, family_member: realFamilyId });
       }
       setNomineeEntries(savedNominees);
+      const cards = await uploadAadhaarCards(savedFamily, idMap);
+      setFamilyEntries(cards.people);
+      if (cards.problem) { setFamilyNominationErr(cards.problem); return false; }
       return true;
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setFamilyNominationErr(msg ?? tr("Failed to save. Please try again."));
       return false;
     }
-  }, [familyEntries, nomineeEntries, employeeUuid]);
+  }, [familyEntries, nomineeEntries, employeeUuid, uploadAadhaarCards]);
 
   function handleAddAsset() {
     tempAssetIdRef.current += 1;
@@ -837,6 +850,7 @@ export default function HREmployeeOnboardingPage({ params }: { params: Promise<{
             onNomineeFieldChange={handleNomineeFieldChange}
             onRemoveNominee={handleRemoveNominee}
             error={familyNominationErr}
+            files={aadhaarFiles.files}
           />
         )}
         {steps[tab].kind === "assets" && (

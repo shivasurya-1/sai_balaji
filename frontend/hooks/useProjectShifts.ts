@@ -3,11 +3,7 @@
 import { useFetch } from "@/hooks/useFetch";
 import { API } from "@/lib/api/endpoints";
 import clientApi from "@/lib/clientApi";
-import type { ProjectShift, ShiftAvailability } from "@/types/projectShifts";
-
-export function useProjectShifts(projectId: string) {
-  return useFetch<ProjectShift[]>(API.projects.shifts(projectId));
-}
+import type { ShiftAvailability } from "@/types/projectShifts";
 
 /** Who is on each shift on `day` (YYYY-MM-DD), and the site's workers on no shift. */
 export function useShiftAvailability(projectId: string, day: string) {

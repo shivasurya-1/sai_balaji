@@ -1,19 +1,21 @@
 "use client";
 
 import { forwardRef } from "react";
-import type { StepIssue } from "@/lib/hireValidation";
 import { useT } from "@/hooks/useI18n";
+import type { HireProblem } from "./hireProblems";
+import { STEPS } from "./_wizardData";
 
 interface StepIssuesPanelProps {
-  /** Everything wrong on this step, as the person tries to leave it. */
-  issues: StepIssue[]
-  /** A message from the server (a save that failed, a duplicate email) that is not tied to one field. */
-  serverMessage: string
-  /** A save-in-the-background problem: shown as a real notice, not as small grey text. */
-  autosaveProblem: string
-  onRetryAutosave: () => void
-  /** Jump to a field: scroll it into view and put the cursor in it. */
-  onGoToField: (field: string) => void
+  /** Everything to correct: this step's own checks once the person tried to leave it, and whatever the server would not accept. */
+  problems: HireProblem[]
+  currentStep: number
+  /** True once Next was pressed with problems on the step. */
+  isBlocked: boolean
+  /** The last save failed as a whole (no connection, the draft is gone), so nothing typed since is stored. */
+  saveFailure: string
+  onRetry: () => void
+  /** Go to the field, on whichever step it is, and put the cursor in it. */
+  onGoTo: (problem: HireProblem) => void
 }
 
 /**
@@ -22,36 +24,36 @@ interface StepIssuesPanelProps {
  */
 const StepIssuesPanel = forwardRef<HTMLDivElement, StepIssuesPanelProps>(function StepIssuesPanel(props, ref) {
   const t = useT();
-  const { issues, serverMessage, autosaveProblem } = props;
-  if (issues.length === 0 && !serverMessage && !autosaveProblem) return null;
+  const { problems, currentStep, isBlocked, saveFailure } = props;
+  if (problems.length === 0 && !saveFailure) return null;
+  const count = problems.length;
+  const blockedTitle = count === 1 ? t("1 thing needs fixing before you can continue") : t("{count} things need fixing before you can continue", { count });
+  const noticeTitle = count === 1 ? t("1 entry needs correcting") : t("{count} entries need correcting", { count });
   return (
-    <div ref={ref} className="hw-issues" role="alert" aria-live="assertive">
-      {serverMessage && (
+    <div ref={ref} className="hw-issues" role="alert" aria-live="polite">
+      {count > 0 && (
         <div className="hw-issue-block is-error">
-          <i className="ti ti-alert-circle" />
-          <div><strong>{t("This step could not be saved")}</strong><p>{serverMessage}</p></div>
-        </div>
-      )}
-      {issues.length > 0 && (
-        <div className="hw-issue-block is-error">
-          <i className="ti ti-alert-circle" />
+          <i className="ti ti-alert-circle" aria-hidden="true" />
           <div>
-            <strong>{issues.length === 1 ? t("1 thing needs fixing before you can continue") : t("{count} things need fixing before you can continue", { count: issues.length })}</strong>
-            <ul>
-              {issues.map(issue => (
-                <li key={`${issue.field}-${issue.message}`}>
-                  <button type="button" onClick={() => props.onGoToField(issue.field)}>{issue.message}</button>
+            <strong>{isBlocked ? blockedTitle : noticeTitle}</strong>
+            <p>{isBlocked || saveFailure ? t("Click one to go to it.") : t("Everything else is saved. Click one to go to it.")}</p>
+            <ul className={isBlocked ? undefined : "is-wide"}>
+              {problems.map(problem => (
+                <li key={`${problem.field}-${problem.message}`}>
+                  <button type="button" onClick={() => props.onGoTo(problem)}>
+                    {problem.message}{problem.step !== currentStep && <span className="hw-issue-step">{t("Step {number}: {step}", { number: problem.step + 1, step: t(STEPS[problem.step].label) })}</span>}
+                  </button>
                 </li>
               ))}
             </ul>
           </div>
         </div>
       )}
-      {autosaveProblem && (
+      {saveFailure && (
         <div className="hw-issue-block is-warn">
-          <i className="ti ti-cloud-off" />
-          <div><strong>{t("Your latest changes may not be saved")}</strong><p>{autosaveProblem}</p></div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={props.onRetryAutosave}>{t("Retry")}</button>
+          <i className="ti ti-cloud-off" aria-hidden="true" />
+          <div><strong>{t("Your latest changes are not saved")}</strong><p>{saveFailure}</p></div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={props.onRetry}>{t("Retry")}</button>
         </div>
       )}
     </div>

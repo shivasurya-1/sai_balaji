@@ -4,16 +4,24 @@ exclude rules (whole company, branch, department, team, single person), previews
 Review Case per person (ReviewCase.cycle). Everything after launch happens on those cases, exactly like an individual
 review. Named CaseCycle (table performance_case_cycles) because the older Performance hub already has a ReviewCycle.
 """
+import datetime
 import uuid
 
 from django.conf import settings
 from django.db import models
 
 
+# Owner's decision, 17 Dec 2026: no probation reviews for people already working here. Every employee loaded into the system starts
+# with the status "Probation", so without this, someone who joined ten years ago was listed as overdue.
+PROBATION_REVIEWS_FROM = datetime.date(2026, 12, 17)
+
+
 class ReviewSettings(models.Model):
     """One row: the automation timings Admin can change (Settings › Reviews)."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     probation_alert_days = models.PositiveSmallIntegerField(default=7)
+    # Probation reviews are only for people who joined on or after this date.
+    probation_reviews_from = models.DateField(default=PROBATION_REVIEWS_FROM)
     reminder_every_days = models.PositiveSmallIntegerField(default=2)
     reminders_enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
