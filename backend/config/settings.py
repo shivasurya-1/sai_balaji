@@ -74,6 +74,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'core.security_middleware.ApiSecurityHeadersAndOriginMiddleware',
     'apps.platform_core.request_context.RequestContextMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -393,6 +394,9 @@ DEVICE_ORG_ID            = env('DEVICE_ORG_ID', default='')
 # registered under in the old system; record those first with "Thumb is already registered on the device".
 DEVICE_USER_ID_START     = env.int('DEVICE_USER_ID_START', default=1000)
 
+# How many days before its date HR and Admin are reminded of a promise made at joining.
+JOINING_PROMISE_REMINDER_DAYS = 10
+
 CELERY_BEAT_SCHEDULE = {
     # Daily 02:30 IST - biometric retention: enrolments removed over a year ago and old device inbox messages.
     'purge-device-records': {
@@ -509,6 +513,12 @@ CELERY_BEAT_SCHEDULE = {
         'task':     'apps.accounts.tasks.notify_joining_today',
         'schedule': crontab(hour=6, minute=0),
     },
+    # Runs daily at 06:10 IST — reminds HR and Admin of promises made at joining (a pay rise after 6 months ...) that fall due
+    # within JOINING_PROMISE_REMINDER_DAYS, and again on the day. Each reminder is sent once.
+    'remind-joining-promises': {
+        'task':     'apps.accounts.tasks.remind_joining_promises',
+        'schedule': crontab(hour=6, minute=10),
+    },
     # Every 5 minutes — recovery sweep for bulk-import activation emails: re-queues invitations whose worker died, whose retry is
     # due, or that were never queued because Redis was down. Safe to overlap: each invitation is claimed under a row lock.
     'requeue-stale-import-invites': {
@@ -544,6 +554,7 @@ REST_FRAMEWORK = {
         'anon':                 '300/hour',
         'user':                 '3000/hour',
         'login':                '200/hour',
+        'token_refresh':        '120/hour',
         'forgot_password':      '30/hour',
         'reset_password':       '50/hour',
         'otp_verify':           '50/hour',
@@ -651,7 +662,13 @@ if DEBUG:
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024   # 5 MB JSON body
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB files
 
-# ─── Security (production only) ───────────────────────────────────────────────
+# ─── Security (baseline + production transport) ───────────────────────────────
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE    = 'Lax'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS         = 'DENY'
+
 if not DEBUG:
     # Daphne is always reached over plain HTTP internally (Nginx terminates
     # TLS and forwards to 127.0.0.1) - without this, Django has no way to

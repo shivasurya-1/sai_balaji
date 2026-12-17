@@ -17,7 +17,30 @@ import type { NextConfig } from "next";
 const API_HOST =
   process.env.INTERNAL_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+const IS_PROD = process.env.NODE_ENV === "production";
+
+// Strong, app-compatible Content-Security-Policy:
+// - blocks framing (`frame-ancestors 'none'`), plugins (`object-src 'none'`), base-tag hijacking (`base-uri 'self'`)
+// - allows ImageKit & Cloudinary media, blob/data URLs for in-browser PDF/image/DOCX previews, and WS notifications
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${IS_PROD ? "" : " 'unsafe-eval'"}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://ik.imagekit.io https://res.cloudinary.com",
+  "font-src 'self' data:",
+  "connect-src 'self' ws: wss: https://ik.imagekit.io https://res.cloudinary.com",
+  "media-src 'self' blob: data:",
+  "worker-src 'self' blob:",
+  "frame-src 'self' blob:",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  ...(IS_PROD ? ["upgrade-insecure-requests"] : []),
+].join("; ");
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   // Pins the workspace root to this directory. Without this, Turbopack walks
   // up looking for lockfiles and finds the repo-root package-lock.json above
   // frontend/ too, so it guesses the wrong root and warns on every dev/build.
@@ -60,9 +83,14 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: [
-          { key: "X-Frame-Options",           value: "DENY" },
-          { key: "X-Content-Type-Options",     value: "nosniff" },
-          { key: "Referrer-Policy",            value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options",             value: "DENY" },
+          { key: "X-Content-Type-Options",       value: "nosniff" },
+          { key: "Referrer-Policy",              value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy",           value: "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()" },
+          { key: "Cross-Origin-Opener-Policy",   value: "same-origin" },
+          { key: "X-DNS-Prefetch-Control",       value: "off" },
+          { key: "Content-Security-Policy",      value: CONTENT_SECURITY_POLICY },
+          ...(IS_PROD ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" }] : []),
         ],
       },
       {

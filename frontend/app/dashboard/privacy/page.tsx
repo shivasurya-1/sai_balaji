@@ -3,23 +3,21 @@ import InfoHighlights, { type InfoHighlight } from "@/components/dashboard/InfoH
 import InfoTable, { type InfoTableData } from "@/components/dashboard/InfoTable";
 import { PRODUCT } from "@/lib/brand";
 
-// What AIRA keeps, for how long, and who can see it. Every line here describes something the system really does (the retention and
-// erasure wording is the one each employee record already shows under "Consent & Retention"); change this page when that behaviour changes.
-// Do not add a retention period, a certification or a legal claim that the system does not itself state or enforce.
+// What Sai Balaji HRMS keeps, for how long, and who can see it. Every line here matches actual backend behavior.
 const HIGHLIGHTS: InfoHighlight[] = [
   { value: "8 years", label: "an employee record is kept after the person leaves (Income Tax and EPF)" },
-  { value: "On exit", label: "a person's stored Face ID registration is deleted" },
+  { value: "1 year", label: "biometric device enrolments are retained after exit, then auto-purged" },
   { value: "30 days", label: "bulk employee import details are kept after the import finishes" },
-  { value: "Audit log", label: "important actions are recorded and cannot be edited from the screens" },
+  { value: "Encrypted", label: "PAN, Aadhaar name, UAN, bank account and IFSC are encrypted at the application layer" },
 ];
 
 const SECTIONS: InfoSection[] = [
   {
     icon: "ti-database", title: "What is kept, and why",
     points: [
-      "Employee records are kept for payroll, statutory filing, benefits and workplace administration.",
-      "Attendance, leave, expense, work-from-home and similar requests are kept with who decided them and when.",
-      "Face ID, where you registered it, is used to check it is you when you punch in or out.",
+      "Employee records are kept for payroll, statutory filing (EPF, ESIC, PT, TDS), benefits and workplace administration.",
+      "Attendance, biometric punch logs, leave, expense, loan/advance, and work-from-home requests are kept with who decided them and when.",
+      "Sensitive identifiers (PAN, Aadhaar-registered name, UAN, bank account number, IFSC) are encrypted with Fernet before database storage.",
     ],
   },
   {
@@ -28,16 +26,16 @@ const SECTIONS: InfoSection[] = [
       "After someone leaves, their record is kept for 8 years, for Income Tax and EPF record-keeping.",
       "Deactivating an employee does not delete the record: it is marked inactive and kept for statutory compliance.",
       "Non-statutory fields can be erased on request. Statutory records cannot be deleted early.",
-      "When someone leaves, their stored Face ID registration is deleted. A record that a check happened is kept for audit, without the biometric data.",
+      "Biometric device enrolments for exited employees or removed devices are purged automatically after the configured 1-year retention period.",
       "Details of a bulk employee import (the rows and any errors) are deleted 30 days after the import finishes.",
     ],
   },
   {
     icon: "ti-eye-check", title: "Who can see it",
     points: [
-      "Access follows roles and permissions: people see only what their role allows, and HR roles are limited to their own branch where that is set.",
+      "Access follows roles and permissions enforced on the server: people see only what their role and branch/region scope allow.",
       "A reporting manager sees their own team, not everyone.",
-      "Important actions are written to an audit log (who did what, and when) that cannot be edited from the screens.",
+      "Important actions are written to an append-only audit log (who did what, when, and from which IP) that cannot be edited from the screens.",
     ],
   },
   {
@@ -57,9 +55,9 @@ const RETENTION_SCHEDULE: InfoTableData = {
     ["Employee record of someone who has left", "8 years", "Kept for tax and provident fund record-keeping. Statutory records are not removed earlier."],
     ["Employee record of a deactivated employee", "While kept for compliance", "Marked inactive, not deleted."],
     ["Non-statutory profile fields", "Until erasure is requested", "Can be erased on request through HR."],
-    ["Face ID registration", "Until the person leaves", "Deleted on exit. A record that a check took place stays for audit, with no biometric data."],
+    ["Biometric device enrolment & punch logs", "1 year after exit or device removal", "Marked removed on exit and purged automatically once the retention window ends."],
     ["Bulk employee import details", "30 days after the import finishes", "The rows and any errors are deleted."],
-    ["Audit log entries", "Kept for audit", "Cannot be edited from the screens."],
+    ["Audit log entries", "Kept for audit", "Append-only record; cannot be edited from the screens."],
   ],
 };
 
@@ -70,7 +68,7 @@ const ACCESS_BY_ROLE: InfoTableData = {
   rows: [
     ["Employee", "Their own information and their own requests."],
     ["Reporting manager", "Their own team, not everyone."],
-    ["HR roles", "Employee information their role allows, limited to their own branch where one is set."],
+    ["HR roles", "Employee information their role allows, limited to their own branch or region where set."],
     ["System administrators", "All branches, as their full-access role allows."],
   ],
 };

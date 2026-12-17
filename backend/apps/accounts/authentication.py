@@ -31,8 +31,10 @@ class CookieJWTAuthentication(_JWTAuthentication):
     """
 
     def authenticate(self, request):
+        from apps.accounts.services_session import get_access_cookie
+
         # 1. Cookie (web browsers — token is never readable by JS)
-        raw_token = request.COOKIES.get('royal_access_token')
+        raw_token = get_access_cookie(request)
 
         # 2. Authorization header (Flutter mobile — no cookie support)
         if not raw_token:

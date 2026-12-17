@@ -43,6 +43,11 @@ class ResendInviteRateThrottle(UserRateThrottle):
     scope = 'resend_invite'
 
 
+class TokenRefreshRateThrottle(AnonRateThrottle):
+    """Caps silent refresh attempts per client IP to block refresh-token brute force."""
+    scope = 'token_refresh'
+
+
 class ExternalWebhookThrottle(ExternalAPIKeyThrottle):
     """Same per-key bucketing as ExternalAPIKeyThrottle, but its own (higher) rate and counter: one project change
     pushes once per affected employee, so a burst from a big project would otherwise eat the polling budget of the

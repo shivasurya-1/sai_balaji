@@ -46,9 +46,18 @@ either while payslips are on request.
 - Temporary workers may or may not have payroll, but PF and ESI are never applied. "Worker" is a new employment type.
 - The old range endpoints (`EmployeeCodeSeries`) still exist but no screen uses them.
 
+### Biometric enrolment (from `main`, commit `4851af1`)
+- Follows the protocol confirmed on a real device; details in `deploy/mosquitto/README.md` and
+  `backend/apps/attendance/services_device_enroll_protocol.py`.
+- A changed employee ID does not affect a device: devices use their own `device_user_id`.
+- Restart the `run_device_mqtt` service after deploying.
+
 ### Migrations to run
 `accounts.0243_employee_id_scheme_and_worker_type`, `payroll.0055_loan_terms_and_payments` (also freezes the interest of existing loans),
-`payroll.0056_loan_payment_proof_optional`. All are applied on the dev database; run `python manage.py migrate` everywhere else.
+`payroll.0056_loan_payment_proof_optional`, `attendance.0060_device_enroll_protocol_confirmed`. All are applied on the dev database; run `python manage.py migrate` everywhere else.
+
+### Where this code is
+Branch `loan`, with `main` up to `4851af1` merged in (15 Dec 2026). It is not in `main` yet.
 
 ### Still open
 1. Final settlement does not fill in the remaining loan balance; it must be typed. Head Office HR cannot look it up, so Admin has to give it.

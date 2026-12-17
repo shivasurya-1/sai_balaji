@@ -41,10 +41,15 @@ Rolling back a site: remove the two router DNS entries and power-cycle the devic
 - **Punches:** working (`/push_punch_data`). The record's `f` flag (in/out) is not yet confirmed, so IN/OUT is derived
   by toggling from the person's last punch of the day; revisit once its meaning is known.
 - **Fingerprint enrolment from our server:** built (Settings → Biometric Devices → a device's thumbs → add a person →
-  **Register on device**). It publishes the captured MQTT command sequence and tracks progress from the device's
-  replies. It needs `DEVICE_ENROLL_CONFIG_KEY` and `DEVICE_ORG_ID` set in `.env`, and it has only been built from ONE
-  capture — **verify it end-to-end against a real device before relying on it**; until then, the Attendo admin app
-  still works and its result is recorded here.
+  **Register on device**). The command sequence was confirmed end-to-end on a real device on 15 Dec 2026 (full protocol:
+  `backend/apps/attendance/services_device_enroll_protocol.py`). It needs `DEVICE_ENROLL_CONFIG_KEY` and `DEVICE_ORG_ID`
+  set in `.env`.
+  - Each person gives two fingers, six presses each.
+  - The device is addressed by the MAC exactly as it reports it, so wait for its first heartbeat after adding it or
+    changing its MAC. Never use the normalised MAC to send commands.
+  - Removing a registration also deletes the ID on the device. If the device cannot be reached, the screen says which ID
+    to delete on the device itself.
+  - If an enrolment gets stuck, power-cycle the device.
 
 ## Security notes for the client
 - Any holder of the devices' shared MQTT login can command any device and read back the **site Wi-Fi password** (the

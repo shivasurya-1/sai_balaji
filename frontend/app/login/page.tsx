@@ -1,6 +1,7 @@
 "use client";
 
-import { PRODUCT } from "@/lib/brand";
+import Link from "next/link";
+import { LEGAL_LINKS, PRODUCT } from "@/lib/brand";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -251,6 +252,23 @@ export default function LoginPage() {
             <p className="login-footer-text">
               {t("Protected by {brand} · Enterprise SSO available", { brand: brandName })}
             </p>
+            <nav
+              aria-label={t("Legal")}
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                flexWrap: "wrap",
+                gap: "6px 14px",
+                fontSize: 12,
+                marginTop: 6,
+                marginBottom: 8,
+              }}
+            >
+              <Link href={LEGAL_LINKS.terms} style={{ color: "var(--on-variant)", textDecoration: "none" }}>{t("Terms & Conditions")}</Link>
+              <Link href={LEGAL_LINKS.privacy} style={{ color: "var(--on-variant)", textDecoration: "none" }}>{t("Privacy Policy")}</Link>
+              <Link href={LEGAL_LINKS.cookies} style={{ color: "var(--on-variant)", textDecoration: "none" }}>{t("Cookie Policy")}</Link>
+              <Link href={LEGAL_LINKS.security} style={{ color: "var(--on-variant)", textDecoration: "none" }}>{t("Security Policy")}</Link>
+            </nav>
 
             <LoginLanguageSwitch />
 
