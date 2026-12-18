@@ -95,7 +95,8 @@ def _acknowledge_and_pay(client, actor, cycle):
     _call(client, actor, 'post', f'{base}/mark-paid/')
 
 
-def run_cycle(actor, branch, period, employee_codes, can_act_as_any_manager=False, tag=CYCLE_TAG, stop_before_paid=False) -> str:
+def run_cycle(actor, branch, period, employee_codes, can_act_as_any_manager=False, tag=CYCLE_TAG, stop_before_paid=False,
+              stop_at_attendance=False) -> str:
     """Drive one branch's cycle for `period` to "paid". Returns a one-line outcome."""
     with override_settings(ALLOWED_HOSTS=['*'], SECURE_SSL_REDIRECT=False):
         client = APIClient(SERVER_NAME='localhost')
@@ -103,6 +104,8 @@ def run_cycle(actor, branch, period, employee_codes, can_act_as_any_manager=Fals
         if cycle is None:
             return f'{branch.branch_name} {period[0]}…{period[1]}: skipped (a cycle that is not part of this seed already covers it)'
         for _ in range(8):  # at most one pass per stage
+            if stop_at_attendance and cycle.status == PayrollCycle.STATUS_ATTENDANCE_PENDING:
+                break  # leave attendance for Admin/HR to review, change and submit in the run's Approval step
             if stop_before_paid and cycle.status == PayrollCycle.STATUS_PAYSLIPS_GENERATED:
                 break  # leave the payslips for HR to review before they are sent
             if not _advance(client, actor, cycle, employee_codes, can_act_as_any_manager):

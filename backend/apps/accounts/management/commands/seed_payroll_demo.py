@@ -87,6 +87,8 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument('--confirm-demo-server', action='store_true', help='Required: this writes demo people and payroll.')
         parser.add_argument('--pay-month', default='2026-12', help='Salary month YYYY-MM (default 2026-12: 20 Nov - 20 Dec; periods run back to back).')
+        parser.add_argument('--stop-at-approval', action='store_true',
+                            help="Leave the demo run waiting at the Approval step, so Admin/HR can review, change and submit attendance.")
         parser.add_argument('--password', help='Login password for accounts this run creates (default: random, printed once).')
 
     def handle(self, *args, **options):
@@ -110,12 +112,18 @@ class Command(BaseCommand):
             pay_date = pay_date.replace(day=1) - timedelta(days=1)       # last day of the salary month
             try:
                 outcome = run_cycle(actor, branch, (start, end, pay_date), [u.employee_id for u, _ in people],
-                                    can_act_as_any_manager=True, tag=roster.CYCLE_TAG, stop_before_paid=True)
+                                    can_act_as_any_manager=True, tag=roster.CYCLE_TAG, stop_before_paid=True,
+                                    stop_at_attendance=options['stop_at_approval'])
                 self.stdout.write('Payroll ' + outcome)
             except PayrollStepError as exc:
                 raise CommandError(f'Payroll stopped: {exc}') from exc
-            recovered = self._recoveries(branch, start, end, loans)
-        self._compare(people, start, end, recovered)
+            recovered = None if options['stop_at_approval'] else self._recoveries(branch, start, end, loans)
+        if options['stop_at_approval']:
+            self.stdout.write(self.style.SUCCESS(
+                'The demo run is waiting at the Approval step: open Payroll, review and change attendance, then '
+                'Submit attendance and continue the run (enter loan recoveries in Earnings & Deductions).'))
+        else:
+            self._compare(people, start, end, recovered)
         if created:
             self.stdout.write(self.style.SUCCESS(f'{created} account(s) created; login password: {self.password}'))
 
