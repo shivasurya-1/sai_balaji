@@ -1169,3 +1169,5 @@ from apps.hrms.models_project import Project, ProjectSiteAssignment  # noqa: E40
 from apps.hrms.models_leave_rules import ExtraLeaveCredit, LeaveRuleSettings  # noqa: E402,F401
 # Sai Balaji: shifts at project sites.
 from apps.hrms.models_project_shift import ProjectShift, ProjectShiftAssignment  # noqa: E402,F401
+# Sai Balaji: extra branches / sites where a person may punch on a biometric device.
+from apps.hrms.models_punch_location import EmployeePunchLocation  # noqa: E402,F401

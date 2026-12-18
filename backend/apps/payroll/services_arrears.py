@@ -22,6 +22,7 @@ from django.utils import timezone
 
 from apps.payroll.models import ArrearsLine, ArrearsRequest
 from apps.payroll.services_shadow_engine import compute_payslip_via_new_data
+from apps.payroll.services_pay_periods import pay_month
 
 _DIFF_COMPONENT_FIELDS = ['basic', 'hra', 'special_allowance', 'gross_earnings', 'pf_employee', 'income_tax', 'net_pay']
 
@@ -51,7 +52,7 @@ def preview_compensation_arrears(employee, affected_payslips, corrected_annual_c
         recomputed = compute_payslip_via_new_data(
             corrected_salary_config, payslip.salary_structure, None, None, adjustments=[],
             lop_days=payslip.lop_days, total_working_days=payslip.total_working_days,
-            cycle_month=payslip.cycle.cycle_start.month, proration_factor=Decimal('1'),
+            cycle_month=pay_month(payslip.cycle).month, proration_factor=Decimal('1'),
         )
 
         for field in _DIFF_COMPONENT_FIELDS:

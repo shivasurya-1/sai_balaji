@@ -234,3 +234,33 @@ class ManagersConfiguredExistingFlowTests(TestCase):
         cycle.refresh_from_db()
         self.assertEqual(cycle.status, PayrollCycle.STATUS_ATTENDANCE_APPROVED)
         self.assertIsNone(cycle.hr_self_approved_at, 'A normal L2 approval without self_approve must not set hr_self_approved_at.')
+
+
+class HrOnlyAttendanceTests(TestCase):
+    """approval_levels = HR (Sai Balaji employees): a new run needs no manager sign-off and notifies nobody."""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        PayrollSettings.objects.update_or_create(pk=1, defaults={'approval_levels': PayrollSettings.APPROVAL_HR})
+        self.branch = _make_branch('HRONLY1', 'HR Only Branch')
+        hr_role = make_role('hr_only_test', permission_codenames=['payroll.create', 'payroll.view', 'payroll.edit'])
+        self.hr_user = make_user('hr-only@test.com', role=hr_role, password='TestPass123!', branch=self.branch.branch_name)
+        manager = make_user('manager-hronly@test.com', role=make_role('mgr_hronly', can_manage_team=True),
+                            password='TestPass123!', branch=self.branch.branch_name)
+        make_user('employee-hronly@test.com', role=make_role('employee_hronly_test'), password='TestPass123!',
+                  branch=self.branch.branch_name, employee_id='HRONLY001', reporting_manager=manager,
+                  onboarding_status=User.ONBOARDING_COMPLETE)
+        _login(self.client, 'hr-only@test.com')
+
+    def test_new_run_starts_with_attendance_taken_as_checked_by_hr(self):
+        resp = self.client.post(
+            reverse('payroll-cycle-list'),
+            {'cycle_start': '2026-03-01', 'cycle_end': '2026-03-31', 'pay_date': '2026-04-01'}, format='json',
+        )
+        self.assertEqual(resp.status_code, 201, resp.data)
+        cycle = PayrollCycle.objects.get()
+        self.assertEqual(cycle.status, PayrollCycle.STATUS_ATTENDANCE_APPROVED)
+        self.assertEqual(cycle.attendance_approved_by_l2, self.hr_user)
+        self.assertFalse(ManagerAttendanceApproval.objects.filter(cycle=cycle).exists())   # no manager asked
+        self.assertTrue(AuditLog.objects.filter(action='payroll_attendance_hr_only', object_id=str(cycle.id)).exists())

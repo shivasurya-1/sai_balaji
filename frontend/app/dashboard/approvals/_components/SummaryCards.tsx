@@ -8,6 +8,8 @@ interface Props {
   expense:   number;
   correction: number;
   loading:   boolean;
+  /** False while Expense claims are switched off (Settings > Modules): the expense card is left out. */
+  showExpense?: boolean;
 }
 
 const CARDS = [
@@ -17,14 +19,14 @@ const CARDS = [
   { key: "correction", label: "Attendance Corrections", icon: "ti-calendar-time", bg: "rgba(59,130,246,0.12)", color: "#1D4ED8", hint: "Waiting on corrections" },
 ] as const;
 
-export default function SummaryCards({ pending, leave, expense, correction, loading }: Props) {
+export default function SummaryCards({ pending, leave, expense, correction, loading, showExpense = true }: Props) {
   const t = useT();
   const values: Record<string, number> = { pending, leave, expense, correction };
 
   return (
     <div className="ta-summary-grid">
       <TeamApprovalStyles />
-      {CARDS.map(c => (
+      {CARDS.filter(c => showExpense || c.key !== "expense").map(c => (
         <div key={c.key} className="ta-summary-card tv-card" style={{ "--tv-accent": c.color } as CSSProperties}>
           <div className="ta-summary-icon" style={{ background: c.bg, color: c.color }}>
             <i className={`ti ${c.icon}`} />

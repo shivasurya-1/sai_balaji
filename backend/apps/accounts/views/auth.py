@@ -218,9 +218,15 @@ class TokenRefreshAPIView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
+    def get_throttles(self):
+        from apps.accounts.throttles import TokenRefreshRateThrottle
+        return [TokenRefreshRateThrottle()]
+
     def post(self, request):
+        from apps.accounts.services_session import get_refresh_cookie, set_access_cookie, set_refresh_cookie
+
         refresh_str = (
-            request.COOKIES.get('royal_refresh_token')
+            get_refresh_cookie(request)
             or request.data.get('refresh')
         )
         if not refresh_str:
@@ -232,15 +238,9 @@ class TokenRefreshAPIView(APIView):
         except (TokenError, InvalidToken):
             return error('Token is invalid or expired.', http_status=status.HTTP_401_UNAUTHORIZED)
         resp = success('Token refreshed successfully.', data={})
-        resp.set_cookie(
-            'royal_access_token', serializer.validated_data['access'],
-            max_age=900, httponly=True, secure=not settings.DEBUG, samesite='Lax', domain=None,
-        )
+        set_access_cookie(resp, serializer.validated_data['access'])
         if 'refresh' in serializer.validated_data:
-            resp.set_cookie(
-                'royal_refresh_token', serializer.validated_data['refresh'],
-                max_age=604800, httponly=True, secure=not settings.DEBUG, samesite='Lax', domain=None,
-            )
+            set_refresh_cookie(resp, serializer.validated_data['refresh'])
         return resp
 
 
@@ -248,7 +248,9 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        refresh_str = request.COOKIES.get('royal_refresh_token')
+        from apps.accounts.services_session import clear_auth_cookies, get_refresh_cookie
+
+        refresh_str = get_refresh_cookie(request)
         if refresh_str:
             try:
                 RefreshToken(refresh_str).blacklist()
@@ -261,8 +263,7 @@ class LogoutView(APIView):
         )
         logger.info('User %s logged out', request.user.email)
         resp = success('Logged out successfully.')
-        resp.delete_cookie('royal_access_token', path='/')
-        resp.delete_cookie('royal_refresh_token', path='/')
+        clear_auth_cookies(resp)
         return resp
 
 
@@ -550,7 +551,9 @@ class ChangePasswordView(APIView):
         on_password_set(user)
 
         # Blacklist the refresh token so the old session cannot be reused
-        refresh_str = request.COOKIES.get('royal_refresh_token')
+        from apps.accounts.services_session import clear_auth_cookies, get_refresh_cookie
+
+        refresh_str = get_refresh_cookie(request)
         if refresh_str:
             try:
                 RefreshToken(refresh_str).blacklist()
@@ -563,8 +566,7 @@ class ChangePasswordView(APIView):
         )
         logger.info('Password changed for %s', user.email)
         resp = success('Password changed successfully. Please log in again with your new password.')
-        resp.delete_cookie('royal_access_token', path='/')
-        resp.delete_cookie('royal_refresh_token', path='/')
+        clear_auth_cookies(resp)
         return resp
 
 

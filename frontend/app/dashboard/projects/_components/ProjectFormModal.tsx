@@ -97,7 +97,7 @@ export default function ProjectFormModal({ editing, onClose, onSaved }: Props) {
             <input className={INPUT} value={form.name} maxLength={200} onChange={e => setField("name", e.target.value)} />
           </div>
           <div>
-            <label className={LABEL}>{t("Branch *")}</label>
+            <label className={LABEL}>{t("Managed by (office) *")}</label>
             <select className={`${INPUT} field-select`} value={form.branch ?? ""} onChange={e => setField("branch", e.target.value ? Number(e.target.value) : null)}>
               <option value="">{t("Select a branch")}</option>
               {branches.map(branch => <option key={branch.id} value={branch.id}>{branch.branch_name}</option>)}

@@ -39,6 +39,7 @@ class PayrollSettingsSerializer(serializers.ModelSerializer):
             'employee_query_window_hours',
             'default_working_days_per_month',
             'pay_day_basis',
+            'period_lead_days',
             'statutory_on_earned_pay',
             'deduct_income_tax',
             'pf_default_rate',
@@ -125,6 +126,9 @@ class PayrollSettingsSerializer(serializers.ModelSerializer):
         for field, val in [('cycle_start_day', start), ('cycle_end_day', end), ('pay_day', pay)]:
             if val is not None and not (1 <= val <= 31):
                 raise serializers.ValidationError({field: 'Must be between 1 and 31.'})
+        lead = data.get('period_lead_days')
+        if lead is not None and lead > 27:
+            raise serializers.ValidationError({'period_lead_days': 'Must be 27 days or fewer.'})
         return data
 
 
@@ -494,6 +498,21 @@ class EmployeeSalaryConfigSerializer(serializers.ModelSerializer):
             return str(branch_structure_id)
         default_id = SalaryStructure.objects.filter(is_default=True, is_active=True).values_list('id', flat=True).first()
         return str(default_id) if default_id else None
+
+    def to_internal_value(self, data):
+        # Salary is entered as a MONTHLY CTC (Sai Balaji); it is stored as annual = monthly x 12. A request that sends
+        # monthly_ctc (and no annual_ctc) is converted here; annual_ctc alone keeps working for older callers.
+        if hasattr(data, 'get') and data.get('monthly_ctc') not in (None, '') and data.get('annual_ctc') in (None, ''):
+            from decimal import Decimal, InvalidOperation
+            try:
+                monthly = Decimal(str(data.get('monthly_ctc')))
+            except (InvalidOperation, ValueError):
+                raise serializers.ValidationError({'monthly_ctc': ['Monthly CTC must be a number.']})
+            if not monthly.is_finite() or monthly <= 0:
+                raise serializers.ValidationError({'monthly_ctc': ['Monthly CTC must be greater than 0.']})
+            data = {key: data.get(key) for key in data.keys()}
+            data['annual_ctc'] = str((monthly * 12).quantize(Decimal('0.01')))
+        return super().to_internal_value(data)
 
     def validate_annual_ctc(self, value):
         if value is not None and value <= 0:

@@ -29,6 +29,7 @@ import {
   correctionToMyItem, expenseToMyItem, hrHelpToMyItem, leaveToMyItem, toSortableTime, wfhToMyItem,
 } from "../../my-requests/_data";
 import { useT } from "@/hooks/useI18n";
+import { useModules } from "@/hooks/useModules";
 
 const MAX_ROWS = 50;
 
@@ -42,7 +43,8 @@ export default function EssRequestsTab({ isReadOnly = false }: { isReadOnly?: bo
   const [newRequest, setNewRequest] = useState<"choose" | NewRequestKind | null>(null);
 
   const leave = useFetch<PaginatedResponse<LeaveRequest>>(`${API.leave.requests}?page_size=100`);
-  const expenses = useFetch<PaginatedResponse<Expense>>(`${API.expenses.list}?page_size=100`);
+  const { isConfirmedOn: isModuleConfirmedOn } = useModules();   // Settings > Modules: no call to a switched-off module
+  const expenses = useFetch<PaginatedResponse<Expense>>(isModuleConfirmedOn("expenses") ? `${API.expenses.list}?page_size=100` : null);
   const corrections = useFetch<PaginatedResponse<MyCorrectionRequest>>(`${API.attendance.myCorrections}?page_size=100`);
   const wfh = useFetch<PaginatedResponse<WorkFromHomeRequest>>(`${API.workFromHome.requests}?page_size=100`);
   const hrHelp = useFetch<PaginatedResponse<HrHelpRequest>>(`${API.hrHelp.list}?page_size=100&mine=1`);

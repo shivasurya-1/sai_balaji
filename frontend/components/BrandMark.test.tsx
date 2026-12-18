@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ data: null as { company_name: string | null; logo_url: string | null } | null, loading: false }));
 vi.mock("@/hooks/useFetch", () => ({ useFetch: () => ({ data: state.data, loading: state.loading }) }));
 
+import { PRODUCT } from "@/lib/brand";
 import BrandLogo from "./BrandLogo";
 import BrandMark from "./BrandMark";
 
@@ -19,7 +20,7 @@ describe("BrandMark (the top-left corner)", () => {
     expect(logo.getAttribute("src")).toBe("https://files.example/sria.png");
     expect(container.querySelector(".sq")).toBeNull();
     expect(container.querySelector(".airamark-word")?.textContent).toBe("Sai Balaji HRMS");   // the product wordmark beside the company logo
-    expect(container.textContent).toContain("Your AI Resource Assistant");
+    expect(container.textContent).toContain(PRODUCT.tagline);
   });
 
   it("shows the AIRA mark when the company has no logo", () => {

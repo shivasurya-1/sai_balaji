@@ -157,16 +157,24 @@ def salary_advance_type() -> LoanType:
 
 @transaction.atomic
 def create_loan(*, employee, principal: Decimal, disbursement_date, approved_by, loan_type=None, tenure_months=None,
-                monthly_installment=None, notes='', interest_type=None, interest_rate=None, first_due_date=None) -> EmployeeLoan:
-    """Record a loan or salary advance and build its EMI schedule. Give a monthly instalment or a number of months.
-    Interest is the loan type's unless agreed otherwise for this loan; either way it is copied onto the loan."""
+                monthly_installment=None, notes='', interest_type=None, interest_rate=None, first_due_date=None,
+                repayment_mode=None) -> EmployeeLoan:
+    """Record a loan or salary advance. Without a monthly instalment or a number of months it is a flexible loan (no EMI,
+    recovered as entered at each payroll run, services_loan_flexible). With them, an EMI schedule is built; interest is the
+    loan type's unless agreed otherwise for this loan, and either way it is copied onto the loan."""
     loan_type = loan_type or salary_advance_type()
+    if repayment_mode is None:
+        repayment_mode = EmployeeLoan.MODE_SCHEDULE if (tenure_months or monthly_installment) else EmployeeLoan.MODE_FLEXIBLE
     if approved_by is not None and approved_by.pk == employee.pk:
         raise LoanRequestError('You cannot record a loan for yourself. Ask another payroll editor.')
     if principal <= 0:
         raise LoanRequestError('The amount must be more than zero.')
     if loan_type.max_amount and principal > loan_type.max_amount:
         raise LoanRequestError(f'{loan_type.name} is limited to {loan_type.max_amount}.')
+    if repayment_mode == EmployeeLoan.MODE_FLEXIBLE:
+        from apps.payroll.services_loan_flexible import create_flexible_loan
+        return create_flexible_loan(employee=employee, loan_type=loan_type, principal=principal,
+                                    disbursement_date=disbursement_date, approved_by=approved_by, notes=notes)
     if monthly_installment is not None and monthly_installment <= 0:
         raise LoanRequestError('The monthly instalment must be more than zero.')
     if not monthly_installment and (not tenure_months or tenure_months < 1):
@@ -194,13 +202,17 @@ def create_loan(*, employee, principal: Decimal, disbursement_date, approved_by,
     return loan
 
 
+FLEXIBLE = EmployeeLoan.MODE_FLEXIBLE
+
+
 def due_emis_for_cycle(employee_ids, cycle) -> dict:
-    """employee id -> pending instalments due by the cycle's end that no other open cycle has already taken."""
+    """employee id -> pending instalments due by the cycle's end that no other open cycle has already taken. A flexible
+    loan's recovery is taken only on the payroll it was entered for."""
     rows = (
         LoanEmiSchedule.objects
         .filter(loan__employee_id__in=employee_ids, loan__status=EmployeeLoan.STATUS_ACTIVE,
                 status=LoanEmiSchedule.STATUS_PENDING, due_date__lte=cycle.cycle_end)
-        .filter(Q(deducted_in_cycle__isnull=True) | Q(deducted_in_cycle=cycle))
+        .filter(Q(deducted_in_cycle=cycle) | Q(deducted_in_cycle__isnull=True, loan__repayment_mode=EmployeeLoan.MODE_SCHEDULE))
         .select_related('loan')
         .order_by('due_date', 'installment_number')
     )
@@ -211,11 +223,14 @@ def due_emis_for_cycle(employee_ids, cycle) -> dict:
 
 
 def reserve_cycle_emis(cycle, employee_ids, rows_by_employee: dict) -> None:
-    """Tie the instalments shown on these employees' payslips to the cycle (replacing any earlier processing run)."""
-    LoanEmiSchedule.objects.filter(
-        deducted_in_cycle=cycle, status=LoanEmiSchedule.STATUS_PENDING, loan__employee_id__in=employee_ids,
-    ).update(deducted_in_cycle=None)
+    """Tie the instalments shown on these employees' payslips to the cycle (replacing any earlier processing run). A flexible
+    loan's recovery stays with its cycle across recomputes; it is dropped only for an employee no longer on the payroll."""
     row_ids = [row.id for employee_id in employee_ids for row in rows_by_employee.get(employee_id, [])]
+    earlier = LoanEmiSchedule.objects.filter(
+        deducted_in_cycle=cycle, status=LoanEmiSchedule.STATUS_PENDING, loan__employee_id__in=employee_ids,
+    )
+    earlier.filter(loan__repayment_mode=FLEXIBLE).exclude(id__in=row_ids).delete()
+    earlier.exclude(loan__repayment_mode=FLEXIBLE).update(deducted_in_cycle=None)
     if row_ids:
         LoanEmiSchedule.objects.filter(id__in=row_ids).update(deducted_in_cycle=cycle)
 
@@ -231,10 +246,11 @@ def settle_cycle_emis(cycle) -> int:
 
 
 def release_cycle_emis(cycle) -> int:
-    """The cycle was cancelled: its instalments go back to waiting for the next cycle."""
-    return LoanEmiSchedule.objects.filter(
-        deducted_in_cycle=cycle, status=LoanEmiSchedule.STATUS_PENDING,
-    ).update(deducted_in_cycle=None)
+    """The cycle was cancelled: its instalments go back to waiting for the next cycle. Recoveries entered for flexible loans
+    on it are dropped (nothing was recovered; the next payroll gets its own entry)."""
+    rows = LoanEmiSchedule.objects.filter(deducted_in_cycle=cycle, status=LoanEmiSchedule.STATUS_PENDING)
+    dropped, _ = rows.filter(loan__repayment_mode=FLEXIBLE).delete()
+    return dropped + rows.exclude(loan__repayment_mode=FLEXIBLE).update(deducted_in_cycle=None)
 
 
 @transaction.atomic
@@ -242,6 +258,8 @@ def postpone_emi(schedule_row: LoanEmiSchedule) -> LoanEmiSchedule:
     """Leave this instalment out of the coming payroll; the schedule runs on at the end until the balance is recovered.
     Returns the new last instalment."""
     loan = EmployeeLoan.objects.select_for_update().get(pk=schedule_row.loan_id)
+    if loan.is_flexible:
+        raise LoanRequestError('This loan has no monthly plan. Enter what is recovered in the payroll run instead.')
     skip_or_defer_emi(schedule_row, defer=True)
     rebuild_schedule(loan, after=schedule_row)
     return loan.emi_schedule.order_by('installment_number').last()

@@ -25,6 +25,13 @@ def _seat_permission_rows(user):
     )
 
 
+def _in_switched_off_module(codename: str) -> bool:
+    from apps.platform_core.services_modules import module_of_permission, switched_off
+
+    module = module_of_permission(codename)
+    return module is not None and module in switched_off()
+
+
 def has_perm(user, codename: str, *, full_access_bypass: bool = True) -> bool:
     """
     True if the user holds `codename` through the POSITION they hold today, a permission granted to them
@@ -37,6 +44,8 @@ def has_perm(user, codename: str, *, full_access_bypass: bool = True) -> bool:
     """
     if not user:
         return False
+    if _in_switched_off_module(codename):
+        return False   # a module switched off in Settings > Modules grants nothing, not even to a superuser
     # Superuser bypass checked BEFORE anything else — a superuser account
     # with no Role and no position must still pass.
     if getattr(user, 'is_superuser', False) and full_access_bypass:
@@ -66,9 +75,10 @@ def effective_permission_codenames(user) -> list[str]:
     """
     if not user:
         return []
+    from apps.platform_core.services_modules import drop_switched_off
     if getattr(user, 'is_superuser', False):
         from apps.accounts.models import Permission
-        return list(Permission.objects.values_list('codename', flat=True))
+        return drop_switched_off(Permission.objects.values_list('codename', flat=True))
     codenames = set()
     if not _is_saved_user(user):
         return sorted(codenames)
@@ -76,7 +86,7 @@ def effective_permission_codenames(user) -> list[str]:
     codenames.update(user.extra_permissions.values_list('permission__codename', flat=True))
     from core.access import baseline_codenames
     codenames.update(baseline_codenames())
-    return sorted(codenames)
+    return sorted(drop_switched_off(codenames))
 
 
 class RequiresSecureTransport(BasePermission):

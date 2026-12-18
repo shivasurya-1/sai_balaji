@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/formatDate";
 import ConfirmModal from "@/components/ConfirmModal";
 import type { EmployeePayslip, PayrollCycle } from "@/types/payroll";
 import BackButton from "@/components/shared/BackButton";
+import SalaryStatementDownload from "./SalaryStatementDownload";
 
 interface Props {
   cycleId: string;
@@ -180,6 +181,8 @@ export default function PayslipsStep({ cycleId, onNext, onBack }: Props) {
             )}
           </div>
         )}
+
+        {payslips.length > 0 && <SalaryStatementDownload cycleId={cycleId} isLocked={cycleDispatched} />}
 
         <div style={{ padding: "16px 20px", borderTop: "1px solid var(--outline-v)", display: "flex", justifyContent: "flex-end", gap: 10 }}>
           <BackButton onClick={onBack} />

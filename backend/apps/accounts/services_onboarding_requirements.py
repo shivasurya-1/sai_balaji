@@ -87,6 +87,7 @@ def missing_hire_ctc(draft: dict, employment_type: str = '') -> list[str]:
 
     if category_for(employment_type) == CATEGORY_TEMPORARY:
         return []
-    if draft.get('annual_ctc') in (None, '') and OnboardingRequirementSettings.get().annual_ctc_required:
-        return ['Annual fixed CTC']
+    has_ctc = draft.get('monthly_ctc') not in (None, '') or draft.get('annual_ctc') not in (None, '')
+    if not has_ctc and OnboardingRequirementSettings.get().annual_ctc_required:
+        return ['Monthly CTC']
     return []

@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from core.pagination import paginate, paginated_data
 from core.permissions import HasCompletedOnboarding
+from apps.platform_core.services_modules import queryset_if_on
 from core.responses import error, success
 from apps.dashboard.views.overview import _is_system_admin, _is_hr_or_admin
 
@@ -431,7 +432,7 @@ class EmployeeRecentRequestsView(APIView):
                 },
             }))
 
-        for ex in Expense.objects.filter(employee=employee).order_by('-created_at', '-id'):
+        for ex in queryset_if_on('expenses', Expense.objects.all()).filter(employee=employee).order_by('-created_at', '-id'):
             recent.append(((ex.created_at, ex.id), {
                 'request_type': 'expense',
                 'title':        ex.title,

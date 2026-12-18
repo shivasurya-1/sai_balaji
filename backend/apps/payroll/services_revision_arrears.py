@@ -20,6 +20,7 @@ Arrears are paid as an earning; like every ARREAR adjustment today, the engine d
 from __future__ import annotations
 
 import logging
+from apps.payroll.services_pay_periods import pay_month
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from types import SimpleNamespace
@@ -71,7 +72,7 @@ def _full_gross(config, payslip, inputs, is_disabled: bool) -> Decimal:
     from apps.payroll.engine.legacy import _compute_employee_payslip
     result = _compute_employee_payslip(
         config, inputs.components, inputs.branch_config, inputs.statutory, [], payslip.salary_structure,
-        lop_days=ZERO, total_working_days=payslip.total_working_days or 26, cycle_month=payslip.cycle.cycle_start.month,
+        lop_days=ZERO, total_working_days=payslip.total_working_days or 26, cycle_month=pay_month(payslip.cycle).month,
         is_metro=inputs.is_metro, deduct_income_tax=False, pf_fallback=inputs.pf_fallback, is_disabled=is_disabled,
     )
     return Decimal(result['gross_earnings'])
@@ -99,9 +100,7 @@ def _month_difference(employee, payslip, new_ctc: Decimal, effective_from: date)
     corrected_gross = _full_gross(new_config, payslip, inputs, is_disabled) * factor
     working_days = Decimal(payslip.total_working_days or 0)
     lop_days = Decimal(payslip.lop_days or 0)
-    ctc_mode = bool(getattr(payslip.salary_structure, 'ctc_includes_employer_pf', False))
-    lop_base = (new_ctc / 12) * factor if ctc_mode else corrected_gross
-    corrected_lop = (lop_base / working_days) * lop_days if working_days else ZERO
+    corrected_lop = (corrected_gross / working_days) * lop_days if working_days else ZERO
     paid_earned = Decimal(payslip.gross_earnings) - Decimal(payslip.lop_deduction)
     share = _month_share(effective_from, payslip.cycle)
     difference = ((corrected_gross - corrected_lop) - paid_earned) * share

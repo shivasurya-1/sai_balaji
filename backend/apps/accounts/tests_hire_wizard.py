@@ -131,7 +131,8 @@ class HireWizardTestCase(TestCase):
                 {'document_type': key, 'file': _png_file(f'{key}.png', _VALID_PNG + key.encode() + b'\x00' * 10)},
                 format='multipart',
             )
-            self.assertEqual(resp.status_code, 201, resp.data)
+            # 200 = the same file was already stored (an idempotent retry, e.g. a test that completes the hire twice).
+            self.assertIn(resp.status_code, (200, 201), resp.data)
 
 
 class Stage1CreateTests(HireWizardTestCase):
@@ -213,8 +214,9 @@ class DocumentUploadTests(HireWizardTestCase):
         self.assertEqual(resp.status_code, 201, resp.data)
         self.assertEqual(HireActionDocument.objects.filter(hire_action=self.action).count(), 1)
 
-    def test_upload_rejects_file_below_minimum_size(self):
-        tiny = SimpleUploadedFile('tiny.png', b'\x89PNG\r\n\x1a\n' + b'x' * 10, content_type='image/png')
+    def test_upload_rejects_empty_file(self):
+        # There is deliberately no minimum size (small genuine scans were refused); only an empty file is rejected.
+        tiny = SimpleUploadedFile('tiny.png', b'', content_type='image/png')
         resp = self.client.post(
             reverse('hire-action-document-list', args=[self.action.id]),
             {'document_type': 'pan_card', 'file': tiny}, format='multipart',
@@ -434,7 +436,7 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn('pan card', resp.data['message'].lower())
 
-    def test_hire_completes_with_only_the_five_required_documents(self):
+    def test_hire_completes_with_only_the_six_required_documents(self):
         """Cancelled Cheque and Signed Offer Letter are optional (migrations 0219 and 0222): the hire must not be refused
         for lacking them, and the message for a missing required one must not ask for them."""
         from apps.accounts.models import EmployeeDocument
@@ -444,7 +446,8 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
         # documents are what show which ones the hire went through with.
         stored = set(EmployeeDocument.objects.filter(user_id=resp.data['data']['created_employee']).values_list('document_type', flat=True))
         self.assertEqual(
-            stored, {'pan_card', 'aadhaar_card', 'tenth_certificate', 'twelfth_certificate', 'degree_certificate'},
+            stored,
+            {'pan_card', 'aadhaar_card', 'tenth_certificate', 'twelfth_certificate', 'degree_certificate', 'bank_passbook'},
         )
         self.assertNotIn('cancelled_cheque', stored)
         self.assertNotIn('signed_offer_letter', stored)
@@ -517,10 +520,10 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
         self.assertEqual(resp.status_code, 201, resp.data)
 
     def test_blank_ctc_blocks_hire_while_settings_require_it(self):
-        # Default: Settings → Onboarding fields → Employment has "Annual fixed CTC" Required.
+        # Default: Settings → Onboarding fields → Employment has the CTC Required.
         resp = self._complete_with({'annual_ctc': ''})
         self.assertEqual(resp.status_code, 400)
-        self.assertIn('Annual fixed CTC', resp.data['message'])
+        self.assertIn('Monthly CTC', resp.data['message'])
 
     def test_blank_ctc_is_allowed_once_settings_make_it_optional(self):
         from apps.accounts.models import OnboardingRequirementSettings
@@ -545,6 +548,21 @@ class HireCompletionRequiredFieldTests(HireWizardTestCase):
         self.assertEqual(resp.status_code, 201, resp.data)
         config = EmployeeSalaryConfig.objects.get(employee_id=resp.data['data']['created_employee'])
         self.assertEqual(config.annual_ctc, 600000)
+
+    def test_monthly_ctc_and_pf_esi_choices_create_the_salary_config(self):
+        # The wizard collects a MONTHLY CTC plus the same PF/ESI choices as Salary Setup; it is stored as monthly x 12.
+        from apps.payroll.models import EmployeeSalaryConfig
+        resp = self._complete_with({'annual_ctc': '', 'monthly_ctc': '15000', 'pf_mode': 'employee_actual',
+                                    'esi_mode': 'not_applicable'})
+        self.assertEqual(resp.status_code, 201, resp.data)
+        config = EmployeeSalaryConfig.objects.get(employee_id=resp.data['data']['created_employee'])
+        self.assertEqual((config.annual_ctc, config.monthly_ctc), (180000, 15000))
+        self.assertEqual((config.pf_mode, config.esi_mode), ('employee_actual', 'not_applicable'))
+
+    def test_zero_monthly_ctc_blocks_hire(self):
+        resp = self._complete_with({'annual_ctc': '', 'monthly_ctc': '0'})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('Monthly CTC', resp.data['message'])
 
     def test_nominee_shares_over_100_percent_blocks_hire(self):
         resp = self._complete_with({

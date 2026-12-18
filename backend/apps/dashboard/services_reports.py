@@ -301,6 +301,10 @@ def can_access_report(user, spec: ReportSpec) -> bool:
     opens them (user decision 7 Dec 2026). Loan balances are for Admin only, like the Loans & Advances screen."""
     if spec.key == 'loan_balances':
         return is_loan_admin(user)
+    if spec.key.startswith('timesheet'):
+        from apps.platform_core.services_modules import is_on
+        if not is_on('timesheets'):   # Settings > Modules
+            return False
     if has_perm(user, spec.permission):
         return True
     if not has_perm(user, 'reports.view'):

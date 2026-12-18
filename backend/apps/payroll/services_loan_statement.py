@@ -3,9 +3,15 @@ payroll, and months the employee did not pay. The screen, the Excel and the PDF 
 from decimal import Decimal
 
 from apps.payroll.models import EmployeeLoan, LoanEmiSchedule, LoanPayment
+from apps.payroll.services_pay_periods import pay_month
 
 ZERO = Decimal('0.00')
 NO_MONEY = {'given': ZERO, 'paid': ZERO, 'principal': ZERO, 'interest': ZERO}
+
+
+def pay_month_label(cycle) -> str:
+    """'Dec 2026' for the payroll that pays December."""
+    return f'{pay_month(cycle):%b %Y}' if cycle else ''
 
 
 def _missed(row: LoanEmiSchedule) -> bool:
@@ -24,6 +30,9 @@ def loan_totals(loan: EmployeeLoan) -> dict:
     outside = sum((payment.amount for payment in payments), ZERO)
     left = sum((row.emi_amount for row in waiting), ZERO)
     interest = sum((row.interest_component for row in [*deducted, *waiting]), ZERO) + sum((p.interest_component for p in payments), ZERO)
+    if loan.is_flexible:
+        # No plan: what is left is the balance; recoveries entered on a payroll not paid yet are not counted as paid.
+        left, waiting = (loan.outstanding_balance if is_active else ZERO), []
     return {
         'payable': through_payroll + outside + left, 'paid': through_payroll + outside, 'left': left, 'interest': interest,
         'paid_through_payroll': through_payroll, 'paid_outside': outside,
@@ -38,7 +47,10 @@ def _deduction(row: LoanEmiSchedule) -> dict:
     cycle = row.deducted_in_cycle
     when = (cycle.paid_at.date() if cycle.paid_at else cycle.pay_date) if cycle else row.due_date
     is_changed = row.original_amount is not None and row.original_amount != row.emi_amount
-    return {**NO_MONEY, 'id': str(row.id), 'date': when, 'kind': 'payroll', 'title': f'Payroll deduction, instalment {row.installment_number}',
+    title = f'Payroll deduction, instalment {row.installment_number}'
+    if row.loan.is_flexible:
+        title = f'Recovered in payroll, {pay_month_label(cycle) or f"{row.due_date:%b %Y}"} pay'
+    return {**NO_MONEY, 'id': str(row.id), 'date': when, 'kind': 'payroll', 'title': title,
             'detail': f'Changed from {row.original_amount}' + (f': {row.change_note}' if row.change_note else '') if is_changed else '',
             'paid': row.emi_amount, 'principal': row.principal_component, 'interest': row.interest_component}
 

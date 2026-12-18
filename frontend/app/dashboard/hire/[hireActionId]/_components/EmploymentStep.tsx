@@ -9,6 +9,11 @@ import { rowsOf } from "@/lib/listResponse";
 import SearchableSelect from "@/components/SearchableSelect";
 import { useT } from "@/hooks/useI18n";
 import ProbationRuleField from "@/components/ProbationRuleField";
+import SalaryFields from "@/components/payroll/SalaryFields";
+import SalaryPreviewBox from "@/components/payroll/SalaryPreviewBox";
+import { useSalaryPreview } from "@/hooks/useSalaryPreview";
+import { salaryDraftFromFields, salaryFieldsFromDraft } from "@/lib/salaryFields";
+import type { EsiMode, PfMode } from "@/types/salarySetup";
 
 export interface EmploymentDraft {
   employment_type: string;
@@ -26,7 +31,10 @@ export interface EmploymentDraft {
   weekly_off_policy: string;
   working_hours_policy: string;
   salary_structure: string;
-  annual_ctc: string;
+  /** Salary is entered as a MONTHLY CTC; the hire stores it as monthly x 12. */
+  monthly_ctc: string;
+  pf_mode: PfMode;
+  esi_mode: EsiMode;
   pay_group: string;
   attendance_scheme: string;
   // Edit record only: the Hire wizard takes these from the hire action instead.
@@ -37,7 +45,7 @@ export interface EmploymentDraft {
 export const EMPTY_EMPLOYMENT: EmploymentDraft = {
   employment_type: "", work_email: "", branch: "", reporting_manager_id: "", dotted_line_manager_id: "",
   work_location: "", work_mode: "", probation_period_months: "", notice_period_days: "",
-  weekly_off_policy: "", working_hours_policy: "", salary_structure: "", annual_ctc: "",
+  weekly_off_policy: "", working_hours_policy: "", salary_structure: "", monthly_ctc: "", pf_mode: "branch", esi_mode: "state",
   pay_group: "monthly", attendance_scheme: "standard",
 };
 
@@ -81,7 +89,7 @@ interface Props {
   approverSection?: ReactNode;
   /** Messages for fields that failed the step's checks, by field key (the Hire wizard). */
   errors?: Record<string, string>;
-  /** Settings → Onboarding fields → Employment: Annual fixed CTC is required (shows the red asterisk). */
+  /** Settings → Onboarding fields → Employment: the CTC is required (shows the asterisk). */
   ctcRequired?: boolean;
   /** The hire's joining date (the hire action's effective date), used to show when probation ends. */
   dateOfJoining?: string;
@@ -98,6 +106,7 @@ export default function EmploymentStep({
   const [weeklyPolicies, setWeeklyPolicies] = useState<{ id: string; name: string }[]>([]);
   const [shiftPolicies, setShiftPolicies] = useState<{ id: string; name: string }[]>([]);
   const [structures, setStructures] = useState<SalaryStructureOption[]>([]);
+  const salaryPreview = useSalaryPreview(salaryFieldsFromDraft(value), { branchName: value.branch, employmentType: value.employment_type });
 
   useEffect(() => {
     if (employmentLookupsCache && employmentLookupsCache.expiresAt > Date.now()) {
@@ -289,18 +298,11 @@ export default function EmploymentStep({
 
       <div className="divider" />
       <div className="sechead">{t("COMPENSATION")}</div>
-      <div className="g3">
-        <div className="f">
-          <label>{t("Salary structure")}</label>
-          <SearchableSelect value={value.salary_structure} onChange={v => set("salary_structure", v)}
-            placeholder={t("None yet")} options={structures.map(s => ({ value: s.id, label: s.name }))} />
-        </div>
-        <div {...mark("annual_ctc")}>
-          <label>{t("Annual fixed CTC (₹)")} {ctcRequired && <span className="req">*</span>} <span className="tag">{t("HR")}</span></label>
-          <input type="number" value={value.annual_ctc} onChange={e => set("annual_ctc", e.target.value)} placeholder={t("e.g. 800000")} className="finput" />
-          <FieldError message={errors.annual_ctc} />
-        </div>
+      <div className="hw-field" data-hw-field="monthly_ctc" data-hw-invalid={errors.monthly_ctc ? "true" : undefined}>
+        <SalaryFields value={salaryFieldsFromDraft(value)} onChange={fields => onChange({ ...value, ...salaryDraftFromFields(fields) })}
+          structures={structures} isCtcRequired={ctcRequired} ctcError={errors.monthly_ctc} />
       </div>
+      <SalaryPreviewBox state={salaryPreview} />
     </div>
   );
 }

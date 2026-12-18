@@ -42,7 +42,8 @@ class HireDuplicateTests(TestCase):
         response = self._patch(draft, {'email': 'Already.Here@test.com'})
         self.assertEqual(response.status_code, 200, response.json())
         self.assertEqual(response.json()['data']['warnings'], [
-            {'field': 'email', 'severity': 'error', 'message': 'This email already belongs to EMPDUP001 (active).'},
+            {'field': 'email', 'severity': 'error', 'message': 'This email already belongs to EMPDUP001 (active). '
+             'Enter a different email, or open that record if it is the same person.'},
         ])
         draft.refresh_from_db()
         self.assertEqual(draft.draft_data['email'], 'Already.Here@test.com')
@@ -52,7 +53,8 @@ class HireDuplicateTests(TestCase):
         response = self._patch(draft, {'phone': '9876543210'})
         self.assertEqual(response.status_code, 200, response.json())
         self.assertEqual(response.json()['data']['warnings'], [
-            {'field': 'phone', 'severity': 'error', 'message': 'This mobile number already belongs to EMPDUP001 (active).'},
+            {'field': 'phone', 'severity': 'error', 'message': 'This mobile number already belongs to EMPDUP001 (active). '
+             'Enter a different mobile number, or open that record if it is the same person.'},
         ])
         draft.refresh_from_db()
         self.assertEqual(draft.draft_data['phone'], '9876543210')
@@ -78,11 +80,23 @@ class HireDuplicateTests(TestCase):
         self.assertEqual(self._patch(mine, {'email': 'twice@test.com'}).status_code, 200)  # saving the same draft again
         flagged = self._patch(other, {'email': 'twice@test.com'})
         self.assertEqual(flagged.status_code, 200, flagged.json())
-        self.assertEqual(flagged.json()['data']['warnings'], [
-            {'field': 'email', 'severity': 'error', 'message': 'Another open hire draft already uses this email.'},
-        ])
+        warning = flagged.json()['data']['warnings'][0]
+        self.assertEqual((warning['field'], warning['severity']), ('email', 'error'))
+        self.assertIn('Another open hire draft already uses this email: your draft for', warning['message'])
+        self.assertIn('Finish or discard it from Drafts', warning['message'])
         # ...and the first draft, which now sees the other one, is not locked out either
         self.assertEqual(self._patch(mine, {'email': 'twice@test.com', 'first_name': 'Still'}).status_code, 200)
+
+    def test_a_colleagues_draft_is_named_by_who_started_it_not_by_the_candidate(self):
+        colleague = make_user('colleague@test.com', full_name='Kavya Nair')
+        theirs = self._draft()
+        HireAction.objects.filter(pk=theirs.pk).update(
+            created_by=colleague, draft_data={'first_name': 'Secret', 'last_name': 'Person', 'phone': '9123456789'},
+        )
+        message = self._patch(self._draft(), {'phone': '9123456789'}).json()['data']['warnings'][0]['message']
+        self.assertIn('a draft started by Kavya Nair on', message)
+        self.assertIn('Ask them to finish or discard it', message)
+        self.assertNotIn('Secret', message)
 
     def test_completion_checks_again_on_the_server(self):
         draft = self._draft()

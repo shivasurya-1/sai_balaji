@@ -3,11 +3,9 @@
 import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
 import { useFetch } from "@/hooks/useFetch";
-import { usePermission } from "@/hooks/usePermission";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import type { PayrollSettings } from "@/types/payroll";
-import { DEFAULT_VISIBLE_PAY_LINE_CODES, PAY_BREAKUP_LINE_GROUPS } from "@/lib/payBreakup";
 import SalaryStructuresTab from "./_components/SalaryStructuresTab";
 import StatutoryConfigTab from "./_components/StatutoryConfigTab";
 import BranchConfigTab from "./_components/BranchConfigTab";
@@ -32,7 +30,6 @@ export default function PayrollConfigPage() {
   const [tab,   setTab]   = useState<TabId>("run");
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<{ text: string; isError: boolean } | null>(null);
-  const canEditPayroll = usePermission("payroll.edit");
 
   const { data: settings, loading, refetch } = useFetch<PayrollSettings>(API.payroll.settings);
 
@@ -41,14 +38,6 @@ export default function PayrollConfigPage() {
 
   function set<K extends keyof PayrollSettings>(key: K, value: PayrollSettings[K]) {
     setForm(prev => ({ ...prev, [key]: value }));
-  }
-
-  function togglePayLineVisibility(code: string, isVisible: boolean) {
-    const visibleLines = draft.basic_pay_visible_lines ?? [...DEFAULT_VISIBLE_PAY_LINE_CODES];
-    set(
-      "basic_pay_visible_lines",
-      isVisible ? visibleLines.filter(lineCode => lineCode !== code) : [...visibleLines, code],
-    );
   }
 
   async function saveSettings() {
@@ -134,7 +123,14 @@ export default function PayrollConfigPage() {
               {/* Cycle dates */}
               <div className="px-5 py-5 border-b border-[var(--outline-v)]">
                 <div className="text-[12px] font-bold uppercase tracking-wider mb-3" style={{ color: "var(--on-variant)" }}>{t("Salary Cycle")}</div>
+                {draft.period_lead_days != null && (
+                  <div className="alert alert-info text-[12px] mb-3">
+                    <i className="ti ti-info-circle" />
+                    <span>{t("Employee pay periods run back to back, each as long as the month being paid (set under Pay calculation below).")}</span>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {draft.period_lead_days == null && (<>
                   <div>
                     <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Cycle Start Day")}</label>
                     <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Day of month the cycle begins")}</div>
@@ -157,6 +153,7 @@ export default function PayrollConfigPage() {
                       className="w-full rounded-lg border border-[var(--outline-v)] text-sm px-3 py-2 text-[var(--on-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-c)]"
                     />
                   </div>
+                  </>)}
                   <div>
                     <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Pay Day")}</label>
                     <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Day salary is credited to employees")}</div>
@@ -177,23 +174,24 @@ export default function PayrollConfigPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Attendance Approval Levels")}</label>
-                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Who must approve attendance before payroll can run")}</div>
+                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{draft.approval_levels === "HR" ? t("No manager sign-off and no notifications: HR checks and corrects attendance inside the payroll run before computing pay") : t("Who must approve attendance before payroll can run")}</div>
                     <div className="flex gap-2">
-                      {(["L1", "L1_L2"] as const).map(level => (
+                      {(["HR", "L1", "L1_L2"] as const).map(level => (
                         <button
                           key={level}
                           onClick={() => set("approval_levels", level)}
-                          className={`flex-1 py-2 rounded-lg text-[12px] font-semibold border transition-all ${
-                            draft.approval_levels === level
-                              ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-                              : "border-[var(--outline-v)] text-[var(--on-variant)] hover:border-[var(--primary-c)]"
-                          }`}
+                          aria-pressed={draft.approval_levels === level}
+                          className="flex-1 py-2 rounded-lg text-[12px] font-semibold transition-all"
+                          style={draft.approval_levels === level
+                            ? { background: "var(--primary)", color: "#fff", border: "1px solid var(--primary)" }
+                            : { background: "transparent", color: "var(--on-variant)", border: "1px solid var(--outline-v)" }}
                         >
-                          {level === "L1" ? t("Manager only (L1)") : t("Manager + HR (L1 + L2)")}
+                          {level === "HR" ? t("HR only") : level === "L1" ? t("Manager only (L1)") : t("Manager + HR (L1 + L2)")}
                         </button>
                       ))}
                     </div>
                   </div>
+                  {draft.payslip_access === "direct" && (
                   <div>
                     <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Employee Query Window (hours)")}</label>
                     <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("How long employees have to raise payslip queries")}</div>
@@ -205,9 +203,11 @@ export default function PayrollConfigPage() {
                       className="w-full rounded-lg border border-[var(--outline-v)] text-sm px-3 py-2 text-[var(--on-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-c)]"
                     />
                   </div>
+                  )}
+                  {draft.pay_day_basis !== "calendar_days" && (
                   <div>
                     <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Default Working Days per Month")}</label>
-                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("Used for a payslip when there is no attendance for the cycle yet")}</div>
+                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{t("With working-day pay, used for an employee who has no attendance records in the period")}</div>
                     <input
                       type="number"
                       min={1} max={31}
@@ -216,50 +216,13 @@ export default function PayrollConfigPage() {
                       className="w-full rounded-lg border border-[var(--outline-v)] text-sm px-3 py-2 text-[var(--on-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--primary-c)]"
                     />
                   </div>
+                  )}
                 </div>
               </div>
 
               <PayDaysSection draft={draft} onChange={set} />
 
               <EpfStatutoryRatesSection draft={draft} onChange={set} />
-
-              {/* Basic Pay editor visibility */}
-              <div className="px-5 py-5 border-b border-[var(--outline-v)]">
-                <div className="text-[12px] font-bold uppercase tracking-wider mb-1" style={{ color: "var(--on-variant)" }}>
-                  {t("Basic Pay Editor Fields")}
-                </div>
-                <p className="text-[11px] mb-4" style={{ color: "var(--outline)" }}>
-                  {t("Choose which rows appear in the employee Basic Pay editor. Hiding a row changes visibility only; it remains included in calculations and existing pay records.")}
-                </p>
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                  {PAY_BREAKUP_LINE_GROUPS.map(group => (
-                    <fieldset key={group.label} className="rounded-xl border border-[var(--outline-v)] p-4">
-                      <legend className="px-1 text-[11px] font-semibold" style={{ color: "var(--on-bg)" }}>{t(group.label)}</legend>
-                      <div className="flex flex-col gap-3">
-                        {group.lines.map(line => {
-                          const visibleLines = draft.basic_pay_visible_lines ?? DEFAULT_VISIBLE_PAY_LINE_CODES;
-                          return (
-                            <label key={line.code} className="flex items-center gap-2 text-[12px] cursor-pointer" style={{ color: "var(--on-bg)" }}>
-                              <input
-                                type="checkbox"
-                                checked={visibleLines.includes(line.code)}
-                                disabled={!canEditPayroll}
-                                onChange={event => togglePayLineVisibility(line.code, event.target.checked)}
-                              />
-                              <span>{t(line.name)}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-                  ))}
-                </div>
-                {!canEditPayroll && (
-                  <p className="text-[11px] mt-3" style={{ color: "var(--outline)" }}>
-                    {t("You need payroll edit permission to change which fields are visible.")}
-                  </p>
-                )}
-              </div>
 
               {/* Optional components */}
               <div className="px-5 py-5">

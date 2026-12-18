@@ -8,6 +8,7 @@ vi.mock("@/hooks/useCurrentUser", () => ({ useCurrentUser: () => ({ is_superuser
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("@/hooks/useFetch", () => ({ useFetch: () => ({ data: { access_seats: 5, audit_events_30d: 102 }, loading: false, error: null, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useModules", () => ({ useModules: () => ({ isOn: () => true }) }));
 vi.mock("@/lib/api/endpoints", () => ({ API: { dashboard: { settingsOverview: "/dashboard/settings-overview/" } } }));
 
 import SettingsPage from "./page";

@@ -17,6 +17,10 @@ export interface LeaveRules {
   sunday_full_day_start: string;
   sunday_full_day_end: string;
   biometric_retention_days: number;
+  /** Confirm employees automatically the day after probation ends (no manual confirmation). */
+  auto_confirm_after_probation: boolean;
+  /** Every leave day a worker takes is loss of pay, whatever the leave type. */
+  worker_leave_unpaid: boolean;
   updated_at: string;
   can_edit: boolean;
 }

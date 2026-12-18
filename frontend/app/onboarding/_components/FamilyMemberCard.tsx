@@ -6,7 +6,8 @@
 import { useId } from "react";
 import DateInput from "@/components/shared/DateInput";
 import { useT } from "@/hooks/useI18n";
-import { BLOOD_GROUPS, RELATIONSHIPS, RELATIONSHIP_LABELS, type FamilyEntry } from "./familyNominationTypes";
+import FamilyIdentityFields from "./FamilyIdentityFields";
+import { BLOOD_GROUPS, RELATIONSHIPS, RELATIONSHIP_LABELS, type FamilyEntry, type FamilyFiles } from "./familyNominationTypes";
 import { ageInYears, initialsOf } from "./nominationRules";
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
   isNominee: boolean;
   /** A short warning for the card, for example that another father is already listed. */
   roleNote: string | null;
+  /** Where the Aadhaar card goes; without it the upload is not offered. */
+  files?: FamilyFiles;
   onToggle: () => void;
   onChange: (field: keyof FamilyEntry, value: string | boolean) => void;
   onRemove: () => void;
@@ -23,7 +26,7 @@ interface Props {
 
 const TAG: React.CSSProperties = { fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: "var(--surface-2, #f3f4f6)", color: "var(--ink-2, #374151)" };
 
-export default function FamilyMemberCard({ entry, isOpen, isNominee, roleNote, onToggle, onChange, onRemove }: Props) {
+export default function FamilyMemberCard({ entry, isOpen, isNominee, roleNote, files, onToggle, onChange, onRemove }: Props) {
   const t = useT();
   const uid = useId();
   const name = entry.name.trim();
@@ -91,6 +94,7 @@ export default function FamilyMemberCard({ entry, isOpen, isNominee, roleNote, o
               {BLOOD_GROUPS.map(group => <option key={group} value={group}>{group}</option>)}
             </select>
           </div>
+          <FamilyIdentityFields entry={entry} files={files} onChange={onChange} />
           {/* A full-width row of its own, not a loose checkbox beside Blood group: the same Yes / No control the address uses. */}
           <div className="togline compact" style={{ gridColumn: "1 / -1" }}>
             <span id={field("dependent")}>{t("Dependent on the employee")}</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useFetch } from "@/hooks/useFetch";
 import { useT } from "@/hooks/useI18n";
 import { usePermission } from "@/hooks/usePermission";
@@ -10,6 +10,9 @@ import ConfirmModal from "@/components/ConfirmModal";
 import type { EligibleEmployee, EmployeePayslip, ProcessPayrollResult } from "@/types/payroll";
 import BackButton from "@/components/shared/BackButton";
 import CycleLoanRecoveriesCard from "@/components/loans/CycleLoanRecoveriesCard";
+import FlexibleRecoveryCard from "@/components/loans/FlexibleRecoveryCard";
+import { payslipFigures } from "@/lib/payslipFigures";
+import EarningsBreakdownTable from "./EarningsBreakdownTable";
 
 interface Props {
   cycleId: string;
@@ -20,7 +23,7 @@ interface Props {
 interface PagedResponse<T> { results: T[]; count: number; }
 
 const fmt = (n: number | string) =>
-  `₹${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 0 })}`;
+  `₹${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Props) {
   const t = useT();
@@ -28,7 +31,6 @@ export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Prop
   const [processing, setProcessing] = useState(false);
   const [processed, setProcessed]   = useState(false);
   const [processErr, setProcessErr] = useState<string | null>(null);
-  const [expanded, setExpanded]     = useState<string | null>(null);
   const [skipped, setSkipped]       = useState<string[]>([]);
   const [showRecomputeConfirm, setShowRecomputeConfirm] = useState(false);
 
@@ -99,8 +101,10 @@ export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Prop
     }
   }
 
-  const totalGross = payslips.reduce((s, p) => s + Number(p.gross_earnings), 0);
-  const totalDed   = payslips.reduce((s, p) => s + Number(p.total_deductions), 0);
+  // This month's (earned) gross after loss of pay, and what is taken off it, so gross - deductions = net payable.
+  const figures    = payslips.map(payslipFigures);
+  const totalGross = figures.reduce((s, f) => s + f.earnedGross, 0);
+  const totalDed   = figures.reduce((s, f) => s + f.deductionTotal, 0);
   const totalNet   = payslips.reduce((s, p) => s + Number(p.net_pay), 0);
 
   return (
@@ -196,14 +200,14 @@ export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Prop
           {/* Summary row */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
             <div className="stat-card">
-              <div className="stat-label">{t("Total Gross")}</div>
+              <div className="stat-label">{t("Earned Gross")}</div>
               <div className="stat-value" style={{ color: "var(--primary)" }}>{fmt(totalGross)}</div>
               <div className="stat-sub">{t("{count} employees", { count: payslips.length })}</div>
             </div>
             <div className="stat-card">
               <div className="stat-label">{t("Total Deductions")}</div>
               <div className="stat-value" style={{ color: "var(--error)" }}>{fmt(totalDed)}</div>
-              <div className="stat-sub">{t("PF + ESI + PT + LWF")}</div>
+              <div className="stat-sub">{t("PF + ESI + PT + TDS + other")}</div>
             </div>
             <div className="stat-card">
               <div className="stat-label">{t("Net Payable")}</div>
@@ -214,6 +218,8 @@ export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Prop
 
           {/* Remounted after a recompute, which can bring other instalments onto this payroll */}
           {!processing && canOpenLoans && <CycleLoanRecoveriesCard cycleId={cycleId} onChanged={refetch} />}
+          {/* Loans without a fixed EMI: this month's recovery is typed in here */}
+          {!processing && canOpenLoans && <FlexibleRecoveryCard cycleId={cycleId} onChanged={refetch} />}
 
           {/* Earnings table */}
           <div className="card">
@@ -244,115 +250,7 @@ export default function EarningsDeductionsStep({ cycleId, onNext, onBack }: Prop
               </div>
             ) : (
               <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{t("Employee")}</th>
-                      <th style={{ textAlign: "right" }}>{t("Basic")}</th>
-                      <th style={{ textAlign: "right" }}>{t("HRA")}</th>
-                      <th style={{ textAlign: "right" }}>{t("Spl. Allow.")}</th>
-                      <th style={{ textAlign: "right" }}>{t("LOP Days")}</th>
-                      <th style={{ textAlign: "right", color: "var(--success)" }}>{t("Gross")}</th>
-                      <th style={{ textAlign: "right", color: "var(--error)" }}>{t("Deductions")}</th>
-                      <th style={{ textAlign: "right", color: "var(--success)" }}>{t("Net Pay")}</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payslips.map(p => {
-                      const isOpen = expanded === p.id;
-                      return (
-                        <Fragment key={p.id}>
-                          <tr style={{ cursor: "pointer" }} onClick={() => setExpanded(isOpen ? null : p.id)}>
-                            <td>
-                              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                                <div style={{ width: 30, height: 30, borderRadius: "50%", background: "var(--primary)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 700 }}>
-                                  {p.employee_name.charAt(0)}
-                                </div>
-                                <div>
-                                  <div style={{ fontWeight: 600, fontSize: 13 }}>{p.employee_name}</div>
-                                  <div style={{ fontSize: 11, color: "var(--on-variant)" }}>
-                                    {p.department} · {p.branch}
-                                    {p.structure_name && (
-                                      <span style={{ marginLeft: 6, color: "var(--outline)" }}>· {p.structure_name}</span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td style={{ textAlign: "right", fontSize: 13 }}>{fmt(p.basic)}</td>
-                            <td style={{ textAlign: "right", fontSize: 13 }}>{fmt(p.hra)}</td>
-                            <td style={{ textAlign: "right", fontSize: 13 }}>{fmt(p.special_allowance)}</td>
-                            <td style={{ textAlign: "right", fontSize: 13, color: Number(p.lop_days) > 0 ? "var(--error)" : "var(--on-variant)" }}>
-                              {Number(p.lop_days) > 0 ? p.lop_days : "—"}
-                            </td>
-                            <td style={{ textAlign: "right", fontWeight: 700, color: "var(--success)" }}>{fmt(p.gross_earnings)}</td>
-                            <td style={{ textAlign: "right", fontWeight: 600, color: "var(--error)" }}>{fmt(p.total_deductions)}</td>
-                            <td style={{ textAlign: "right", fontWeight: 700, color: "var(--success)", fontSize: 14 }}>{fmt(p.net_pay)}</td>
-                            <td>
-                              <i className={`ti ${isOpen ? "ti-chevron-up" : "ti-chevron-down"}`} style={{ color: "var(--outline)" }} />
-                            </td>
-                          </tr>
-                          {isOpen && (
-                            <tr key={`${p.id}-detail`} style={{ background: "var(--bg-low)" }}>
-                              <td colSpan={9} style={{ padding: "0" }}>
-                                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0, padding: "16px 20px" }}>
-                                  {/* Deduction detail */}
-                                  <div>
-                                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--on-variant)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 8 }}>{t("Statutory Deductions")}</div>
-                                    {[
-                                      [t("PF (Employee)"), p.pf_employee],
-                                      [t("ESI (Employee)"), p.esi_employee],
-                                      [t("Professional Tax"), p.pt_deduction],
-                                      [t("LWF (Employee)"), p.lwf_employee],
-                                      [t("LOP Deduction"), p.lop_deduction],
-                                    ].map(([label, val]) => Number(val) > 0 && (
-                                      <div key={label as string} style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, fontSize: 13 }}>
-                                        <span style={{ color: "var(--on-variant)" }}>- {label}</span>
-                                        <span style={{ color: "var(--error)" }}>{fmt(val as string)}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                  {/* Employer contributions */}
-                                  <div style={{ paddingLeft: 20, borderLeft: "1px solid var(--outline-v)" }}>
-                                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--on-variant)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 8 }}>{t("Employer Contributions")}</div>
-                                    {[
-                                      [t("PF (Employer)"), p.pf_employer],
-                                      [t("ESI (Employer)"), p.esi_employer],
-                                      [t("LWF (Employer)"), p.lwf_employer],
-                                    ].map(([label, val]) => Number(val) > 0 && (
-                                      <div key={label as string} style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, fontSize: 13 }}>
-                                        <span style={{ color: "var(--on-variant)" }}>{label}</span>
-                                        <span style={{ color: "var(--info)" }}>{fmt(val as string)}</span>
-                                      </div>
-                                    ))}
-                                    <div style={{ marginTop: 12, padding: "8px 12px", background: "rgba(23,144,90,0.06)", borderRadius: "var(--radius)" }}>
-                                      <div style={{ fontSize: 11, color: "var(--on-variant)" }}>{t("Net Pay Payable")}</div>
-                                      <div style={{ fontWeight: 800, fontSize: 18, color: "var(--success)" }}>{fmt(p.net_pay)}</div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                    {payslips.length > 0 && (
-                      <tr style={{ background: "var(--bg-low)" }}>
-                        <td style={{ fontWeight: 700 }}>{t("Total")}</td>
-                        <td style={{ textAlign: "right", fontWeight: 600 }}>{fmt(payslips.reduce((s, p) => s + Number(p.basic), 0))}</td>
-                        <td style={{ textAlign: "right", fontWeight: 600 }}>{fmt(payslips.reduce((s, p) => s + Number(p.hra), 0))}</td>
-                        <td style={{ textAlign: "right", fontWeight: 600 }}>{fmt(payslips.reduce((s, p) => s + Number(p.special_allowance), 0))}</td>
-                        <td />
-                        <td style={{ textAlign: "right", fontWeight: 700, color: "var(--success)" }}>{fmt(totalGross)}</td>
-                        <td style={{ textAlign: "right", fontWeight: 700, color: "var(--error)" }}>{fmt(totalDed)}</td>
-                        <td style={{ textAlign: "right", fontWeight: 700, color: "var(--success)" }}>{fmt(totalNet)}</td>
-                        <td />
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                <EarningsBreakdownTable payslips={payslips} />
 
                 {payslips.length === 0 && !loading && (
                   <div style={{ padding: "32px", textAlign: "center", color: "var(--on-variant)", fontSize: 13 }}>

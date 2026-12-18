@@ -29,6 +29,7 @@ const BUILT_IN_DOCS: Omit<DocItem, "required">[] = [
   { key: "twelfth_certificate", label: "12th Certificate",    category: "Education & Experience" },
   { key: "degree_certificate",  label: "Degree Certificate",  category: "Education & Experience" },
   { key: "experience_letter",   label: "Experience Letter",   category: "Education & Experience" },
+  { key: "bank_passbook",       label: "Bank Passbook (First Page)", category: "Financial" },
   { key: "cancelled_cheque",    label: "Cancelled Cheque",    category: "Financial" },
   { key: "latest_payslips",     label: "Latest Payslips",     category: "Financial" },
   { key: "signed_offer_letter", label: "Signed Offer Letter", category: "Onboarding" },

@@ -35,7 +35,7 @@ describe("Employee Portal URL in Company Settings", () => {
     mount({ portal_url: "https://aira.nxsys.in" });
     const input = screen.getByLabelText("Employee Portal URL") as HTMLInputElement;
     expect(input.value).toBe("https://aira.nxsys.in");
-    expect(input.placeholder).toBe("https://aira.nxsys.in");
+    expect(input.placeholder).toBe("https://hrms.example.com");
     expect(input.disabled).toBe(false);
   });
 

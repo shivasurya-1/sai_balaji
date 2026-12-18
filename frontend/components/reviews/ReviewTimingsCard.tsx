@@ -3,6 +3,7 @@
 // Review automation timings (Admin): how many days before probation ends the review opens, and reminders for late input.
 
 import { useState } from "react";
+import DateInput from "@/components/shared/DateInput";
 import { useT } from "@/hooks/useI18n";
 import { saveReviewSettings, useReviewSettings } from "@/hooks/useReviewCycles";
 import { parseApiError } from "@/lib/apiError";
@@ -29,6 +30,9 @@ function TimingsForm({ initial }: { initial: ReviewSettingsData }) {
 
   return (
     <div style={{ display: "grid", gap: 12, maxWidth: 520 }}>
+      <label className="field-label" htmlFor="rs-from">{t("Review probation only for people who joined on or after")}</label>
+      <DateInput id="rs-from" className="field-input" style={{ maxWidth: 180 }} value={form.probation_reviews_from}
+        onChange={isoDate => setForm({ ...form, probation_reviews_from: isoDate })} />
       <label className="field-label" htmlFor="rs-alert">{t("Open the probation review this many days before probation ends (1–60)")}</label>
       <input id="rs-alert" type="number" min={1} max={60} className="field-input" style={{ maxWidth: 120 }} value={form.probation_alert_days}
         onChange={event => setForm({ ...form, probation_alert_days: Number(event.target.value) })} />

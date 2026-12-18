@@ -119,6 +119,9 @@ def decide_case(case: ReviewCase, *, actor, rating: int | None, note: str, effec
         raise CaseError('You cannot decide your own review. Ask the SuperAdmin.', http_status=403)
     if outcome not in OUTCOMES_BY_TYPE.get(case.case_type, {OUTCOME_RECORDED}):
         raise CaseError('Choose one of the outcomes offered for this review.')
+    from apps.hrms.services_probation_confirm import MANUAL_CONFIRMATION_OFF, is_automatic
+    if outcome == 'confirm' and is_automatic():   # Settings > Leave rules: confirmation happens only after probation, daily
+        raise CaseError(MANUAL_CONFIRMATION_OFF)
     if rating is not None and rating not in RATING_LABELS:
         raise CaseError('The rating must be between 1 and 5.')
     if not note.strip():

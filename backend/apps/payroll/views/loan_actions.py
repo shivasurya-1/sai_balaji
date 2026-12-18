@@ -190,7 +190,9 @@ class CycleLoanRecoveriesView(APIView):
         if refused:
             return refused
         cycle = get_object_or_404(PayrollCycle, pk=pk)
-        rows = list(LoanEmiSchedule.objects.filter(deducted_in_cycle=cycle, loan__in=_visible_loans(request.user))
+        # Flexible loans are entered in their own card (loan_cycle_recovery.py); this lists the fixed instalments.
+        rows = list(LoanEmiSchedule.objects.filter(deducted_in_cycle=cycle, loan__in=_visible_loans(request.user),
+                                                   loan__repayment_mode=EmployeeLoan.MODE_SCHEDULE)
                     .select_related('loan__employee', 'loan__loan_type', 'deducted_in_cycle').order_by('loan__employee__full_name', 'due_date'))
         net = dict(EmployeePayslip.objects.filter(cycle=cycle, employee_id__in={row.loan.employee_id for row in rows}).values_list('employee_id', 'net_pay'))
         return success('Loan deductions on this payroll.', {'lock_reason': cycle_lock_reason(cycle) or '', 'rows': [{

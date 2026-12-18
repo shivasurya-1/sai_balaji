@@ -48,6 +48,8 @@ def _find_or_create_cycle(client, actor, branch, period, tag=CYCLE_TAG):
 
 def _approve_attendance(client, actor, cycle, can_act_as_any_manager):
     """L1: each manager row is approved by that manager (demo accounts only unless allowed), then HR L2."""
+    if cycle.status != PayrollCycle.STATUS_ATTENDANCE_PENDING:
+        return   # "HR only" setting: attendance was taken as checked when HR created the run
     for row in ManagerAttendanceApproval.objects.filter(cycle=cycle, approved_at__isnull=True).select_related('manager'):
         if not (can_act_as_any_manager or row.manager.email.lower().endswith(DEMO_EMAIL_DOMAIN)):
             raise PayrollStepError(

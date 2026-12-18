@@ -146,7 +146,7 @@ export default function PerformActionModal({ employee, onClose, onApplied, initi
               <option value="promotion">{t("Promotion")}</option>
               <option value="org_assignment">{t("Org assignment")}</option>
               <option value="pay_change">{t("Pay change")}</option>
-              <option value="confirmation">{t("Confirmation")}</option>
+              {/* No Confirmation: it is automatic the day after probation ends (Settings > Leave rules). */}
               <option value="separation">{t("Separation")}</option>
             </select>
           </div>

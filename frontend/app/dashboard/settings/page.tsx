@@ -10,6 +10,7 @@ import { KpiTile } from "@/components/dashboard/ModuleOverviewKit";
 import SettingsSection from "./_components/SettingsSection";
 import { CATEGORY_INFO, CATEGORY_ORDER, SETTINGS_ITEMS, allowedSettings, countByCategory, filterSettings, type CatId } from "./_components/settingsItems";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { useModules } from "@/hooks/useModules";
 
 interface OverviewData { access_seats: number; audit_events_30d: number }
 
@@ -26,7 +27,8 @@ export default function SettingsPage() {
   const { pinned, layout, togglePinned, setLayout } = useSettingsPrefs();
 
   const user = useCurrentUser();
-  const items = allowedSettings(SETTINGS_ITEMS, user?.permissions ?? [], user?.is_superuser === true);
+  const { isOn: isModuleOn } = useModules();
+  const items = allowedSettings(SETTINGS_ITEMS, user?.permissions ?? [], user?.is_superuser === true, isModuleOn);
   const visible = filterSettings(items, "", activeCat);
   const counts = countByCategory(items, "");
   const byId = (ids: string[]) => ids.map(id => items.find(item => item.id === id)).filter(item => item !== undefined);

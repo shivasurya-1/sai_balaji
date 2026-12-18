@@ -10,7 +10,7 @@ from __future__ import annotations
 from django.db.models import Q
 
 from apps.accounts.models import EmployeeApprovalOverride, User
-from apps.accounts.services_approval import _named_person, resolve_approval_chain
+from apps.accounts.services_approval import _named_person, resolve_approval_route
 from apps.accounts.services_approver_assignment import APPROVER_PERMISSION, LEAVE, user_ref
 from apps.accounts.services_reporting_line import resolve_manager_with_source
 from core.access import can_manage_team, users_with_permission
@@ -51,10 +51,10 @@ def _branch_pool_exists(employee: User) -> bool:
     return pool.filter(Q(branch__iexact=branch) | Q(branch='')).exists() if branch else pool.exists()
 
 
-def _stage(stage: str, label: str, user: User | None, *, skipped: bool, inactive: User | None, detail: bool) -> dict:
+def _stage(stage: str, label: str, user: User | None, *, skipped: bool, inactive: User | None, detail: bool,
+           skip_note: str = "Managers' leave goes straight to HR.") -> dict:
     if skipped:
-        return {'stage': stage, 'label': label, 'status': STAGE_SKIPPED, 'user': None,
-                'note': "Managers' leave goes straight to HR."}
+        return {'stage': stage, 'label': label, 'status': STAGE_SKIPPED, 'user': None, 'note': skip_note}
     if user is None:
         note = f'{_name(inactive)} is inactive and nobody else is assigned.' if inactive else 'Nobody is assigned.'
         return {'stage': stage, 'label': label, 'status': STAGE_MISSING, 'user': None, 'note': note}
@@ -70,12 +70,26 @@ def describe_chain(employee: User, workflow: str = LEAVE, *, detail: bool = Fals
     (no L1, no L2) are warnings: the request still has a decider.
     """
     manager = resolve_manager_with_source(employee)
-    l1, l2 = resolve_approval_chain(employee, workflow)
-    skip_l1 = can_manage_team(employee)
+    l1, l2, group_route = resolve_approval_route(employee, workflow)
+    if group_route is not None and group_route.auto_approve and l1 is None and l2 is None:
+        note = 'No approval is needed: the request is approved as soon as it is submitted.'
+        return {
+            'workflow': workflow,
+            'reporting_manager': {**(user_ref(manager.user, detail=detail) or {}), 'source': manager.source} if manager.user else None,
+            'stages': [{'stage': 'l1', 'label': 'Approval', 'status': 'skipped', 'user': None, 'note': note}],
+            'warnings': [], 'blocking': [], 'can_submit': True, 'auto_approve': True,
+            'group': group_route.group.name,
+            'informed': [user_ref(person, detail=detail) for person in group_route.informed],
+        }
+    # Without an approval group a manager's own request skips L1. A group decides its own levels: a single-level group has
+    # no L2, and its L1 decision is final.
+    skip_l1 = group_route is None and can_manage_team(employee)
+    skip_l2 = group_route is not None and l2 is None and l1 is not None
     inactive = _inactive_assignments(employee, workflow)
     stages = [
         _stage('l1', 'L1 approver', l1, skipped=skip_l1, inactive=inactive.get('l1'), detail=detail),
-        _stage('l2', 'L2 HR approver', l2, skipped=False, inactive=inactive.get('l2'), detail=detail),
+        _stage('l2', 'L2 HR approver', l2, skipped=skip_l2, inactive=inactive.get('l2'), detail=detail,
+               skip_note="Single-level approval: the L1 approver's decision is final."),
     ]
     warnings, blocking = [], []
     for item, person in zip(stages, (l1, l2)):
@@ -97,4 +111,6 @@ def describe_chain(employee: User, workflow: str = LEAVE, *, detail: bool = Fals
         'warnings': warnings,
         'blocking': blocking,
         'can_submit': not blocking,
+        'group': group_route.group.name if group_route else '',
+        'informed': [user_ref(person, detail=detail) for person in (group_route.informed if group_route else [])],
     }

@@ -12,7 +12,7 @@ export default function LeaveTypeStats({ list, loading }: { list: LeavePolicy[];
     { icon: "ti-beach", colour: "var(--brand)", label: t("Total Types"), value: totals.total, sub: t("Configured") },
     { icon: "ti-circle-check", colour: "#16A34A", label: t("Active"), value: totals.active, sub: totals.total - totals.active > 0 ? t("{count} inactive", { count: totals.total - totals.active }) : t("All in use") },
     { icon: "ti-repeat", colour: "#EA580C", label: t("Carry Forward"), value: totals.carryForward, sub: t("Can roll over") },
-    { icon: "ti-calendar-stats", colour: "#2563EB", label: t("Days a Year"), value: totals.annualDays, sub: t("Across active types") },
+    { icon: "ti-calendar-stats", colour: "#2563EB", label: t("Days a Year"), value: totals.annualDays, sub: t("Credited each year") },
   ];
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14, marginBottom: 20 }}>

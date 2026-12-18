@@ -28,6 +28,7 @@ import {
   STATUS_BADGE_CLASS, STATUS_LABEL,
   correctionToMyItem, expenseToMyItem, hrHelpToMyItem, leaveToMyItem, toSortableTime, wfhToMyItem,
 } from "../../my-requests/_data";
+import { useModules } from "@/hooks/useModules";
 
 export default function MyRequestsSummaryTab() {
   const { showToast } = useToast();
@@ -35,7 +36,8 @@ export default function MyRequestsSummaryTab() {
   const [showNewRequest, setShowNewRequest] = useState(false);
 
   const { data: leaveRaw } = useFetch<PaginatedResponse<LeaveRequest>>(`${API.leave.requests}?page_size=100`);
-  const { data: expenseRaw } = useFetch<PaginatedResponse<Expense>>(`${API.expenses.list}?page_size=100`);
+  const { isConfirmedOn: isModuleConfirmedOn } = useModules();   // Settings > Modules: no call to a switched-off module
+  const { data: expenseRaw } = useFetch<PaginatedResponse<Expense>>(isModuleConfirmedOn("expenses") ? `${API.expenses.list}?page_size=100` : null);
   const { data: correctionRaw } = useFetch<PaginatedResponse<MyCorrectionRequest>>(`${API.attendance.myCorrections}?page_size=100`);
   const { data: wfhRaw } = useFetch<PaginatedResponse<WorkFromHomeRequest>>(`${API.workFromHome.requests}?page_size=100`);
   const { data: hrHelpRaw, refetch: refetchHrHelp } = useFetch<PaginatedResponse<HrHelpRequest>>(`${API.hrHelp.list}?page_size=100&mine=1`);

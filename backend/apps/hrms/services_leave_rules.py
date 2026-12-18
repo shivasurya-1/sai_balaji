@@ -44,6 +44,34 @@ def on_probation(employee, on_date: date, settings_row: LeaveRuleSettings | None
     return end is not None and on_date <= end
 
 
+# ── Workers' leave ────────────────────────────────────────────────────────────
+def is_worker(employee) -> bool:
+    """True for a worker: their employment type is numbered as a worker (EmployeeIdScheme), or their ID carries the worker
+    letter followed by a digit (W1124001)."""
+    import re
+
+    from apps.accounts.models_employee_id import CATEGORY_WORKER, EmployeeIdScheme
+
+    scheme = EmployeeIdScheme.current()
+    if scheme.category_for(getattr(employee, 'employee_type', '') or '') == CATEGORY_WORKER:
+        return True
+    letter = scheme.worker_letter or ''
+    return bool(letter) and bool(re.match(rf'{re.escape(letter)}\d', getattr(employee, 'employee_id', '') or ''))
+
+
+def worker_leave_is_unpaid(employee, settings_row: LeaveRuleSettings | None = None) -> bool:
+    """True when every leave day this person takes is loss of pay (LeaveRuleSettings.worker_leave_unpaid and a worker)."""
+    return (settings_row or rules()).worker_leave_unpaid and is_worker(employee)
+
+
+def leave_is_unpaid(employee, leave_type: str) -> bool:
+    """True when this leave is loss of pay in full: an unpaid leave type (LeaveType.is_unpaid_lwp), or any leave a worker
+    takes while worker leave is set to unpaid. Such a request is stored with is_lwp=True, which payroll counts as LOP."""
+    from apps.hrms.services_leave_ledger import is_unpaid_lwp
+
+    return is_unpaid_lwp(leave_type) or worker_leave_is_unpaid(employee)
+
+
 # ── Leave year ────────────────────────────────────────────────────────────────
 def leave_year_for(day: date, settings_row: LeaveRuleSettings | None = None) -> int:
     """The leave year a date falls in, named by the calendar year it starts in (2026 = Apr 2026 - Mar 2027 when the

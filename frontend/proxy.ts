@@ -1,8 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { FEATURES } from "@/lib/features";
 
-const AUTH_COOKIE = "royal_hrms_auth";
-const ACCESS_COOKIE = "royal_access_token";
+const AUTH_COOKIE = "sbhrms_auth";
+const ACCESS_COOKIE = "sbhrms_access_token";
+const REFRESH_COOKIE = "sbhrms_refresh_token";
+const LEGACY_AUTH_COOKIE = "royal_hrms_auth";
+const LEGACY_ACCESS_COOKIE = "royal_access_token";
+const LEGACY_REFRESH_COOKIE = "royal_refresh_token";
+
+const PUBLIC_LEGAL_PATHS = new Set([
+  "/cookie-policy",
+  "/privacy-policy",
+  "/security-policy",
+  "/terms",
+]);
+
+function readAccessCookie(request: NextRequest): string | undefined {
+  return request.cookies.get(ACCESS_COOKIE)?.value ?? request.cookies.get(LEGACY_ACCESS_COOKIE)?.value;
+}
+
+function hasSessionToken(request: NextRequest): boolean {
+  return Boolean(
+    readAccessCookie(request)
+    || request.cookies.get(REFRESH_COOKIE)?.value
+    || request.cookies.get(LEGACY_REFRESH_COOKIE)?.value
+  );
+}
 
 const ROUTE_PERMISSIONS: Record<string, string | string[]> = {
   "/dashboard/announcements": "announcements.view",
@@ -42,6 +65,8 @@ const ROUTE_PERMISSIONS: Record<string, string | string[]> = {
   "/dashboard/loans": "settings.edit",   // Admin only, not every payroll user
   "/dashboard/leave": "leave.view",
   "/dashboard/expenses": "expenses.view",
+  // Referrals: a baseline permission; it drops out of the token while Referrals is switched off (Settings > Modules).
+  "/dashboard/referrals": "referrals.view",
   "/dashboard/approvals": ["leave.approve", "expenses.approve", "payroll.edit", "employees.approve", "employees.raise_action", "facial_recognition.approve", "timesheet.approve"],
   // /dashboard/separation intentionally absent — every employee can create
   // and view their own separation request, not just Manager/HR (same
@@ -76,6 +101,7 @@ const ROUTE_PERMISSIONS: Record<string, string | string[]> = {
   "/dashboard/settings/smtp": "settings.view",
   "/dashboard/settings/notifications": "settings.view",
   "/dashboard/settings/employee-code": "settings.view",
+  "/dashboard/settings/modules": "settings.view",
 };
 
 function decodeJwtPayload(token: string): Record<string, unknown> {
@@ -90,26 +116,14 @@ function decodeJwtPayload(token: string): Record<string, unknown> {
 }
 
 function getPermissions(request: NextRequest): string[] {
-  const token = request.cookies.get(ACCESS_COOKIE)?.value;
+  const token = readAccessCookie(request);
   if (!token) return [];
   const payload = decodeJwtPayload(token);
   return Array.isArray(payload.permissions) ? (payload.permissions as string[]) : [];
 }
 
-// Onboarding/assessment/must-change-password/superuser gates used to read
-// royal_hrms_user — a plain, non-httpOnly cookie the client sets via
-// document.cookie (see lib/auth.ts saveAuth/setOnboardingStatus/
-// setAssessmentStatus) and can therefore edit freely in devtools to force
-// any value here. The real API still rejects anything that value would
-// have let through, so this was never an actual data-exposure path — but
-// it did mean a user could bypass these route gates and briefly see
-// dashboard/change-password shell/layout they shouldn't. These now come
-// from the signed royal_access_token JWT instead
-// (apps.accounts.tokens.RoleBasedRefreshToken / FreshClaimsTokenRefreshSerializer
-// keep the volatile ones re-derived from the current User row on every
-// login/refresh), matching how getPermissions() above already worked.
 function getJwtPayload(request: NextRequest): Record<string, unknown> {
-  const token = request.cookies.get(ACCESS_COOKIE)?.value;
+  const token = readAccessCookie(request);
   if (!token) return {};
   return decodeJwtPayload(token);
 }
@@ -156,29 +170,27 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const isAuthenticated = request.cookies.get(AUTH_COOKIE)?.value === "1";
+  const hasAuthSignal =
+    request.cookies.get(AUTH_COOKIE)?.value === "1"
+    || request.cookies.get(LEGACY_AUTH_COOKIE)?.value === "1";
+  // Defense-in-depth: require at least one signed httpOnly token cookie alongside the client auth signal
+  // so a manually forged JS auth cookie cannot open protected route shells.
+  const isAuthenticated = hasAuthSignal && hasSessionToken(request);
   const isLoginPage = pathname.startsWith("/login");
   const isOnboarding = pathname.startsWith("/onboarding");
   const isChangePasswordPage = pathname.startsWith("/change-password");
-  // Account activation (the new-hire invite link) is deliberately reached
-  // signed out — there's no session yet at that point, only a one-time
-  // token in the URL the page itself validates against the backend.
   const isActivatePage = pathname.startsWith("/activate");
-  // The candidate's one-time onboarding link is opened signed out too; the page exchanges it for a limited session.
   const isOnboardingStartPage = pathname.startsWith("/onboarding/start/");
-  // Admin-triggered password reset is reached signed out too — the
-  // employee's existing session was invalidated when HR reset it, and
-  // this page validates its own one-time token against the backend.
   const isAdminResetPage = pathname.startsWith("/reset-password/");
-  // The cookie policy is linked from the cookie notice on the sign-in page, so it must open signed out.
-  const isCookiePolicyPage = pathname === "/cookie-policy";
+  // Public legal pages (Terms, Privacy, Cookie, Security) must open whether signed in or signed out.
+  const isPublicLegalPage = PUBLIC_LEGAL_PATHS.has(pathname);
 
-  if (!isAuthenticated && !isLoginPage && !isActivatePage && !isOnboardingStartPage && !isAdminResetPage && !isCookiePolicyPage) {
+  if (!isAuthenticated && !isLoginPage && !isActivatePage && !isOnboardingStartPage && !isAdminResetPage && !isPublicLegalPage) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
   if (isAuthenticated && isLoginPage) {
-    const token = request.cookies.get(ACCESS_COOKIE)?.value;
+    const token = readAccessCookie(request);
     const isTokenValid = (() => {
       if (!token) return false;
       try {

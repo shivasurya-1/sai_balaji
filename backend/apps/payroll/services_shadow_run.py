@@ -32,6 +32,7 @@ from apps.payroll.models import (
     PayslipShadowRunResult,
 )
 from apps.payroll.services_shadow_engine import compute_payslip_via_new_data
+from apps.payroll.services_pay_periods import financial_year_start, pay_month
 
 _DIFF_FIELDS = [
     'basic', 'hra', 'special_allowance', 'gross_earnings', 'lop_deduction',
@@ -39,10 +40,6 @@ _DIFF_FIELDS = [
     'pt_deduction', 'lwf_employee', 'lwf_employer', 'income_tax',
     'adjustments_earning', 'adjustments_deduction', 'total_deductions', 'net_pay',
 ]
-
-
-def _financial_year_start(cycle_start_date):
-    return cycle_start_date.year if cycle_start_date.month >= 4 else cycle_start_date.year - 1
 
 
 _TWO_PLACES = Decimal('0.01')
@@ -83,10 +80,10 @@ def shadow_recompute_payslip(payslip: EmployeePayslip) -> PayslipShadowRunResult
     statutory_state = branch_obj.state if branch_obj else None
     is_metro = branch_obj.is_metro if branch_obj else False
 
-    adj_month = payslip.cycle.cycle_start.replace(day=1)
+    adj_month = pay_month(payslip.cycle)
     adjustments = list(PayrollAdjustment.objects.filter(employee_id=employee.id, month=adj_month))
 
-    fy_start = _financial_year_start(payslip.cycle.cycle_start)
+    fy_start = financial_year_start(adj_month)
     tax_declaration = EmployeeTaxDeclaration.objects.filter(
         employee_id=employee.id, financial_year_start=fy_start,
     ).first()
@@ -105,7 +102,7 @@ def shadow_recompute_payslip(payslip: EmployeePayslip) -> PayslipShadowRunResult
         recomputed = compute_payslip_via_new_data(
             salary_config, structure, branch_config, statutory_state, adjustments,
             lop_days=payslip.lop_days, total_working_days=payslip.total_working_days,
-            cycle_month=payslip.cycle.cycle_start.month,
+            cycle_month=adj_month.month,
             esi_covered_earlier_this_period=esi_covered_earlier,
             proration_factor=Decimal('1'),  # lop_days/total_working_days already reflect any historical proration window
             is_metro=is_metro,

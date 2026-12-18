@@ -31,6 +31,13 @@ ACTION_TYPES = [
         'allowed_from_statuses': [], 'resulting_status': '',
         'allow_backdating': True, 'max_backdate_days': 30, 'allow_future_dating': True,
     },
+    {
+        # Sai Balaji: Head Office HR moves a person's master branch (with history), optionally with a seat and salary.
+        'code': 'BRANCH_TRANSFER', 'name': 'Branch transfer', 'category': 'movement',
+        'effects': [{'handler': 'set_branch'}],
+        'allowed_from_statuses': [], 'resulting_status': '',
+        'allow_backdating': True, 'max_backdate_days': 90, 'allow_future_dating': True,
+    },
 ]
 
 

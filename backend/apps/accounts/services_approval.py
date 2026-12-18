@@ -81,14 +81,22 @@ def rule_stage_label(rule, level: str) -> str:
 
 
 def resolve_approval_chain(employee: 'User', workflow_type: str) -> tuple:
-    """
-    Return (l1_approver, l2_approver) for the given employee and workflow.
+    """Return (l1_approver, l2_approver) for the given employee and workflow (see resolve_approval_route)."""
+    l1, l2, _ = resolve_approval_route(employee, workflow_type)
+    return l1, l2
 
-    Each level is decided on its own: a per-employee EmployeeApprovalOverride for that level wins, otherwise the global
-    ApprovalWorkflowRule applies (as the override model documents: "if l1_override or l2_override is null, the global rule
-    applies"). An override pointing at someone inactive counts as no override.
+
+def resolve_approval_route(employee: 'User', workflow_type: str) -> tuple:
+    """
+    Return (l1_approver, l2_approver, group_route) for the given employee and workflow.
+
+    Each level is decided on its own: a per-employee EmployeeApprovalOverride for that level wins. Otherwise the first
+    approval GROUP that matches the employee and has levels for this workflow decides (services_approval_groups; group_route
+    is then its GroupRoute, with the inform-only people). With no such group the global ApprovalWorkflowRule applies (as the
+    override model documents) and group_route is None. An override pointing at someone inactive counts as no override.
     """
     from apps.accounts.models import EmployeeApprovalOverride
+    from apps.accounts.services_approval_groups import route_for
 
     override = EmployeeApprovalOverride.objects.filter(
         employee=employee, workflow_type=workflow_type,
@@ -96,6 +104,17 @@ def resolve_approval_chain(employee: 'User', workflow_type: str) -> tuple:
     l1 = _usable_override(override.l1_override if override else None, employee)
     l2 = _usable_override(override.l2_override if override else None, employee)
 
+    group_route = route_for(employee, workflow_type)
+    if group_route is not None:
+        # A group decides how many levels there are: a single-level group leaves L2 empty, so L1's decision is final.
+        l1, l2 = l1 or group_route.l1, l2 or group_route.l2
+        return l1, (l2 if l2 is None or l1 is None or l2.pk != l1.pk else None), group_route
+    l1, l2 = _global_rule_chain(employee, workflow_type, l1, l2)
+    return l1, l2, None
+
+
+def _global_rule_chain(employee: 'User', workflow_type: str, l1, l2) -> tuple:
+    """The company-wide ApprovalWorkflowRule's approvers for any level not already overridden."""
     from core.cache_service import ApprovalWorkflowCacheService
     rule = ApprovalWorkflowCacheService.get_rule(workflow_type)
     if not rule:

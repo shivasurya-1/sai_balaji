@@ -14,6 +14,7 @@ import type { LoanEmi, LoanPayment } from "@/types/loans";
 import ChangeAmountModal from "./ChangeAmountModal";
 import LoanOverview from "./LoanOverview";
 import LoanPapers from "./LoanPapers";
+import LoanRecoveriesTable from "./LoanRecoveriesTable";
 import LoanScheduleTable from "./LoanScheduleTable";
 import LoanTransactionsTable from "./LoanTransactionsTable";
 import { LOAN_CSS } from "./loanStyles";
@@ -63,7 +64,7 @@ export default function LoanDetailPage({ loanId }: { loanId: string }) {
   if (loading && !loan) return <div className="empty-state"><div className="empty-state-desc">{t("Loading…")}</div></div>;
   if (!loan) return null;
   const tabs: { id: Tab; icon: string; label: string }[] = [
-    { id: "plan", icon: "ti-calendar-stats", label: t("Monthly plan") },
+    { id: "plan", icon: "ti-calendar-stats", label: loan.repayment_mode === "flexible" ? t("Recoveries by month") : t("Monthly plan") },
     { id: "transactions", icon: "ti-arrows-exchange", label: t("Transactions") },
     { id: "papers", icon: "ti-file-certificate", label: t("Papers") },
     { id: "activity", icon: "ti-history", label: t("Activity") },
@@ -95,7 +96,8 @@ export default function LoanDetailPage({ loanId }: { loanId: string }) {
         ))}
       </div>
       <section className="ln-card">
-        {tab === "plan" && <LoanScheduleTable loan={loan} canEdit={canEdit} onChangeAmount={emi => setOpen({ kind: "change", emi })} />}
+        {tab === "plan" && loan.repayment_mode === "flexible" && <LoanRecoveriesTable loan={loan} />}
+        {tab === "plan" && loan.repayment_mode !== "flexible" && <LoanScheduleTable loan={loan} canEdit={canEdit} onChangeAmount={emi => setOpen({ kind: "change", emi })} />}
         {tab === "transactions" && (transactions.error
           ? <div className="alert alert-error">{t("The transactions could not be loaded.")}</div>
           : <LoanTransactionsTable loan={loan} entries={transactions.data ?? []} canEdit={canEdit} onProof={openProof} onVoid={cancelEntry} />)}

@@ -64,3 +64,31 @@ export interface UnregisteredDevice {
   mac_address: string;
   last_seen_at: string;
 }
+
+/** Why a device takes this person's punches (attendance/services_device_locations.MATCH_*). */
+export type PunchLocationMatch = "master_branch" | "site_assignment" | "punch_location";
+
+/** One extra branch or project site where a person may punch (GET/PUT /employees/<uuid>/punch-locations/). */
+export interface PunchLocation {
+  id: string;
+  kind: "branch" | "project";
+  branch_id: number | null;
+  project_id: string | null;
+  name: string;
+  code: string;
+}
+
+export interface PunchLocationDevice {
+  id: string;
+  code: string;
+  name: string;
+  match: PunchLocationMatch;
+  location: string;
+  is_enrolled: boolean;
+}
+
+export interface PunchLocationsResponse {
+  master_branch: { id: number | null; name: string };
+  locations: PunchLocation[];
+  devices: PunchLocationDevice[];
+}

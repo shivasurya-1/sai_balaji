@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.services_headcount import current_workforce
 from core.permissions import HasCompletedOnboarding, has_perm as _has_perm, HasCompletedOnboardingStatus
+from apps.platform_core.services_modules import queryset_if_on
 from core.responses import error, success
 
 logger = logging.getLogger(__name__)
@@ -153,7 +154,7 @@ class SystemAdminKPIView(APIView):
         # "Real-time counts — not cached per spec": an admin acting on one of
         # these expects the number to move immediately, not after a TTL).
         leave_pending        = LeaveRequest.objects.filter(status__in=[REQ_PENDING, REQ_L2_PENDING]).count()
-        expense_pending      = Expense.objects.filter(status='pending').count()
+        expense_pending      = queryset_if_on('expenses', Expense.objects.all()).filter(status='pending').count()
         onboarding_submitted = User.objects.filter(
             onboarding_status=User.ONBOARDING_SUBMITTED, is_active=True
         ).count()
@@ -239,7 +240,7 @@ class SystemAdminPendingApprovalsView(APIView):
         from apps.hrms.models import LeaveRequest, Expense, REQ_PENDING, REQ_L2_PENDING
 
         leave_requests     = LeaveRequest.objects.filter(status__in=[REQ_PENDING, REQ_L2_PENDING]).count()
-        expense_claims     = Expense.objects.filter(status='pending').count()
+        expense_claims     = queryset_if_on('expenses', Expense.objects.all()).filter(status='pending').count()
         onboarding_reviews = User.objects.filter(
             onboarding_status=User.ONBOARDING_SUBMITTED, is_active=True
         ).count()
@@ -321,7 +322,7 @@ class HRKPIView(APIView):
 
         # Real-time counts — not cached per spec
         leave_qs      = LeaveRequest.objects.filter(status__in=[REQ_PENDING, REQ_L2_PENDING])
-        expense_qs    = Expense.objects.filter(status='pending')
+        expense_qs    = queryset_if_on('expenses', Expense.objects.all()).filter(status='pending')
         onboarding_qs = User.objects.filter(onboarding_status=User.ONBOARDING_SUBMITTED, is_active=True)
         correction_qs = AttendanceCorrection.objects.filter(status=AttendanceCorrection.STATUS_PENDING)
         if branches:
@@ -379,7 +380,7 @@ class HRActionQueueView(APIView):
         )
         leave_qs      = LeaveRequest.objects.filter(status__in=[REQ_PENDING, REQ_L2_PENDING])
         correction_qs = AttendanceCorrection.objects.filter(status=AttendanceCorrection.STATUS_PENDING)
-        expense_qs    = Expense.objects.filter(status='pending')
+        expense_qs    = queryset_if_on('expenses', Expense.objects.all()).filter(status='pending')
         onboarding_qs = User.objects.filter(onboarding_status=User.ONBOARDING_SUBMITTED, is_active=True)
         if branch:
             candidate_qs  = candidate_qs.filter(branch__branch_name=branch)
@@ -427,7 +428,7 @@ def push_leave_update(approving_user_id) -> None:
     branch = _hr_dashboard_branch(approving_user)
 
     leave_qs      = LeaveRequest.objects.filter(status__in=[REQ_PENDING, REQ_L2_PENDING])
-    expense_qs    = Expense.objects.filter(status='pending')
+    expense_qs    = queryset_if_on('expenses', Expense.objects.all()).filter(status='pending')
     onboarding_qs = User.objects.filter(onboarding_status=User.ONBOARDING_SUBMITTED, is_active=True)
     candidate_qs  = Candidate.objects.filter(
         status=Candidate.STATUS_SELECTED, details_filled=True, hr_approved=False,
@@ -620,7 +621,7 @@ class HRDashboardOverviewView(APIView):
         ).count()
 
         leave_qs   = LeaveRequest.objects.filter(status__in=[REQ_PENDING, REQ_L2_PENDING])
-        expense_qs = Expense.objects.filter(status='pending')
+        expense_qs = queryset_if_on('expenses', Expense.objects.all()).filter(status='pending')
         onboarding_submitted_qs = employees.filter(onboarding_status=User.ONBOARDING_SUBMITTED)
         if branch:
             leave_qs   = leave_qs.filter(employee__branch=branch)
@@ -823,7 +824,7 @@ class EmployeeKPIView(APIView):
         pending_corrections    = AttendanceCorrection.objects.filter(
             employee=employee, status=AttendanceCorrection.STATUS_PENDING
         ).count()
-        pending_expense_claims = Expense.objects.filter(employee=employee, status='pending').count()
+        pending_expense_claims = queryset_if_on('expenses', Expense.objects.all()).filter(employee=employee, status='pending').count()
 
         # Profile completeness
         profile = EmployeeProfile.objects.filter(user=employee).first()

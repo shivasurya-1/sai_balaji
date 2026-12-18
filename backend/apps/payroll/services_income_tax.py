@@ -57,6 +57,8 @@ SIMPLIFICATIONS (flagged honestly, not hidden):
 """
 from decimal import ROUND_HALF_UP, Decimal
 
+from apps.payroll.services_pay_periods import financial_year_start, pay_month
+
 from .tax_declaration_schema import (
     CAP_80C,
     CAP_80CCD_1B,
@@ -327,8 +329,7 @@ def monthly_tds_for_payslip(payslip) -> Decimal:
     """Resolves the employee's real EmployeeTaxDeclaration + TaxYearConfig for the payslip's financial year."""
     from apps.payroll.models import EmployeeTaxDeclaration
 
-    cycle_start = payslip.cycle.cycle_start
-    fy_start = cycle_start.year if cycle_start.month >= 4 else cycle_start.year - 1
+    fy_start = financial_year_start(pay_month(payslip.cycle))
 
     declaration = EmployeeTaxDeclaration.objects.filter(
         employee_id=payslip.employee_id, financial_year_start=fy_start,

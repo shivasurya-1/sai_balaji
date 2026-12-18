@@ -28,7 +28,7 @@ export default function LoansTable({ rows, onOpen }: LoansTableProps) {
           <th>{t("Disbursed")}</th>
           <th style={{ textAlign: "right" }}>{t("Amount given (₹)")}</th>
           <th style={{ textAlign: "right" }}>{t("Next deduction")}</th>
-          <th style={{ minWidth: 190 }}>{t("Paid and balance")}</th>
+          <th style={{ minWidth: 190 }}>{t("Recovered and outstanding")}</th>
           <th>{t("Status")}</th>
           <th style={{ textAlign: "right" }}>{t("Details")}</th>
         </tr>
@@ -56,7 +56,9 @@ export default function LoansTable({ rows, onOpen }: LoansTableProps) {
                 ₹{formatRupees(loan.principal_amount)}
               </td>
               <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontSize: 12.5 }}>
-                {loan.totals.next_due_date ? (
+                {loan.repayment_mode === "flexible" ? (
+                  <span style={{ color: "var(--on-variant)" }}>{loan.status === "active" ? t("Entered each payroll") : "—"}</span>
+                ) : loan.totals.next_due_date ? (
                   <>
                     <b>₹{formatRupees(loan.totals.next_amount)}</b>
                     <div style={{ fontSize: 11.5, color: "var(--on-variant)" }}>{formatDate(loan.totals.next_due_date)}</div>
@@ -65,7 +67,7 @@ export default function LoansTable({ rows, onOpen }: LoansTableProps) {
               </td>
               <td>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, marginBottom: 4 }}>
-                  <span style={{ color: "var(--on-variant)" }}>₹{formatRupees(loan.totals.paid)} {t("paid")} · ₹{formatRupees(loan.totals.left)} {t("left")}</span>
+                  <span style={{ color: "var(--on-variant)" }}>₹{formatRupees(loan.totals.paid)} {t("recovered")} · ₹{formatRupees(loan.totals.left)} {t("outstanding")}</span>
                   <span style={{ fontWeight: 700, color: "var(--success)" }}>{pct}%</span>
                 </div>
                 <div style={{ height: 6, borderRadius: 999, background: "var(--bg-low)", overflow: "hidden" }}>

@@ -109,6 +109,12 @@ CODE_DEFINED_PERMISSIONS = [
         False,
     ),
     (
+        'employees.transfer_branch', 'employees', 'transfer_branch',
+        "Move an employee to another master branch from an effective date, with an optional new seat and salary "
+        "(Head Office HR). Payroll pays a whole period from the branch held on its last day.",
+        True,
+    ),
+    (
         'performance.admin', 'performance', 'admin',
         'Run performance and probation reviews: start or close a review, choose whose input to ask, what each person may see '
         'and by when, read every input, and make the final decision (Admin / SuperAdmin only).',
@@ -172,7 +178,7 @@ DEFAULT_PERMISSION_TEMPLATES = [
             'payroll.export', 'employees.view', 'employees.create', 'employees.edit', 'employees.export',
             'employees.view_sensitive', 'documents.view', 'documents.edit', 'onboarding.approve', 'onboarding.edit',
             'separation.approve', 'tax_declarations.approve', 'hr_help.respond', 'wfh.approve', 'timesheet.approve',
-            'employees.raise_action',
+            'employees.raise_action', 'employees.transfer_branch',
             # Head Office HR runs the structure centrally: org chart, seats and placements, branches, project workforce.
             'org_chart.view', 'org_structure.create', 'org_structure.edit', 'branches.view', 'projects.manage',
             'projects.view', 'reports.view', 'reports.export', 'dashboard.view_company_wide', 'announcements.view',

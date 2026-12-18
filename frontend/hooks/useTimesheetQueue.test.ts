@@ -9,6 +9,7 @@ vi.mock("@/hooks/useFetch", () => ({
   useFetch: (url: string | null) => { urls.push(url); return { data: url ? data : null, loading: false, error: null, status: null, refetch: vi.fn() }; },
 }));
 
+vi.mock("@/lib/features", () => ({ FEATURES: { timesheets: true } }));   // Sai Balaji switches timesheets off; test the hook as it works when on
 import { queueUrl, useTimesheetPending, useTimesheetQueue } from "./useTimesheetQueue";
 
 afterEach(() => { cleanup(); urls.length = 0; data = null; });

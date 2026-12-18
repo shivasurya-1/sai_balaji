@@ -12,6 +12,7 @@ vi.mock("@/hooks/useFetch", () => ({
   useFetch: (url: string) => { useFetchSpy(url); return { data, loading: false, error: null, status: null, refetch }; },
 }));
 
+vi.mock("@/lib/features", () => ({ FEATURES: { timesheets: true } }));   // Sai Balaji switches timesheets off; test the hook as it works when on
 import { useWorkStatus } from "./useWorkStatus";
 
 beforeEach(() => { vi.useFakeTimers(); refetch.mockReset(); useFetchSpy.mockReset(); data = null; });

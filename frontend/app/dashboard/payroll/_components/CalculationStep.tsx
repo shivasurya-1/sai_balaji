@@ -5,13 +5,14 @@ import { useFetch } from "@/hooks/useFetch";
 import { useT } from "@/hooks/useI18n";
 import { API } from "@/lib/api/endpoints";
 import type { EmployeePayslip } from "@/types/payroll";
+import { payslipFigures } from "@/lib/payslipFigures";
 import BackButton from "@/components/shared/BackButton";
 
 interface Props { cycleId: string; onNext: () => void; onBack: () => void; }
 interface PagedResponse<T> { results: T[]; count: number; }
 
 const fmt = (n: number | string) =>
-  `₹${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 0 })}`;
+  `₹${Number(n).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 export default function CalculationStep({ cycleId, onNext, onBack }: Props) {
   const t = useT();
@@ -113,20 +114,30 @@ export default function CalculationStep({ cycleId, onNext, onBack }: Props) {
                       {/* Earnings */}
                       <div style={{ paddingRight: 16 }}>
                         <div style={{ fontSize: 11, fontWeight: 700, color: "var(--on-variant)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 10 }}>{t("Earnings")}</div>
-                        {[
-                          [t("Basic"),           p.basic],
-                          [t("HRA"),             p.hra],
-                          [t("Special Allow."),  p.special_allowance],
-                        ].map(([k, v]) => (
-                          <div key={k as string} style={{ display: "flex", justifyContent: "space-between", marginBottom: 6, fontSize: 13 }}>
-                            <span style={{ color: "var(--on-variant)" }}>+ {k}</span>
-                            <span>{fmt(v as string)}</span>
-                          </div>
-                        ))}
-                        <div style={{ borderTop: "1.5px solid var(--outline-v)", paddingTop: 6, marginTop: 6, display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
-                          <span>{t("Gross")}</span>
-                          <span style={{ color: "var(--primary)" }}>{fmt(p.gross_earnings)}</span>
-                        </div>
+                        {(() => {
+                          const figures = payslipFigures(p);
+                          return (
+                            <>
+                              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6, fontSize: 11, color: "var(--on-variant)" }}>
+                                <span>{t("{paid} of {total} days paid", { paid: figures.paidDays, total: figures.totalDays })}</span>
+                                <span>{t("Fixed → this month")}</span>
+                              </div>
+                              {figures.components.map(component => (
+                                <div key={component.label} style={{ display: "flex", justifyContent: "space-between", marginBottom: 6, fontSize: 13 }}>
+                                  <span style={{ color: "var(--on-variant)" }}>+ {t(component.label)}</span>
+                                  <span><span style={{ color: "var(--outline)" }}>{fmt(component.fixed)} → </span>{fmt(component.earned)}</span>
+                                </div>
+                              ))}
+                              <div style={{ borderTop: "1.5px solid var(--outline-v)", paddingTop: 6, marginTop: 6, display: "flex", justifyContent: "space-between", fontWeight: 700 }}>
+                                <span>{t("Gross")}</span>
+                                <span><span style={{ color: "var(--outline)", fontWeight: 500 }}>{fmt(figures.fixedGross)} → </span><span style={{ color: "var(--primary)" }}>{fmt(figures.earnedGross)}</span></span>
+                              </div>
+                              <div style={{ marginTop: 4, display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--on-variant)" }}>
+                                <span>{t("Fixed CTC")}</span><span>{fmt(figures.fixedCtc)}</span>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
 
                       {/* Deductions */}

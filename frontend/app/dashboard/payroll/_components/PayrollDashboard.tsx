@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useFetch } from "@/hooks/useFetch";
 import { useT } from "@/hooks/useI18n";
 import { API } from "@/lib/api/endpoints";
+import { periodLabel, shiftedPayPeriod } from "@/lib/payPeriod";
 import type { PayrollCycle, PayrollSettings } from "@/types/payroll";
 import type { SalarySetupSummary } from "@/types/salarySetup";
 import CancelCycleModal from "./CancelCycleModal";
@@ -15,7 +16,7 @@ import { MONTHS_LONG, type PagedResponse, cycleForMonth, PENDING_CYCLES_SECTION_
 
 interface Props {
   onRunPayroll: (month?: string, year?: string) => void;
-  onResumeCycle: (id: string, status: string, cycleStart?: string) => void;
+  onResumeCycle: (id: string, status: string, payMonthDate?: string) => void;
   canResume: boolean;
   /** "Employees w/ Salary" KPI card jumps straight to the Salary Setup tab
       in one click, instead of making the user find and click the tab themselves. */
@@ -95,7 +96,7 @@ export default function PayrollDashboard({ onRunPayroll, onResumeCycle, canResum
       title: pending.length > 0 ? t("Jump to pending cycles") : undefined,
     },
     { label: t("Cycles paid this year"),   value: String(paid.length),                   sub: t("Completed payroll runs, all Branches"),  icon: "ti-circle-check",  cls: "si-success"  },
-    { label: t("Next Pay Day"),         value: payDay ? `${payDay} ${t(MONTHS_LONG[nowMonth])}` : "—", sub: settings ? t("Cycle {start}–{end}", { start: settings.cycle_start_day, end: settings.cycle_end_day }) : t("Not configured"), icon: "ti-calendar-event", cls: "si-info" },
+    { label: t("Next Pay Day"),         value: payDay ? `${payDay} ${t(MONTHS_LONG[nowMonth])}` : "—", sub: !settings ? t("Not configured") : settings.period_lead_days != null ? t("Period {period}", { period: periodLabel(shiftedPayPeriod(nowMonth + 1, nowYear, settings.period_lead_days)) }) : t("Cycle {start}–{end}", { start: settings.cycle_start_day, end: settings.cycle_end_day }), icon: "ti-calendar-event", cls: "si-info" },
     { label: t("Total Payroll Runs"),   value: String(cycles.length),                 sub: t("All time"),                icon: "ti-history",       cls: "si-primary"  },
   ];
 

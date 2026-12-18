@@ -74,7 +74,8 @@ def add_enrollment(actor, device: AttendanceDevice, employee_pk, device_user_id:
         raise DeviceAdminError('Employee not found.')
     if not device_serves(employee, device, timezone.localdate()):
         where = f'project {device.project.code}' if device.project_id else 'this branch'
-        raise DeviceAdminError(f'{employee.full_name} is not assigned to {where}, so this device will not accept their punches.')
+        raise DeviceAdminError(f'{where.capitalize()} is not one of {employee.full_name}\'s punch locations (master branch, current '
+                               'site or the extra locations on their record), so this device will not accept their punches.')
     device_user_id = (device_user_id or '').strip() or next_device_user_id(device)
     # The thumb devices (MQTT) store numeric IDs only: the vendor app enrols with a number. Other device types keep any ID.
     if device.protocol == AttendanceDevice.PROTOCOL_MQTT and not device_user_id.isdigit():

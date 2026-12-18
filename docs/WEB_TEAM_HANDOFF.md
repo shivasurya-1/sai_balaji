@@ -1,6 +1,6 @@
 # Sai Balaji HRMS: web team handoff
 
-As of 2026-12-15. Repo: `shivasurya-1/sai_balaji`, branch `main`.
+As of 2026-12-17. Repo: `shivasurya-1/sai_balaji`. Latest work: branch `onboarding` (made from `main`, not merged yet).
 
 One backend task is open (task 2, needed by the mobile app: see `docs/MOBILE_APP_HANDOFF.md`). Task 1 is done. Follow `CLAUDE.md` for every change: `success()`/`error()` envelope, `db_table`,
 `created_at`/`updated_at`, `__str__`, no new `choices=` (run `python scripts/check_no_new_choices.py` from `backend/`), endpoint
@@ -15,6 +15,54 @@ paths in `frontend/lib/api/endpoints.ts`, data fetching through `useFetch`.
 
 Employees see their own recorded loans under My Workspace → Payslips: `GET /api/payroll/my-loans/` and
 `GET /api/payroll/my-loans/<uuid>/statement/` (PDF). How loans work now is described below.
+
+## What changed on 17 Dec 2026 (branch `onboarding`)
+
+### Hiring and onboarding
+- **Promises made at joining.** On the Review step of the hire form, HR notes what was promised (pay rise, change of work location,
+  promotion, other) and after how many months. HR and Admin are reminded 10 days before the date and again on the day
+  (`JOINING_PROMISE_REMINDER_DAYS`; task `remind_joining_promises`, 06:10 daily, needs Celery beat). Open promises show on the
+  Employees page and the Admin and HR dashboards, and can be added later from the employee drawer.
+  - Needs `employees.edit`, limited to the employees in that person's scope. Nobody sees a promise made to themselves, and employees
+    never see them in the app. The text is stored encrypted.
+  - API: `GET/POST /api/joining-promises/`, `POST /api/joining-promises/<uuid>/decision/`.
+- **Family members and nominees** now have a contact number, an Aadhaar number (stored encrypted, only ever sent masked) and an Aadhaar
+  card file. Rules: `services_family_identity.py`. The file stays on the family member, never among the employee's own documents.
+- **Bank passbook (first page)** is a new mandatory onboarding document.
+- **Hire form:** clicking outside asks whether to save as draft, discard or keep editing; old unsaved data no longer comes back; error
+  messages say which step and field to fix.
+
+### Projects
+- **Bulk import of workers** into a project from Excel, with a sample file: `POST /api/projects/<uuid>/workers/import/`,
+  `GET /api/projects/<uuid>/workers/import/sample/`. Code: `services_project_site_import.py`, `WorkersImportModal.tsx`.
+- Assigning a shift and the worker counts on the shift cards are fixed.
+
+### Reviews
+- Probation reviews only cover people who joined on or after a start date (`ReviewSettings.probation_reviews_from`, 17 Dec 2026 by
+  default, changed in Reviews -> Settings). Longer-serving employees no longer appear.
+
+### Sign-in and security
+- Sign-in cookies are now `sbhrms_*`. The old `royal_*` cookies are still read and are cleared at the next sign-in.
+- `core/security_middleware.py` adds security headers and an origin check to the API.
+- Token refresh is limited **per person**; missing or forged tokens are counted by IP address. Counting only by address would have
+  blocked an office of about 30 people on one connection.
+- New pages: `/privacy-policy`, `/security-policy`, `/terms`, `/cookie-policy`. Their wide tables scroll on phones.
+
+### Migrations to run (17 Dec)
+`accounts.0244_family_member_identity`, `accounts.0245_seed_bank_passbook_document_type`, `accounts.0246_joining_promises`,
+`performance.0015_probation_reviews_from`. Applied on the dev database only.
+
+### Still open (17 Dec)
+1. Security-architect review, then auditor review, is needed before merging into `main` (sign-in, access scope and Aadhaar data changed).
+2. Not yet checked signed in through a browser: hire form, family Aadhaar and passbook uploads, promises, worker import, probation list.
+3. Two hire wizard tests fail, and failed before this work too: `test_upload_rejects_file_below_minimum_size` (a file below the minimum
+   size is accepted) and `test_a_field_settings_mark_required_is_checked_on_started_rows`.
+4. Nine older frontend tests fail because they are out of date: SettingsPage (4), useWorkStatus (2), ContactBrandingCard, BrandMark,
+   useTimesheetQueue.
+5. A promise added from the employee drawer shows on the Employees page card only after a reload.
+6. `CLAUDE.md` section 9 still lists the old `royal_*` cookie names.
+7. `scripts/check_no_new_choices.py` fails on `accounts.JoiningPromise.kind` and `.status`. Team decision: allow-list them (as was done for
+   the review case states) or move `kind` to a LookupType. CI runs this check only on `New-AI` and `demo`.
 
 ## What changed on 15 Dec 2026
 
@@ -46,9 +94,18 @@ either while payslips are on request.
 - Temporary workers may or may not have payroll, but PF and ESI are never applied. "Worker" is a new employment type.
 - The old range endpoints (`EmployeeCodeSeries`) still exist but no screen uses them.
 
+### Biometric enrolment (from `main`, commit `4851af1`)
+- Follows the protocol confirmed on a real device; details in `deploy/mosquitto/README.md` and
+  `backend/apps/attendance/services_device_enroll_protocol.py`.
+- A changed employee ID does not affect a device: devices use their own `device_user_id`.
+- Restart the `run_device_mqtt` service after deploying.
+
 ### Migrations to run
 `accounts.0243_employee_id_scheme_and_worker_type`, `payroll.0055_loan_terms_and_payments` (also freezes the interest of existing loans),
-`payroll.0056_loan_payment_proof_optional`. All are applied on the dev database; run `python manage.py migrate` everywhere else.
+`payroll.0056_loan_payment_proof_optional`, `attendance.0060_device_enroll_protocol_confirmed`. All are applied on the dev database; run `python manage.py migrate` everywhere else.
+
+### Where this code is
+In `main` since the merge of branch `loan` (`7d3f18d`).
 
 ### Still open
 1. Final settlement does not fill in the remaining loan balance; it must be typed. Head Office HR cannot look it up, so Admin has to give it.

@@ -1,67 +1,170 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PRODUCT } from "@/lib/brand";
+import LegalPageShell from "@/components/LegalPageShell";
+import { LEGAL_LINKS, PRODUCT } from "@/lib/brand";
 
-// The cookie policy linked from the cookie notice. Open to everyone (signed in or not, see proxy.ts). It lists exactly what the app
-// stores in the browser; keep it in step with lib/auth.ts and backend/apps/accounts/views/auth.py when a cookie is added or changed.
-// The legal text is in English only.
+// Public Cookie Policy for Sai Balaji HRMS (accessible signed in or signed out; see proxy.ts).
+// Must stay in exact sync with backend/apps/accounts/services_session.py and frontend/lib/auth.ts.
 
-export const metadata: Metadata = { title: `Cookie policy · ${PRODUCT.name}` };
+export const metadata: Metadata = { title: `Cookie Policy · ${PRODUCT.name}` };
 
-interface StoredItem { name: string; purpose: string; lasts: string }
-
-const COOKIES: StoredItem[] = [
-  { name: "royal_access_token", purpose: "Keeps you signed in. Not readable by scripts on the page (httpOnly); sent only over HTTPS.", lasts: "15 minutes, renewed while you use the app" },
-  { name: "royal_refresh_token", purpose: "Renews your sign-in without asking for your password again. httpOnly; HTTPS only.", lasts: "7 days" },
-  { name: "royal_hrms_auth", purpose: "Tells the app that this browser has signed in, so pages can send you to sign-in when needed.", lasts: "8 hours" },
-  { name: "royal_hrms_user", purpose: "Your name, role and the menus you may see, so the screen can be drawn before data loads. Not used to decide what you may access.", lasts: "8 hours" },
-];
-
-const BROWSER_STORAGE: StoredItem[] = [
-  { name: "Theme and language", purpose: "The colour theme and language you picked.", lasts: "Until you change them or clear site data" },
-  { name: "Notices and settings", purpose: "Whether you have dismissed this cookie notice or the Face ID banner, voice assistant muting, and screen preferences.", lasts: "Until you clear site data" },
-  { name: "Face ID lock timer", purpose: "How long Face ID punching stays locked after repeated failed attempts.", lasts: "Until the lock ends" },
-];
-
-function ItemTable({ caption, items, areNamesCode }: { caption: string; items: StoredItem[]; areNamesCode: boolean }) {
-  return (
-    <table className="cookie-table">
-      <caption>{caption}</caption>
-      <thead><tr><th scope="col">Name</th><th scope="col">Why it is used</th><th scope="col">How long it lasts</th></tr></thead>
-      <tbody>
-        {items.map(item => (
-          <tr key={item.name}><td>{areNamesCode ? <code>{item.name}</code> : item.name}</td><td>{item.purpose}</td><td>{item.lasts}</td></tr>
-        ))}
-      </tbody>
-    </table>
-  );
+interface StoredItem {
+  name: string;
+  flags: string;
+  purpose: string;
+  lasts: string;
 }
 
+const COOKIES: StoredItem[] = [
+  {
+    name: "sbhrms_access_token",
+    flags: "HttpOnly · Secure · SameSite=Lax",
+    purpose: "Cryptographically signed JWT session credential used to authenticate API and WebSocket requests. Strictly inaccessible to client-side JavaScript.",
+    lasts: "15 minutes (automatically renewed while your session remains active)",
+  },
+  {
+    name: "sbhrms_refresh_token",
+    flags: "HttpOnly · Secure · SameSite=Lax",
+    purpose: "Silently rotates your short-lived access token without requiring re-entry of your password. Rotated on every use with immediate server-side blacklisting of prior tokens.",
+    lasts: "7 days (revoked immediately upon sign-out or password change)",
+  },
+  {
+    name: "sbhrms_auth",
+    flags: "Secure (HTTPS) · SameSite=Lax",
+    purpose: "Lightweight first-party session indicator evaluated together with your signed HttpOnly token cookie for page routing.",
+    lasts: "8 hours",
+  },
+  {
+    name: "sbhrms_user",
+    flags: "Secure (HTTPS) · SameSite=Lax",
+    purpose: "Stores non-sensitive display metadata (name, designation, and menu labels) to render the workspace shell cleanly prior to API hydration. Never trusted for authorization — all permissions are verified server-side from your signed HttpOnly token.",
+    lasts: "8 hours",
+  },
+];
+
+const BROWSER_STORAGE: { name: string; storage: string; purpose: string; lasts: string }[] = [
+  {
+    name: "Theme & language preferences",
+    storage: "localStorage",
+    purpose: "Retains your selected visual theme (light/dark/accent) and preferred display language on this device.",
+    lasts: "Until changed or browser site data is cleared",
+  },
+  {
+    name: "Cookie notice & workspace layout",
+    storage: "localStorage",
+    purpose: "Remembers acknowledgement of the cookie notice, Approvals view preference (cards/list), Settings layout preferences, and voice assistant mute state.",
+    lasts: "Until browser site data is cleared",
+  },
+  {
+    name: "Multi-tab session refresh coordination",
+    storage: "localStorage",
+    purpose: "Stores a numeric timestamp only (zero tokens or personal data) so multiple open browser tabs do not trigger simultaneous refresh rotations.",
+    lasts: "Overwritten on each silent token refresh",
+  },
+  {
+    name: "Announcement read state",
+    storage: "localStorage",
+    purpose: "Records which internal company announcements have already been opened in this browser to prevent duplicate view counts.",
+    lasts: "Until browser site data is cleared",
+  },
+];
+
 export default function CookiePolicyPage() {
+  const product = PRODUCT.name;
+
   return (
-    <main className="cookie-policy">
-      <h1>Cookie policy</h1>
-      <p className="lede">What {PRODUCT.name} stores in your browser, and why.</p>
-
-      <h2>Only what is needed to sign you in</h2>
+    <LegalPageShell
+      active="cookies"
+      title="Cookie Policy"
+      subtitle={`Transparent disclosure of every first-party cookie and browser storage entry used by ${product}, its security attributes, and retention duration.`}
+      documentCode="SBHRMS-CP-2026"
+    >
+      <h2>1. Strictly Necessary First-Party Cookies Only</h2>
       <p>
-        {PRODUCT.name} uses a small number of cookies, all set by this site itself, to keep you signed in securely. It does not use
-        advertising, analytics or third-party tracking cookies, and it does not share cookie data with anyone.
-      </p>
-      <ItemTable caption="Cookies" items={COOKIES} areNamesCode />
-
-      <h2>Other things kept in your browser</h2>
-      <p>A few preferences are kept in your browser&apos;s local storage (not cookies). They never leave your device.</p>
-      <ItemTable caption="Browser storage" items={BROWSER_STORAGE} areNamesCode={false} />
-
-      <h2>Your choices</h2>
-      <p>
-        The sign-in cookies are strictly necessary: without them you cannot sign in. You can delete all of them at any time from your
-        browser&apos;s settings, which signs you out. Questions about how your personal data is handled go to your HR team or the
-        administrator of this workspace.
+        {`${product} deploys a minimal set of first-party, strictly necessary cookies required solely for secure authentication, session continuity, and cross-site request protection. This platform does `}
+        <strong>not</strong>
+        {" deploy advertising, marketing, behavioral analytics, cross-site profiling, or third-party tracking cookies, and never shares cookie data with external entities."}
       </p>
 
-      <p><Link href="/dashboard">Back to {PRODUCT.name}</Link></p>
-    </main>
+      <table className="cookie-table">
+        <caption>{`First-party cookies set by ${product}`}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Cookie Name</th>
+            <th scope="col">Security Attributes</th>
+            <th scope="col">Lawful &amp; Technical Purpose</th>
+            <th scope="col">Retention Period</th>
+          </tr>
+        </thead>
+        <tbody>
+          {COOKIES.map(item => (
+            <tr key={item.name}>
+              <td><code>{item.name}</code></td>
+              <td style={{ whiteSpace: "nowrap", fontSize: 12 }}>{item.flags}</td>
+              <td>{item.purpose}</td>
+              <td>{item.lasts}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8 }}>
+        Migration notice: Any legacy cookies remaining from prior software versions are automatically expired and removed upon your
+        next sign-in, token refresh, or sign-out.
+      </p>
+
+      <h2>2. Local Browser Storage (Non-Cookie Device Preferences)</h2>
+      <p>
+        A small set of non-sensitive interface preferences is saved in your browser&apos;s local storage so workspace settings persist
+        across visits. These entries remain strictly on your device, are never transmitted to third parties, and never contain
+        passwords, JWT credentials, or statutory personal identifiers.
+      </p>
+
+      <table className="cookie-table">
+        <caption>Local browser storage entries</caption>
+        <thead>
+          <tr>
+            <th scope="col">Category</th>
+            <th scope="col">Mechanism</th>
+            <th scope="col">Purpose</th>
+            <th scope="col">Retention Period</th>
+          </tr>
+        </thead>
+        <tbody>
+          {BROWSER_STORAGE.map(item => (
+            <tr key={item.name}>
+              <td><strong>{item.name}</strong></td>
+              <td><code>{item.storage}</code></td>
+              <td>{item.purpose}</td>
+              <td>{item.lasts}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2>3. Cookie Security &amp; Anti-CSRF Safeguards</h2>
+      <p>
+        {"Authentication credentials are stored exclusively inside "}
+        <code>HttpOnly</code>
+        {" cookies (unreachable by JavaScript to defend against XSS token theft), enforced over HTTPS in production via the "}
+        <code>Secure</code>
+        {" attribute, bounded with "}
+        <code>SameSite=Lax</code>
+        {", and reinforced on the server by strict "}
+        <code>Origin</code>
+        {" and "}
+        <code>Sec-Fetch-Site</code>
+        {" verification on every state-changing API call. Additional safeguards are detailed in our "}
+        <Link href={LEGAL_LINKS.security}>Security Policy</Link>.
+      </p>
+
+      <h2>4. Managing or Clearing Browser Cookies</h2>
+      <p>
+        {`Because the cookies enumerated in Section 1 are strictly necessary to establish and protect an authenticated session, blocking them in browser settings will prevent sign-in to ${product}. You may delete all cookies and site data at any time through your browser settings, which will immediately terminate your active session. For broader data protection rights, review our `}
+        <Link href={LEGAL_LINKS.privacy}>Privacy Policy</Link>
+        {" and "}
+        <Link href={LEGAL_LINKS.terms}>Terms &amp; Conditions</Link>
+        {", or contact your HR department."}
+      </p>
+    </LegalPageShell>
   );
 }

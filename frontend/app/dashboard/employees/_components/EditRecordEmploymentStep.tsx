@@ -1,8 +1,9 @@
 "use client";
 
 // Edit record > Employment — the reference layout: JOB DETAILS / POSITION & REPORTING / WORK SETUP / COMPENSATION.
-// Org unit and grade follow the chosen position. Weekly off, shift, attendance scheme, leave plan, salary
-// structure and work email have no post-hire write path yet (see the note at the top of EditRecordModal.tsx):
+// Org unit and grade follow the chosen position. COMPENSATION is the shared salary inputs (monthly CTC, structure,
+// PF, ESI): a change there saves a new salary record. Weekly off, shift, attendance scheme, leave plan
+// and work email have no post-hire write path yet (see the note at the top of EditRecordModal.tsx):
 // they render and can be changed here but are not sent on save.
 
 import { useMemo } from "react";
@@ -10,7 +11,10 @@ import DateInput from "@/components/shared/DateInput";
 import ProbationRuleField from "@/components/ProbationRuleField";
 import { useT } from "@/hooks/useI18n";
 import type { EmploymentDraft } from "../../hire/[hireActionId]/_components/EmploymentStep";
-import { useEmploymentLookups } from "@/hooks/useEmploymentLookups";import { EMPLOYMENT_TYPES } from "@/lib/employmentType";
+import { useEmploymentLookups } from "@/hooks/useEmploymentLookups";
+import { EMPLOYMENT_TYPES } from "@/lib/employmentType";
+import SalaryFields from "@/components/payroll/SalaryFields";
+import { salaryDraftFromFields, salaryFieldsFromDraft } from "@/lib/salaryFields";
 
 const WORK_MODES: [string, string][] = [["office", "Office"], ["hybrid", "Hybrid"], ["remote", "Remote"]];
 const ATTENDANCE_SCHEMES: [string, string][] = [["standard", "Standard – Office"], ["flexible", "Flexible"], ["shift_based", "Shift-based"]];
@@ -136,20 +140,8 @@ export default function EditRecordEmploymentStep({ value, onChange, positionTitl
 
       <div className="divider" />
       <div className="sechead">{t("COMPENSATION")}</div>
-      <div className="g3">
-        <div className="f"><label>{t("Pay group")}</label>
-          <input className="finput auto" disabled value={t("Monthly – India")} /></div>
-        <div className="f"><label>{t("Salary structure")} <Tag text={t("OPTIONAL")} /></label>
-          <select className="finput" value={value.salary_structure} onChange={e => set("salary_structure", e.target.value)}>
-            <option value="">{t("Not assigned")}</option>
-            {lookups.structures.map(structure => <option key={structure.id} value={structure.id}>{structure.name}</option>)}
-          </select></div>
-        <div className="f"><label>{t("Annual fixed CTC")} <span className="own hr">HR</span></label>
-          <div className="prefix"><span>₹</span>
-            <input type="number" className="finput" min={0} max={100000000} step={1000} value={value.annual_ctc}
-              onChange={e => set("annual_ctc", e.target.value)} placeholder="800000" /></div>
-          <div className="hint">{t("Total fixed cost to company per year, excluding variable pay and bonus.")}</div></div>
-      </div>
+      <SalaryFields value={salaryFieldsFromDraft(value)} onChange={fields => onChange({ ...value, ...salaryDraftFromFields(fields) })}
+        structures={lookups.structures} isCtcRequired={false} />
     </div>
   );
 }

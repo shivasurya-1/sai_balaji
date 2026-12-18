@@ -1,4 +1,8 @@
 from django.urls import path
+from apps.accounts.views.branch_transfer import BranchTransferReverseView, BranchTransferView
+from apps.accounts.views.approval_groups import (
+    ApprovalGroupDetailView, ApprovalGroupLevelsView, ApprovalGroupListView, ApprovalRoutePreviewView, ApprovalRoutingSettingsView,
+)
 from apps.accounts.views.document_approvals import (
     DocumentApprovalDecideView, DocumentApprovalDetailView, DocumentApprovalListView,
 )
@@ -46,6 +50,8 @@ from apps.accounts.views_education_experience import (
     HREmployeeTotalExperienceView,
     TotalExperienceView,
 )
+from apps.accounts.views_family_documents import FamilyMemberDocumentView, HREmployeeFamilyMemberDocumentView
+from apps.accounts.views_joining_promises import JoiningPromiseDecisionView, JoiningPromiseListView
 from apps.accounts.views_family_nomination import (
     FamilyMemberDetailView,
     FamilyMemberListView,
@@ -238,6 +244,8 @@ urlpatterns = [
     path('employees/<str:employee_id>/lifecycle-timeline/',       EmployeeLifecycleTimelineView.as_view(), name='employee-lifecycle-timeline'),
     path('employees/<str:employee_id>/audit-trail/',              EmployeeAuditTrailView.as_view(), name='employee-audit-trail'),
     path('employees/<str:employee_id>/reporting-manager/',       EmployeeReportingManagerView.as_view(), name='employee-reporting-manager'),
+    path('employees/<str:employee_id>/branch-transfer/',                         BranchTransferView.as_view(),        name='employee-branch-transfer'),
+    path('employees/<str:employee_id>/branch-transfer/<uuid:action_id>/reverse/', BranchTransferReverseView.as_view(), name='employee-branch-transfer-reverse'),
     path('employees/<str:employee_id>/approval-matrix/',         EmployeeApprovalMatrixView.as_view(),   name='employee-approval-matrix'),
     path('employees/<str:employee_id>/approver-assignments/',    EmployeeApproverAssignmentsView.as_view(), name='employee-approver-assignments'),
     path('document-approvals/',                       DocumentApprovalListView.as_view(),   name='document-approvals'),
@@ -294,6 +302,7 @@ urlpatterns = [
 
     path('onboarding/family/',                       FamilyMemberListView.as_view(),   name='onboarding-family'),
     path('onboarding/family/<str:pk>/',              FamilyMemberDetailView.as_view(), name='onboarding-family-detail'),
+    path('onboarding/family/<str:pk>/document/',     FamilyMemberDocumentView.as_view(), name='onboarding-family-document'),
     path('onboarding/nominees/',                     NomineeListView.as_view(),        name='onboarding-nominees'),
     path('onboarding/nominees/<str:pk>/',            NomineeDetailView.as_view(),      name='onboarding-nominees-detail'),
     path('onboarding/assets/',                       AssetListView.as_view(),          name='onboarding-assets'),
@@ -323,6 +332,7 @@ urlpatterns = [
     path('onboarding/employees/<str:user_id>/experience/<str:pk>/',  HREmployeeExperienceDetailView.as_view(),     name='onboarding-employee-experience-detail'),
     path('onboarding/employees/<str:user_id>/family/',               HREmployeeFamilyMemberListView.as_view(),     name='onboarding-employee-family'),
     path('onboarding/employees/<str:user_id>/family/<str:pk>/',      HREmployeeFamilyMemberDetailView.as_view(),   name='onboarding-employee-family-detail'),
+    path('onboarding/employees/<str:user_id>/family/<str:pk>/document/', HREmployeeFamilyMemberDocumentView.as_view(), name='onboarding-employee-family-document'),
     path('onboarding/employees/<str:user_id>/nominees/',             HREmployeeNomineeListView.as_view(),          name='onboarding-employee-nominees'),
     path('onboarding/employees/<str:user_id>/nominees/<str:pk>/',    HREmployeeNomineeDetailView.as_view(),        name='onboarding-employee-nominees-detail'),
     path('onboarding/employees/<str:user_id>/assets/',               HREmployeeAssetListView.as_view(),            name='onboarding-employee-assets'),
@@ -341,6 +351,8 @@ urlpatterns = [
     path('org-structure/overview/',                       OrgOverviewView.as_view(),              name='org-overview'),
 
     # Two-stage Hire flow
+    path('joining-promises/',                    JoiningPromiseListView.as_view(),     name='joining-promise-list'),
+    path('joining-promises/<uuid:pk>/decision/', JoiningPromiseDecisionView.as_view(), name='joining-promise-decision'),
     path('hire-actions/',              HireActionListCreateView.as_view(), name='hire-action-list'),
     path('hire-actions/<uuid:pk>/',    HireActionDetailView.as_view(),     name='hire-action-detail'),
     path('hire-actions/<uuid:pk>/complete/', HireActionCompleteView.as_view(), name='hire-action-complete'),
@@ -389,6 +401,11 @@ urlpatterns = [
     path('settings/permission-templates/<uuid:pk>/', PermissionTemplateDetailView.as_view(),     name='permission-template-detail'),
     path('settings/permission-templates/<uuid:pk>/apply/', PermissionTemplateApplyView.as_view(), name='permission-template-apply'),
     path('settings/approval-rules/',   ApprovalWorkflowRuleView.as_view(),   name='approval-workflow-rules'),
+    path('settings/approval-groups/',                       ApprovalGroupListView.as_view(),        name='approval-group-list'),
+    path('settings/approval-groups/routing/',               ApprovalRoutingSettingsView.as_view(),  name='approval-routing-settings'),
+    path('settings/approval-groups/preview/',               ApprovalRoutePreviewView.as_view(),     name='approval-route-preview'),
+    path('settings/approval-groups/<uuid:group_id>/',        ApprovalGroupDetailView.as_view(),      name='approval-group-detail'),
+    path('settings/approval-groups/<uuid:group_id>/levels/', ApprovalGroupLevelsView.as_view(),      name='approval-group-levels'),
 
     # Audit Log (read-only)
     path('settings/audit/', AuditLogListView.as_view(), name='audit-log-list'),

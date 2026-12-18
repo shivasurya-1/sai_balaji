@@ -116,6 +116,16 @@ def notify_joining_today():
 
 
 @shared_task
+def remind_joining_promises():
+    """Daily: remind HR and Admin of promises made at joining that are nearly due (see services_joining_promise_reminders)."""
+    from apps.accounts.services_joining_promise_reminders import send_reminders
+
+    result = send_reminders()
+    logger.info('remind_joining_promises completed: %s', result)
+    return result
+
+
+@shared_task
 def apply_scheduled_employment_actions():
     """
     Phase 5B Task F.1 — the daily job that applies due `EmploymentAction`
@@ -154,7 +164,9 @@ def apply_scheduled_employment_actions():
             logger.error('apply_scheduled_employment_actions: action %s failed: %s', action.id, exc, exc_info=True)
             failed.append({'action_id': str(action.id), 'error': str(exc)})
 
-    result = {'checked': due.count(), 'applied': applied, 'failed': failed}
+    # A future-dated Branch transfer is recorded when HR makes it; its master branch moves onto the user on the day.
+    from apps.accounts.services_branch_transfer import sync_due_master_branches
+    result = {'checked': due.count(), 'applied': applied, 'failed': failed, 'branches_moved': sync_due_master_branches()}
     logger.info('apply_scheduled_employment_actions completed: %s', result)
     return result
 

@@ -13,6 +13,7 @@ from unittest import mock
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
+from django.test import override_settings
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -172,6 +173,7 @@ class GuardTests(LifecycleFixtures):
         self.assertIn('missing', lifecycle.block_message(self.unknown, lifecycle.ACTION_PUNCH))
         self.assertIn('ended', lifecycle.block_message(self.terminated, lifecycle.ACTION_PUNCH))
 
+    @override_settings(ATTENDANCE_BIOMETRIC_ONLY=False)   # the lifecycle guard is what is under test, not the biometric-only rule
     def test_record_punch_refuses_before_anything_else(self):
         from apps.attendance.services_attendance import PunchService
 

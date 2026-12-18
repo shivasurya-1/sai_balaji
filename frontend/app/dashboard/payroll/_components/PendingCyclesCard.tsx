@@ -8,7 +8,7 @@ import { useT } from "@/hooks/useI18n";
 interface PendingCyclesCardProps {
   pending: PayrollCycle[];
   canResume: boolean;
-  onResumeCycle: (id: string, status: string, cycleStart?: string) => void;
+  onResumeCycle: (id: string, status: string, payMonthDate?: string) => void;
   onCancelCycle: (cycle: PayrollCycle) => void;
 }
 
@@ -32,7 +32,7 @@ export default function PendingCyclesCard({ pending, canResume, onResumeCycle, o
           </thead>
           <tbody>
             {pending.map(c => (
-              <tr key={c.id} style={{ cursor: canResume ? "pointer" : "default" }} onClick={canResume ? () => onResumeCycle(c.id, c.status, c.cycle_start) : undefined}>
+              <tr key={c.id} style={{ cursor: canResume ? "pointer" : "default" }} onClick={canResume ? () => onResumeCycle(c.id, c.status, c.cycle_end) : undefined}>
                 <td style={{ fontWeight: 600 }}>
                   {cyclePeriodLabel(c)}
                 </td>

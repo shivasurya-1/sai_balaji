@@ -102,6 +102,7 @@ from apps.payroll.views.loan_actions import (
     CycleLoanRecoveriesView, LoanInstalmentAmountView, LoanInstalmentPreviewView, LoanPaymentCreateView, LoanPaymentPreviewView,
     LoanPaymentVoidView, LoanPayoffView,
 )
+from apps.payroll.views.loan_cycle_recovery import CycleFlexibleRecoveriesView
 from apps.payroll.views.loan_documents import (
     LoanDocumentView, LoanExportView, LoanPaymentProofView, LoanTransactionsView, MyLoanStatementView,
 )
@@ -120,6 +121,7 @@ from apps.payroll.views.ecr import (
     CycleECRValidateView,
 )
 from apps.payroll.views.esic import CycleESICDownloadView, CycleESICPortalDownloadView
+from apps.payroll.views.salary_statement import CycleSalaryStatementDownloadView
 from apps.payroll.views.salary_transfer import (
     SalaryTransferStatusView,
     ConfirmSalaryTransferView,
@@ -187,6 +189,7 @@ urlpatterns = [
     path('cycles/<uuid:cycle_pk>/ecr/validate/', CycleECRValidateView.as_view(), name='payroll-cycle-ecr-validate'),
     path('cycles/<uuid:cycle_pk>/esic/', CycleESICDownloadView.as_view(), name='payroll-cycle-esic'),
     path('cycles/<uuid:cycle_pk>/esic/portal/', CycleESICPortalDownloadView.as_view(), name='payroll-cycle-esic-portal'),
+    path('cycles/<uuid:cycle_pk>/salary-statement/', CycleSalaryStatementDownloadView.as_view(), name='payroll-cycle-salary-statement'),
     path('cycles/<uuid:cycle_pk>/import-template/', CyclePayslipImportTemplateView.as_view(), name='payroll-cycle-import-template'),
     path('cycles/<uuid:cycle_pk>/import-payslips/', CyclePayslipBulkImportView.as_view(), name='payroll-cycle-import-payslips'),
 
@@ -242,6 +245,7 @@ urlpatterns = [
     path('loans/emis/<uuid:pk>/amount/preview/', LoanInstalmentPreviewView.as_view(), name='payroll-loan-emi-amount-preview'),
     path('loans/<uuid:pk>/payments/preview/', LoanPaymentPreviewView.as_view(), name='payroll-loan-payment-preview'),
     path('cycles/<uuid:pk>/loan-recoveries/', CycleLoanRecoveriesView.as_view(), name='payroll-cycle-loan-recoveries'),
+    path('cycles/<uuid:pk>/flexible-loan-recoveries/', CycleFlexibleRecoveriesView.as_view(), name='payroll-cycle-flexible-loan-recoveries'),
     path('loans/emis/<uuid:pk>/postpone/', LoanEmiPostponeView.as_view(), name='payroll-loan-emi-postpone'),
     path('loan-types/', LoanTypeListView.as_view(), name='payroll-loan-types'),
     path('loan-types/<uuid:pk>/', LoanTypeDetailView.as_view(), name='payroll-loan-type-detail'),

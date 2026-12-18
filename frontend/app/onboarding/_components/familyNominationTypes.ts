@@ -1,6 +1,8 @@
 // Shapes and fixed lists for the Family & nomination step. Re-exported from FamilyNominationStep.tsx, which is where the Hire wizard,
 // the HR-assisted onboarding page and Edit Record already import FamilyEntry and NomineeEntry from.
 
+import type { HireDocument } from "@/components/DocUploadButton";
+
 export interface FamilyEntry {
   id: string;
   name: string;
@@ -9,6 +11,23 @@ export interface FamilyEntry {
   gender: string;
   blood_group: string;
   is_dependent: boolean;
+  // Optional: entries of a draft saved before these existed do not have them. See lib/familyIdentity.ts.
+  contact_number?: string;
+  aadhaar_number?: string;
+  aadhaar_masked?: string;
+  aadhaar_document_name?: string;
+}
+
+/** How a screen stores the Aadhaar cards of the family list: at once (Hire wizard) or on Save (useFamilyAadhaarFiles). */
+export interface FamilyFiles {
+  fileOf: (entry: FamilyEntry) => HireDocument | undefined;
+  isUploading: (entryId: string) => boolean;
+  /** Chosen but not sent yet. */
+  isWaiting?: (entryId: string) => boolean;
+  onPick: (entryId: string, file: File) => void;
+  canRemove: (entryId: string) => boolean;
+  onRemove: (document: HireDocument) => void;
+  error: string | null;
 }
 
 export interface NomineeEntry {

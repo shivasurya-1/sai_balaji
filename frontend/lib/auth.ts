@@ -1,7 +1,10 @@
 // Client-side auth helpers — run in the browser only.
+// Canonical Sai Balaji HRMS cookie names, with automatic cleanup/fallback for legacy `royal_*` cookies.
 
-export const AUTH_COOKIE = "royal_hrms_auth";
-export const USER_COOKIE = "royal_hrms_user";
+export const AUTH_COOKIE = "sbhrms_auth";
+export const USER_COOKIE = "sbhrms_user";
+export const LEGACY_AUTH_COOKIE = "royal_hrms_auth";
+export const LEGACY_USER_COOKIE = "royal_hrms_user";
 
 const COOKIE_MAX_AGE = 60 * 60 * 8; // 8 hours
 
@@ -20,16 +23,31 @@ export interface UserInfo {
   is_superuser:      boolean;
 }
 
+function cookieSecuritySuffix(): string {
+  const isHttps = typeof window !== "undefined" && window.location.protocol === "https:";
+  return isHttps ? "; samesite=lax; secure" : "; samesite=lax";
+}
+
+function expireCookie(name: string) {
+  document.cookie = `${name}=; path=/; max-age=0${cookieSecuritySuffix()}`;
+}
+
 export function saveAuth(user: UserInfo) {
-  // Signal cookie — lets middleware know the user is authenticated
-  document.cookie = `${AUTH_COOKIE}=1; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
-  // User info cookie — lets server components and middleware read name/designation/permissions
-  document.cookie = `${USER_COOKIE}=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
+  const suffix = cookieSecuritySuffix();
+  // Signal cookie — lets proxy know the browser has signed in
+  document.cookie = `${AUTH_COOKIE}=1; path=/; max-age=${COOKIE_MAX_AGE}${suffix}`;
+  // User UI shell cookie — name/designation/menus for initial paint (never trusted for authorization)
+  document.cookie = `${USER_COOKIE}=${encodeURIComponent(JSON.stringify(user))}; path=/; max-age=${COOKIE_MAX_AGE}${suffix}`;
+  // Clear any legacy cookies from pre-rebrand sessions
+  expireCookie(LEGACY_AUTH_COOKIE);
+  expireCookie(LEGACY_USER_COOKIE);
 }
 
 export function clearAuth() {
-  document.cookie = `${AUTH_COOKIE}=; path=/; max-age=0`;
-  document.cookie = `${USER_COOKIE}=; path=/; max-age=0`;
+  expireCookie(AUTH_COOKIE);
+  expireCookie(USER_COOKIE);
+  expireCookie(LEGACY_AUTH_COOKIE);
+  expireCookie(LEGACY_USER_COOKIE);
 }
 
 export function setOnboardingStatus(newStatus: string) {
@@ -42,15 +60,17 @@ export function setAssessmentStatus(newStatus: string) {
   if (user) saveAuth({ ...user, assessment_status: newStatus });
 }
 
+function readCookieValue(name: string): string | null {
+  const match = document.cookie.split("; ").find((row) => row.startsWith(`${name}=`));
+  return match ? match.split("=").slice(1).join("=") : null;
+}
+
 export function getStoredUser(): UserInfo | null {
   if (typeof window === "undefined") return null;
   try {
-    const match = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith(`${USER_COOKIE}=`));
-    if (!match) return null;
-    const raw = decodeURIComponent(match.split("=").slice(1).join("="));
-    return JSON.parse(raw) as UserInfo;
+    const encoded = readCookieValue(USER_COOKIE) ?? readCookieValue(LEGACY_USER_COOKIE);
+    if (!encoded) return null;
+    return JSON.parse(decodeURIComponent(encoded)) as UserInfo;
   } catch {
     return null;
   }
@@ -58,18 +78,7 @@ export function getStoredUser(): UserInfo | null {
 
 // Branch scoping — the backend already enforces this server-side for hr_admin
 // (it ignores/overrides any ?branch= param and returns only that user's branch).
-// These helpers exist so the UI stays consistent with what the API actually
-// returns, rather than showing an "All Branches" option that silently no-ops.
 export function isUnrestrictedUser(user: UserInfo | null): boolean {
-  // is_superuser alone misses real System Admin accounts — that Django flag
-  // is only ever set by User.objects.create_superuser() (e.g. via
-  // `manage.py createsuperuser`), while system_admin-role users created
-  // afterward through the normal employee flow don't get it (and so carry
-  // a branch, like any other employee).
-  // settings.edit is the permission the backend itself
-  // already treats as "full org-wide bypass" everywhere else (leave, expense,
-  // attendance, dashboard, accounts, recruitment) — check it here too so this
-  // matches what the API actually does instead of drifting from it.
   return user?.is_superuser === true || (user?.permissions?.includes("settings.edit") ?? false);
 }
 

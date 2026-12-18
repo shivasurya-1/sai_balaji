@@ -1,6 +1,8 @@
 from core.access import branch_names_in_scope, branch_scope_q, can_manage_branch, can_manage_team, overrides_approvals, sees_all_branches
 import logging
 
+from apps.accounts.services_approval_groups import approver_pool_ids, is_pool_approver
+
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -52,8 +54,10 @@ def _can_hr_access_request(hr_user, wfh_request) -> bool:
     what they can act on."""
     if _is_branch_admin(hr_user):
         return _branch_admin_covers(hr_user, wfh_request.employee)
+    if is_pool_approver(hr_user, wfh_request.l1_approver_id):
+        return True
     if wfh_request.l2_approver_id:
-        return wfh_request.l2_approver_id == hr_user.id
+        return is_pool_approver(hr_user, wfh_request.l2_approver_id)
     branch = _user_branch(hr_user)
     if not branch:
         return True
@@ -68,14 +72,13 @@ def _can_approve_at_stage(user, wfh_request, stage: str) -> bool:
     if _is_branch_admin(user):
         return _branch_admin_covers(user, wfh_request.employee)
 
+    # The designated approver, or someone sharing their role pool (approval groups: either of two Regional Admins).
     if stage == 'l1':
-        if wfh_request.l1_approver_id:
-            return wfh_request.l1_approver_id == user.id
-        return False
+        return is_pool_approver(user, wfh_request.l1_approver_id)
 
     if stage == 'l2':
         if wfh_request.l2_approver_id:
-            return wfh_request.l2_approver_id == user.id
+            return is_pool_approver(user, wfh_request.l2_approver_id)
         return _has_perm(user, 'wfh.approve') and _can_hr_access_request(user, wfh_request)
 
     return False
@@ -93,10 +96,12 @@ def _approval_scope_filter(user) -> 'Q':
         return branch_q & Q(status__in=[REQ_PENDING, REQ_L2_PENDING]) & ~Q(employee=user)
 
     is_manager = can_manage_team(user)
-    scope = Q(l1_approver=user, status=REQ_PENDING) if is_manager else None
+    can_approve = _has_perm(user, 'wfh.approve')
+    pool = approver_pool_ids(user)  # the designated approver plus their role pool (see leave_shared._approval_scope_filter)
+    scope = Q(l1_approver_id__in=pool, status=REQ_PENDING) if is_manager or can_approve else None
 
-    if _has_perm(user, 'wfh.approve'):
-        l2_scope = Q(l2_approver=user, status=REQ_L2_PENDING)
+    if can_approve:
+        l2_scope = Q(l2_approver_id__in=pool, status=REQ_L2_PENDING)
         if not is_manager:
             branch = _user_branch(user)
             orphaned = Q(l2_approver__isnull=True, status=REQ_L2_PENDING)
@@ -217,19 +222,13 @@ class WorkFromHomeRequestListCreateView(APIView):
                     'Cancel or wait for it to resolve before requesting work from home for the same dates.'
                 )
 
-            l1, l2 = _resolve_approval_chain(request.user)
-
-            # Managers skip L1 — their request routes directly to HR (L2), same
-            # as leave — and escalate to L2 when there's no reporting manager at
-            # all, so the request is never orphaned with no one to act on it.
-            if can_manage_team(request.user) or l1 is None:
-                initial_status = REQ_L2_PENDING
-                l1_approver    = None
-                l2_approver    = l2
-            else:
-                initial_status = REQ_PENDING
-                l1_approver    = l1
-                l2_approver    = l2
+            # Shared routing (apps.accounts.services_request_routing): approval group levels when one covers the employee,
+            # else the old rule - a manager's own request, or one with no L1, goes straight to L2.
+            from apps.accounts.services_request_routing import route_request
+            route = route_request(request.user, 'wfh')
+            initial_status = REQ_L2_PENDING if route.starts_at_l2 else REQ_PENDING
+            l1_approver    = route.l1
+            l2_approver    = route.l2
 
             wfh_request = WorkFromHomeRequest.objects.create(
                 employee=request.user,
@@ -246,6 +245,8 @@ class WorkFromHomeRequestListCreateView(APIView):
             )
 
         logger.info('WFH request %s created by %s (%s to %s)', wfh_request.id, request.user.email, start, end)
+        from apps.accounts.services_request_routing import notify_informed
+        notify_informed(route, request.user, 'wfh', str(wfh_request.id), f'work from home from {start:%d %b} to {end:%d %b}')
         out = WorkFromHomeRequestSerializer(wfh_request, context={'request': request})
         return success('Work from home request submitted.', out.data, http_status=status.HTTP_201_CREATED)
 

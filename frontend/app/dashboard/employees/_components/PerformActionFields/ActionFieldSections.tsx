@@ -55,17 +55,17 @@ export function ReasonSelect({ reason, setReason, options, actionChosen }: {
   );
 }
 
-export function PromotionFields({ positionId, setPositionId, positionOptions, annualCtc, setAnnualCtc }: {
+export function PromotionFields({ positionId, setPositionId, positionOptions, monthlyCtc, setMonthlyCtc }: {
   positionId: string; setPositionId: (v: string) => void; positionOptions: FieldOption[];
-  annualCtc: string; setAnnualCtc: (v: string) => void;
+  monthlyCtc: string; setMonthlyCtc: (v: string) => void;
 }) {
   const t = useT();
   return (
     <div className="g2">
       <SelectField label="Position" value={positionId} onChange={setPositionId} options={positionOptions} placeholder="Select a position" />
       <div className="f">
-        <label>{t("Annual CTC (₹)")} <span className="text-muted" style={{ fontWeight: 400 }}>{t("(optional)")}</span></label>
-        <input type="number" min={0} step={1000} value={annualCtc} onChange={e => setAnnualCtc(e.target.value)} className="finput" placeholder={t("e.g. 900000")} />
+        <label>{t("Monthly CTC (₹)")} <span className="text-muted" style={{ fontWeight: 400 }}>{t("(optional)")}</span></label>
+        <input type="number" min={0} step={500} value={monthlyCtc} onChange={e => setMonthlyCtc(e.target.value)} className="finput" placeholder={t("e.g. 30000")} />
       </div>
     </div>
   );
@@ -111,13 +111,13 @@ export function OrgAssignmentFields({ managerId, setManagerId, managerOptions, w
   );
 }
 
-export function PayChangeFields({ annualCtc, setAnnualCtc }: { annualCtc: string; setAnnualCtc: (v: string) => void }) {
+export function PayChangeFields({ monthlyCtc, setMonthlyCtc }: { monthlyCtc: string; setMonthlyCtc: (v: string) => void }) {
   const t = useT();
   return (
     <div className="g2">
       <div className="f">
-        <label>{t("Annual CTC (₹)")} <span className="req">*</span></label>
-        <input type="number" min={0} step={1000} value={annualCtc} onChange={e => setAnnualCtc(e.target.value)} className="finput" placeholder={t("e.g. 900000")} />
+        <label>{t("Monthly CTC (₹)")} <span className="req">*</span></label>
+        <input type="number" min={0} step={500} value={monthlyCtc} onChange={e => setMonthlyCtc(e.target.value)} className="finput" placeholder={t("e.g. 30000")} />
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isoDate, shiftedPayPeriod } from "@/lib/payPeriod";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { useFetch } from "@/hooks/useFetch";
@@ -46,6 +47,13 @@ function computeDates(month: string, year: string, settings: PayrollSettings | n
   const m = MONTHS.indexOf(month) + 1;
   const y = Number(year);
   const endMaxDay = daysInMonth(m, y);
+
+  if (settings?.period_lead_days != null) {
+    // Back-to-back periods as long as the pay month (e.g. December pay = 20 Nov - 20 Dec).
+    const period = shiftedPayPeriod(m, y, settings.period_lead_days);
+    const payDayInMonth = Math.min(settings.pay_day ?? 30, endMaxDay);
+    return { cycle_start: isoDate(period.start), cycle_end: isoDate(period.end), pay_date: isoDate(new Date(y, m - 1, payDayInMonth)) };
+  }
 
   const startDayCfg = settings?.cycle_start_day ?? 1;
   const endDay       = Math.min(settings?.cycle_end_day ?? endMaxDay, endMaxDay);

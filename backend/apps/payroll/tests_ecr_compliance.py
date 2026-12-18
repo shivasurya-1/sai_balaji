@@ -86,9 +86,11 @@ class ConfigurableCeilingsUnitTests(SimpleTestCase):
             cfg, _basic_only(), _branch(), None, [], struct,
             total_working_days=26, cycle_month=10,
         )
-        # Employer PF = 12% of 40,000 = 4,800; pay_basis = 40,000 - 4,800 = 35,200; Employee PF = 12% of 35,200 = 4,224.
-        self.assertEqual(res['pf_employer'], Decimal('4800'))
-        self.assertEqual(res['pf_employee'], Decimal('4224'))
+        # Basic is all of Gross and both shares are uncapped: Gross = ROUND(40,000 / 1.12) = 35,714 (the salary sheet rounds
+        # Gross to the rupee), and each PF share is ROUND(12% of it) = 4,286.
+        self.assertEqual(res['gross_earnings'], Decimal('35714'))
+        self.assertEqual(res['pf_employer'], Decimal('4286'))
+        self.assertEqual(res['pf_employee'], Decimal('4286'))
 
     def test_pwd_esi_ceiling_applies_only_when_is_disabled(self):
         stat = _statutory(ceiling='21000', pwd_ceiling='25000')
@@ -272,11 +274,11 @@ class EcrEsicAndLopComplianceTests(TestCase):
         resp = UpdatePayslipReimbBonusView.as_view()(req, pk=ps.pk)
         self.assertEqual(resp.status_code, 200)
         ps.refresh_from_db()
-        # LOP = 3/30 * 30,000 = 3,000 (on monthly_ctc, not 27,000 gross).
-        self.assertEqual(ps.lop_deduction, Decimal('3000.00'))
-        # Earned ratio = 0.9 -> employee PF = 12% of (16200 * 0.9) = 1750 (nearest), employer PF = 12% of min(27000, 25000) = 3000.
+        # LOP = 3/30 * 27,000 Gross = 2,700 (each component is earned as fixed / days x paid days).
+        self.assertEqual(ps.lop_deduction, Decimal('2700.00'))
+        # Earned ratio = 0.9 -> both PF shares = 12% of earned Basic (16200 * 0.9 = 14,580) = 1750 (nearest).
         self.assertEqual(ps.pf_employee, Decimal('1750.00'))
-        self.assertEqual(ps.pf_employer, Decimal('3000.00'))
+        self.assertEqual(ps.pf_employer, Decimal('1750.00'))
         # Total deductions MUST still include the 1,000 Loan Recovery!
-        self.assertEqual(ps.total_deductions, Decimal('5750.00'))
-        self.assertEqual(ps.net_pay, Decimal('21250.00'))
+        self.assertEqual(ps.total_deductions, Decimal('5450.00'))
+        self.assertEqual(ps.net_pay, Decimal('21550.00'))

@@ -59,7 +59,7 @@ export default function EvidencePanel({ caseId }: { caseId: string }) {
         <p className="rv-card-sub">
           {t("{from} to {to}, gathered by the system.", { from: shortDate(data.period.start), to: shortDate(data.period.end) })}
           {data.joined ? ` ${t("Joined {date}.", { date: shortDate(data.joined) })}` : ""}
-          {data.current_annual_ctc ? ` ${t("Current CTC {amount} a year.", { amount: rupees(data.current_annual_ctc) })}` : ""}
+          {data.current_annual_ctc ? ` ${t("Current CTC {amount} a month.", { amount: rupees(data.current_annual_ctc / 12) })}` : ""}
         </p>
         <AttendanceFigures data={data} />
         <Block icon="ti-building-factory-2" title={t("Project sites")} empty={data.sites.length ? null : t("Not assigned to a site in this period.")}>

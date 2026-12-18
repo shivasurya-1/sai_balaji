@@ -21,6 +21,7 @@ import {
 } from "./_data";
 import DateInput from "@/components/shared/DateInput";
 import { tr } from "@/lib/i18n/tr";
+import { useModules } from "@/hooks/useModules";
 
 type SortKey = "submittedAt" | "lastUpdated" | "status";
 const PAGE_SIZE = 10;
@@ -59,8 +60,9 @@ export default function MyRequestsClient({ initialTab }: Props) {
 
   const { data: leaveRaw,      loading: leaveLoading,      error: leaveError,      refetch: refetchLeave } =
     useFetch<PaginatedResponse<LeaveRequest>>(`${API.leave.requests}?page_size=100`);
+  const { isConfirmedOn: isModuleConfirmedOn } = useModules();   // Settings > Modules: no call to a switched-off module
   const { data: expenseRaw,    loading: expenseLoading,    error: expenseError } =
-    useFetch<PaginatedResponse<Expense>>(`${API.expenses.list}?page_size=100`);
+    useFetch<PaginatedResponse<Expense>>(isModuleConfirmedOn("expenses") ? `${API.expenses.list}?page_size=100` : null);
   const { data: correctionRaw, loading: correctionLoading, error: correctionError } =
     useFetch<PaginatedResponse<MyCorrectionRequest>>(`${API.attendance.myCorrections}?page_size=100`);
   const { data: wfhRaw,        loading: wfhLoading,        error: wfhError } =

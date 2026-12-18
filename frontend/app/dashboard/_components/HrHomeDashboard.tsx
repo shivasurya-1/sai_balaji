@@ -10,6 +10,7 @@ import { HrHomeBanner, HrHomeTiles } from "@/components/dashboard/hrhome/HrHomeH
 import {
   HrPendingRequestsCard, HrPipelineCard, HrRecentActivitiesCard, HrTeamComplianceCard,
 } from "@/components/dashboard/hrhome/HrHomeCards";
+import PromisesDueCard from "@/components/promises/PromisesDueCard";
 import styles from "@/components/dashboard/hrhome/hrHome.module.css";
 import { useHrHomeData } from "@/hooks/useHrHomeData";
 import { useAnyPermission, usePermission } from "@/hooks/usePermission";
@@ -48,6 +49,7 @@ export default function HrHomeDashboard({ session }: { session: SessionPayload }
         overview={data.overview} pipeline={data.pipeline} isLoading={data.isOverviewLoading || data.isApprovalsLoading}
         pendingApprovals={data.pendingRows.length > 0 ? data.pendingApprovals : null}
       />
+      <PromisesDueCard isHiddenWhenNothingDue />
       <div className={styles.grid3}>
         <HrPendingRequestsCard rows={data.pendingRows} isLoading={data.isApprovalsLoading} onOpen={go("/dashboard/approvals")} />
         <HrPipelineCard pipeline={data.pipeline} onOpen={go("/dashboard/interview-list")} />

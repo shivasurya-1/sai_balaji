@@ -1,4 +1,4 @@
-from core.access import can_manage_team, sees_all_branches
+from core.access import sees_all_branches
 import base64
 import csv
 import io
@@ -17,6 +17,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from apps.accounts.services_approval_chain import describe_chain
 from apps.accounts.services_approver_assignment import LEAVE as LEAVE_WORKFLOW
+from apps.accounts.services_request_routing import notify_informed, route_request
 from core.permissions import HasCompletedOnboardingStatus
 from rest_framework.views import APIView
 
@@ -34,6 +35,7 @@ from ..models import (
 )
 from ..services_leave_event import ensure_event_balance
 from ..services_leave_ledger import is_unpaid_lwp, pending_leave_days
+from ..services_leave_rules import leave_is_unpaid
 from ..serializers import (
     CarryForwardInputSerializer,
     CarryForwardLogSerializer,
@@ -203,7 +205,9 @@ class LeaveRequestListCreateView(APIView):
                     'Cancel or wait for it to resolve before applying for leave on the same dates.'
                 )
 
-            if not is_unpaid_lwp(leave_type):
+            if not is_unpaid_lwp(leave_type) and leave_is_unpaid(request.user, leave_type):
+                lop_days = float(total_days)   # Settings > Leave rules: a worker's leave is loss of pay in full, no balance used
+            if not leave_is_unpaid(request.user, leave_type):   # a worker's leave is LOP in full: no balance used
                 ensure_event_balance(request.user, leave_type, year, start)   # maternity / paternity: created now, for an eligible applicant
                 balance = (
                     LeaveBalance.objects
@@ -229,26 +233,13 @@ class LeaveRequestListCreateView(APIView):
             chain = describe_chain(request.user, LEAVE_WORKFLOW)
             if not chain['can_submit']:
                 return error(' '.join(chain['blocking']), data={'approval_chain': chain})
-            l1, l2 = _resolve_approval_chain(request.user)
-
-            # Managers skip L1 — their leave routes directly to HR (L2).
-            # Also escalate to L2 when the employee has no reporting manager set,
-            # so the request is never orphaned with no one to act on it.
-            # When the manager stage is skipped it is recorded explicitly (shown on the request), never left as a blank
-            # "Pending - Not yet assigned" that nobody can act on.
-            skipped_note = ''
-            if can_manage_team(request.user):
-                skipped_note = 'Manager stage skipped - managers\' leave goes straight to HR.'
-            elif l1 is None:
-                skipped_note = 'Manager stage skipped - no manager assigned.'
-            if can_manage_team(request.user) or l1 is None:
-                initial_status = REQ_L2_PENDING
-                l1_approver    = None
-                l2_approver    = l2
-            else:
-                initial_status = REQ_PENDING
-                l1_approver    = l1
-                l2_approver    = l2
+            # Who approves, whether it starts at L2 (a manager's own leave without an approval group, or nobody at L1) and who is
+            # only informed: one shared routing rule for leave, attendance corrections and work from home.
+            route = route_request(request.user, LEAVE_WORKFLOW)
+            skipped_note   = route.skipped_note
+            initial_status = REQ_APPROVED if route.auto_approve else (REQ_L2_PENDING if route.starts_at_l2 else REQ_PENDING)
+            l1_approver    = route.l1
+            l2_approver    = route.l2
 
             leave_request = LeaveRequest.objects.create(
                 employee=request.user,
@@ -263,17 +254,35 @@ class LeaveRequestListCreateView(APIView):
                 handover_to=data.get('handover_to', ''),
                 handover_notes=data.get('handover_notes', ''),
                 document=data.get('document'),
-                is_lwp=is_unpaid_lwp(leave_type),
+                is_lwp=leave_is_unpaid(request.user, leave_type),
                 is_emergency=is_emergency,
                 l1_approver=l1_approver,
                 l1_remarks=skipped_note,
                 l2_approver=l2_approver,
                 status=initial_status,
             )
+            if route.auto_approve:
+                # The employee's approval group needs no approval (e.g. the Executive Director): approved now, with the same
+                # balance deduction and attendance marking a final approval does. The balance was checked above.
+                balance_error = _deduct_balance_safe(leave_request)
+                if balance_error:
+                    transaction.set_rollback(True)
+                    return error(balance_error)
+                _sync_leave_attendance(leave_request)
+                from apps.accounts.models import AuditLog
+                AuditLog.objects.create(
+                    user=request.user, action='leave_auto_approved', module='leave', object_id=str(leave_request.id),
+                    changes={'employee': request.user.full_name, 'leave_type': leave_type, 'group': route.group_name,
+                             'total_days': float(total_days)},
+                    branch=request.user.branch or '',
+                )
 
         logger.info('Leave request %s created by %s (%s, %s days)', leave_request.id, request.user.email, leave_type, total_days)
+        notify_informed(route, request.user, LEAVE_WORKFLOW, str(leave_request.id),
+                        f'{leave_type} leave from {start:%d %b} to {end:%d %b} ({total_days:g} day(s))')
         out = LeaveRequestSerializer(leave_request, context={'request': request})
-        return success('Leave request submitted.', out.data, http_status=status.HTTP_201_CREATED)
+        message = 'Leave approved (no approval needed).' if route.auto_approve else 'Leave request submitted.'
+        return success(message, out.data, http_status=status.HTTP_201_CREATED)
 
 
 class LeaveRequestDetailView(APIView):

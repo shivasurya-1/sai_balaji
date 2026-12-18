@@ -195,7 +195,7 @@ export default function PayrollImportModal({
                       <th className="px-2.5 py-1.5 text-left">{t("Employee")}</th>
                       {mode === "salary" ? (
                         <>
-                          <th className="px-2.5 py-1.5 text-right">{t("Annual CTC")}</th>
+                          <th className="px-2.5 py-1.5 text-right">{t("Monthly CTC")}</th>
                           <th className="px-2.5 py-1.5 text-left">{t("Effective")}</th>
                           <th className="px-2.5 py-1.5 text-left">{t("PF Mode")}</th>
                         </>
@@ -216,7 +216,7 @@ export default function PayrollImportModal({
                         <td className="px-2.5 py-1.5">{String(r.employee_name ?? "")}</td>
                         {mode === "salary" ? (
                           <>
-                            <td className="px-2.5 py-1.5 text-right">{fmt(r.annual_ctc)}</td>
+                            <td className="px-2.5 py-1.5 text-right">{fmt(r.monthly_ctc ?? Number(r.annual_ctc ?? 0) / 12)}</td>
                             <td className="px-2.5 py-1.5">{String(r.effective_from ?? "")}</td>
                             <td className="px-2.5 py-1.5">{String(r.pf_mode ?? "")}</td>
                           </>

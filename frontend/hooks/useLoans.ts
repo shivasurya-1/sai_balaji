@@ -5,9 +5,11 @@ import { API } from "@/lib/api/endpoints";
 import clientApi from "@/lib/clientApi";
 import { downloadBlob, filenameFromDisposition } from "@/lib/downloadBlob";
 import type {
+  CycleFlexibleRecoveries,
   CycleLoanRecoveries,
   EmployeeLoan,
   EmployeeLoanDetail,
+  FlexibleLoanCreateRequest,
   LoanAuditEntry,
   LoanChangePreview,
   LoanCreateRequest,
@@ -76,7 +78,7 @@ export function loanErrorMessage(err: unknown, fallback: string): string {
   return response?.data?.message || fallback;
 }
 
-export async function createLoan(request: LoanCreateRequest): Promise<EmployeeLoanDetail> {
+export async function createLoan(request: LoanCreateRequest | FlexibleLoanCreateRequest): Promise<EmployeeLoanDetail> {
   const response = await clientApi.post(API.payroll.loans, request);
   return response.data.data as EmployeeLoanDetail;
 }
@@ -146,6 +148,17 @@ export function exportLoans({ search, status }: { search: string; status: string
 /** The loan deductions on a payroll being run. */
 export function useCycleLoanRecoveries(cycleId: string) {
   return useFetch<CycleLoanRecoveries>(API.payroll.cycleLoanRecoveries(cycleId));
+}
+
+/** Flexible loans (no EMI) of the employees on a payroll being run, with what this payroll recovers. */
+export function useCycleFlexibleRecoveries(cycleId: string) {
+  return useFetch<CycleFlexibleRecoveries>(API.payroll.cycleFlexibleLoanRecoveries(cycleId));
+}
+
+/** Recover `amount` of a flexible loan on this payroll ("0": nothing this month). The server checks balance and net pay. */
+export async function saveCycleRecovery(cycleId: string, loanId: string, amount: string): Promise<CycleFlexibleRecoveries> {
+  const response = await clientApi.post(API.payroll.cycleFlexibleLoanRecoveries(cycleId), { loan: loanId, amount });
+  return response.data.data as CycleFlexibleRecoveries;
 }
 
 export async function createLoanType(payload: LoanTypeWriteRequest): Promise<LoanType> {

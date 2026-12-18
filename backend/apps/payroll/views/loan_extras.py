@@ -29,6 +29,7 @@ LOAN_AUDIT_ACTIONS = (
     'loan_emi_postponed',
     'loan_foreclosed',
     'loan_instalment_changed',
+    'loan_recovery_entered',
     'loan_payment_recorded',
     'loan_payment_voided',
     'loan_closed',
@@ -45,6 +46,7 @@ ACTION_LABELS = {
     'loan_emi_postponed': 'EMI postponed',
     'loan_foreclosed': 'Loan foreclosed',
     'loan_instalment_changed': 'Monthly amount changed',
+    'loan_recovery_entered': 'Payroll recovery entered',
     'loan_payment_recorded': 'Repayment received',
     'loan_payment_voided': 'Repayment cancelled',
     'loan_closed': 'Loan settled and closed',
@@ -71,6 +73,10 @@ def _format_log_summary(log: AuditLog) -> str:
         return ' · '.join(parts)
     if action == 'loan_request_rejected':
         return f"Declined: {changes.get('note', '—')}"
+    if action == 'loan_created' and changes.get('repayment_mode') == 'flexible':
+        return f"Recorded ₹{changes.get('principal', '—')}, recovered as entered at each payroll"
+    if action == 'loan_recovery_entered':
+        return f"{changes.get('pay_month', 'Payroll')} pay: ₹{changes.get('from', '0.00')} → ₹{changes.get('to', '0.00')}"
     if action == 'loan_created':
         return f"Recorded ₹{changes.get('principal', '—')} over {changes.get('tenure_months', '—')} months"
     if action == 'loan_emi_postponed':

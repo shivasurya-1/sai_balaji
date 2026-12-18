@@ -12,12 +12,15 @@
 import { useState } from "react";
 import { useT } from "@/hooks/useI18n";
 import { usePermission } from "@/hooks/usePermission";
-import type { Employee } from "../_data";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
+import JoiningPromisesModal from "@/components/promises/JoiningPromisesModal";
+import { fullName, type Employee } from "../_data";
 import PerformActionModal from "./PerformActionModal";
 import EmployeeBasicPayModal from "./EmployeeBasicPayModal";
 import EmployeeLeaveModal from "./EmployeeLeaveModal";
+import BranchTransferModal from "./BranchTransferModal";
 
-type Open = "action" | "pay" | "leave" | null;
+type Open = "action" | "pay" | "leave" | "transfer" | "promises" | null;
 
 interface Props {
   employee: Employee;
@@ -34,10 +37,14 @@ export default function EmployeeDrawerActions({ employee, onChanged, isExited = 
   const canLeave  = usePermission("leave.view");
   const canEditPay = usePermission("payroll.edit");
   const canEditRecord = canEdit;
+  const currentUser = useCurrentUser();
+  // Head Office HR only, and never yourself (the server refuses both too). userId is the signed-in user's UUID.
+  const isViewingSelf = !!currentUser && (currentUser.userId === employee.uuid || currentUser.email === employee.email);
+  const canTransfer = usePermission("employees.transfer_branch") && !isViewingSelf && !isExited && !!employee.id;
   const [open, setOpen] = useState<Open>(null);
 
   const canAct = (canEdit || canRaise) && !isExited;
-  if (!canAct && !canPay && !canLeave) return null;
+  if (!canAct && !canPay && !canLeave && !canTransfer && !canEdit) return null;
 
   return (
     <>
@@ -45,6 +52,8 @@ export default function EmployeeDrawerActions({ employee, onChanged, isExited = 
         {canAct   && <button className="rvbtn" type="button" onClick={() => setOpen("action")}>{t("Perform an action")}</button>}
         {canPay   && <button className="rvbtn" type="button" onClick={() => setOpen("pay")}>{t("Basic pay")}</button>}
         {canLeave && <button className="rvbtn" type="button" onClick={() => setOpen("leave")}>{t("Leave")}</button>}
+        {canTransfer && <button className="rvbtn" type="button" onClick={() => setOpen("transfer")}>{t("Transfer branch")}</button>}
+        {canEdit  && <button className="rvbtn" type="button" onClick={() => setOpen("promises")}>{t("Joining promises")}</button>}
       </div>
       <div className="hint">
         {canEditRecord
@@ -61,6 +70,13 @@ export default function EmployeeDrawerActions({ employee, onChanged, isExited = 
       )}
       {open === "pay"   && <EmployeeBasicPayModal employee={employee} onClose={() => { setOpen(null); onChanged(); }} />}
       {open === "leave" && <EmployeeLeaveModal employee={employee} onClose={() => setOpen(null)} />}
+      {open === "transfer" && <BranchTransferModal employee={employee} onClose={() => setOpen(null)} onChanged={onChanged} />}
+      {open === "promises" && (
+        <JoiningPromisesModal
+          employee={{ id: employee.code, name: fullName(employee), joinedOn: employee.dateOfJoining ?? "", canAdd: !isExited }}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </>
   );
 }

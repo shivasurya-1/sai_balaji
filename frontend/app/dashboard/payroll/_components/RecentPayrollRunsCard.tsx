@@ -11,7 +11,7 @@ interface RecentPayrollRunsCardProps {
   cyclesLoading: boolean;
   canResume: boolean;
   onRunPayroll: (month?: string, year?: string) => void;
-  onResumeCycle: (id: string, status: string, cycleStart?: string) => void;
+  onResumeCycle: (id: string, status: string, payMonthDate?: string) => void;
 }
 
 export default function RecentPayrollRunsCard({ cycles, cyclesLoading, canResume, onRunPayroll, onResumeCycle }: RecentPayrollRunsCardProps) {
@@ -57,7 +57,7 @@ export default function RecentPayrollRunsCard({ cycles, cyclesLoading, canResume
                 const isTerminal = TERMINAL_STATUSES.has(c.status);
                 const handleClick = isDetail
                   ? () => router.push(`/dashboard/payroll/runs/${c.id}`)
-                  : !isTerminal && canResume ? () => onResumeCycle(c.id, c.status, c.cycle_start) : undefined;
+                  : !isTerminal && canResume ? () => onResumeCycle(c.id, c.status, c.cycle_end) : undefined;
                 return (
                 <tr key={c.id} style={{ cursor: handleClick ? "pointer" : "default" }} onClick={handleClick}>
                   <td style={{ fontWeight: 600, fontSize: 13 }}>

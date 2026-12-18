@@ -32,11 +32,13 @@ is True, or the code has no PayComponent row at all (custom other_earnings
 entries always show — there's nothing to configure "hide if zero" for).
 """
 import re
+from datetime import date
 from decimal import Decimal
 
 from django.db.models import Sum
 
 from apps.payroll.models import PayComponent
+from apps.payroll.services_pay_periods import financial_year_start, pay_month
 
 
 def _slugify_component_name(name: str) -> str:
@@ -127,10 +129,6 @@ def build_lines_for_payslip(payslip) -> list:
     return lines
 
 
-def _financial_year_start(cycle_start_date):
-    return cycle_start_date.year if cycle_start_date.month >= 4 else cycle_start_date.year - 1
-
-
 def persist_lines_for_payslip(payslip):
     """Writes PayslipLine rows for an already-computed EmployeePayslip,
     with YTD computed from previously-persisted lines for the same
@@ -144,9 +142,9 @@ def persist_lines_for_payslip(payslip):
     """
     from apps.payroll.models_payslip_line import PayslipLine
 
-    fy_start = _financial_year_start(payslip.cycle.cycle_start)
-    fy_boundary_start = payslip.cycle.cycle_start.replace(month=4, day=1) if payslip.cycle.cycle_start.month >= 4 \
-        else payslip.cycle.cycle_start.replace(year=fy_start, month=4, day=1)
+    # The financial year of the month this cycle pays (an April pay period that starts on 21 March is in the new year).
+    fy_start = financial_year_start(pay_month(payslip.cycle))
+    fy_boundary_start = date(fy_start, 4, 1)
 
     PayslipLine.objects.filter(payslip=payslip).delete()
 
@@ -155,7 +153,7 @@ def persist_lines_for_payslip(payslip):
     for line in line_dicts:
         prior_total = PayslipLine.objects.filter(
             payslip__employee_id=payslip.employee_id,
-            payslip__cycle__cycle_start__gte=fy_boundary_start,
+            payslip__cycle__cycle_end__gte=fy_boundary_start,
             payslip__cycle__cycle_start__lt=payslip.cycle.cycle_start,
             component_code=line['component_code'],
         ).aggregate(total=Sum('amount'))['total'] or Decimal('0')

@@ -9,6 +9,7 @@ import { API } from "@/lib/api/endpoints";
 import Modal from "@/components/Modal";
 import ConfirmModal from "@/components/ConfirmModal";
 import StructureCtcSettings from "./StructureCtcSettings";
+import EditComponentModal, { type ComponentEdit } from "./EditComponentModal";
 import type { CompanyAllowance, PayrollSettings, SalaryStructure, SalaryStructureListItem, SalaryComponent } from "@/types/payroll";
 
 const CALC_LABEL: Record<string, string> = {
@@ -19,6 +20,8 @@ const CALC_LABEL: Record<string, string> = {
   balance_to_ctc:      "Balances earnings to CTC",
   metro_hra_of_basic:  "Metro HRA (50%/40% of Basic)",
 };
+// On a structure whose CTC includes employer PF/ESI, "% of CTC" components are worked out on Gross (CTC less those).
+const GROSS_LABEL = "% of Gross";
 
 const TYPE_CLS: Record<string, string> = {
   earning:   "bg-[var(--info-c)] text-[var(--info)]",
@@ -84,10 +87,11 @@ export default function SalaryStructuresTab() {
   const [msg, setMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [pendingComponentChange, setPendingComponentChange] = useState<{
     component: SalaryComponent;
-    changes: Partial<Pick<SalaryComponent, "is_active" | "order">>;
+    changes: Partial<Pick<SalaryComponent, "is_active" | "order">> & Partial<ComponentEdit>;
     orderedIds?: string[];
   } | null>(null);
   const [componentEffectiveDate, setComponentEffectiveDate] = useState("");
+  const [editingComponent, setEditingComponent] = useState<SalaryComponent | null>(null);
   const [changeSaving, setChangeSaving] = useState(false);
 
   // Sidebar item (name, default flag) from the list; components from the detail
@@ -357,7 +361,7 @@ export default function SalaryStructuresTab() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-[var(--bg-mid)] border-b border-[var(--outline-v)]">
-                      {["Component", "Type", "Calc", "Value", "Taxable", "Effective from", "Order", "Status"].map(h => (
+                      {["Component", "Type", "Calc", "Value", "Taxable", "Effective from", "Order", "Status", ""].map(h => (
                         <th key={h} className="text-left text-[11px] font-semibold text-[var(--on-variant)] uppercase tracking-wider px-4 py-3 whitespace-nowrap">{t(h)}</th>
                       ))}
                     </tr>
@@ -371,7 +375,7 @@ export default function SalaryStructuresTab() {
                             {comp.component_type}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-[var(--on-variant)] text-[12px]">{t(CALC_LABEL[comp.calculation_type])}</td>
+                        <td className="px-4 py-3 text-[var(--on-variant)] text-[12px]">{t(comp.calculation_type === "percentage_of_ctc" && selectedDetail?.ctc_includes_employer_pf ? GROSS_LABEL : CALC_LABEL[comp.calculation_type])}</td>
                         <td className="px-4 py-3 font-semibold text-[var(--on-bg)]">
                           {comp.calculation_type === "fixed"
                             ? `₹${Number(comp.value).toLocaleString("en-IN")}`
@@ -425,11 +429,16 @@ export default function SalaryStructuresTab() {
                             {comp.is_active ? t("Active") : t("Inactive")}
                           </button>
                         </td>
+                        <td className="px-4 py-3">
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingComponent(comp)} aria-label={t("Edit {name}", { name: comp.name })}>
+                            <i className="ti ti-edit" /> {t("Edit")}
+                          </button>
+                        </td>
                       </tr>
                     ))}
                     {components.length === 0 && (
                       <tr>
-                        <td colSpan={8} className="px-4 py-8 text-center text-[var(--outline)] text-sm">{t("No components yet — click \"Add Component\" above")}</td>
+                        <td colSpan={9} className="px-4 py-8 text-center text-[var(--outline)] text-sm">{t("No components yet — click \"Add Component\" above")}</td>
                       </tr>
                     )}
                   </tbody>
@@ -552,7 +561,7 @@ export default function SalaryStructuresTab() {
                   }}
                   className="w-full rounded-lg border border-[var(--outline-v)] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--info)] field-select"
                 >
-                  <option value="percentage_of_ctc">{t("% of CTC")}</option>
+                  <option value="percentage_of_ctc">{t(selectedDetail?.ctc_includes_employer_pf ? GROSS_LABEL : "% of CTC")}</option>
                   <option value="percentage_of_basic">{t("% of Basic")}</option>
                   <option value="percentage_of_basic_plus_da">{t("% of Basic + DA")}</option>
                   <option value="fixed">{t("Fixed Amount")}</option>
@@ -659,6 +668,18 @@ export default function SalaryStructuresTab() {
           </div>
         </Modal>
       )}
+      {editingComponent && (
+        <EditComponentModal
+          component={editingComponent}
+          percentLabel={editingComponent.calculation_type === "percentage_of_ctc" && selectedDetail?.ctc_includes_employer_pf ? GROSS_LABEL : CALC_LABEL[editingComponent.calculation_type]}
+          onClose={() => setEditingComponent(null)}
+          onSchedule={changes => {
+            setPendingComponentChange({ component: editingComponent, changes });
+            setComponentEffectiveDate(nextCycleDate);
+            setEditingComponent(null);
+          }}
+        />
+      )}
       {pendingComponentChange && (
         <Modal
           title={pendingComponentChange.orderedIds ? t("Schedule component order") : t("Schedule component change")}
@@ -681,6 +702,8 @@ export default function SalaryStructuresTab() {
             <p className="text-sm leading-relaxed text-[var(--on-variant)]">
               {pendingComponentChange.orderedIds
                 ? t("The new component order will apply to {count} affected employee(s).", { count: pendingComponentChange.component.affected_employee_count })
+                : pendingComponentChange.changes.is_active === undefined
+                ? t("Changing {name} affects {count} employee(s) from the selected date. Payslips already issued keep the old value.", { name: pendingComponentChange.component.name, count: pendingComponentChange.component.affected_employee_count })
                 : pendingComponentChange.changes.is_active === false
                 ? t("Disabling {name} affects {count} employee(s). Existing values and historical payslips are retained; the component will be excluded from future calculations from the selected date.", { name: pendingComponentChange.component.name, count: pendingComponentChange.component.affected_employee_count })
                 : t("Enabling {name} affects {count} employee(s). Previously stored overrides will not be reused; a fresh value must be entered where required.", { name: pendingComponentChange.component.name, count: pendingComponentChange.component.affected_employee_count })}

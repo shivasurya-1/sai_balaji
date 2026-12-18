@@ -381,6 +381,13 @@ tr:hover td {
   outline-offset: 2px;
 }
 
+/* A disabled button must not look clickable: "Assign" with nobody ticked looked live and did nothing. */
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .btn-sm {
   padding: 5px 12px;
   font-size: 12px;

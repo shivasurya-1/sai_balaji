@@ -534,3 +534,15 @@ def expire_comp_off_lots_daily(self):
     except Exception as exc:
         logger.error('expire_comp_off_lots_daily error: %s', exc, exc_info=True)
         raise self.retry(exc=exc)
+
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=300)
+def confirm_employees_after_probation(self):
+    """Daily: employees whose probation has ended become Confirmed (LeaveRuleSettings.auto_confirm_after_probation)."""
+    from apps.hrms.services_probation_confirm import confirm_after_probation
+
+    try:
+        return confirm_after_probation(timezone.localdate())
+    except Exception as exc:
+        logger.error('confirm_employees_after_probation error: %s', exc, exc_info=True)
+        raise self.retry(exc=exc)

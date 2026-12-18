@@ -48,7 +48,7 @@ export default function StructureCtcSettings({ structure, onSaved }: StructureCt
         <span>
           <b>{t("CTC includes employer PF")}</b>
           <span className="block text-[11px]" style={{ color: "var(--outline)" }}>
-            {t("Employer PF is taken out of the CTC first and the components below split what remains (Gross). Loss of pay is worked out on the CTC.")}
+            {t("Gross = CTC less employer PF (12% of Basic, up to the PF wage ceiling) and, when the next setting is on and Gross is within the ESI limit, employer ESI. The components below split Gross, rounded to the rupee; loss of pay is worked out on Gross.")}
           </span>
         </span>
       </label>

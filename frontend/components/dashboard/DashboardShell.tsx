@@ -29,6 +29,7 @@ import FaceModelPreloader from "@/components/FaceModelPreloader";
 import FaceRegistrationBanner from "@/components/FaceRegistrationBanner";
 import PageBackButton from "@/components/dashboard/PageBackButton";
 import { PageBackProvider } from "@/hooks/usePageBack";
+import { useModules } from "@/hooks/useModules";
 import { FEATURES } from "@/lib/features";
 
 export default function DashboardShell({
@@ -72,7 +73,8 @@ export default function DashboardShell({
       can_manage_team: viewedAccess?.can_manage_team ?? false,
     }
     : session;
-  const visibleNav = buildNav(navSession.permissions ?? []);
+  const { isOn: isModuleOn } = useModules();
+  const visibleNav = buildNav(navSession.permissions ?? [], isModuleOn);
   // The bar groups the pages into dropdowns by section (groupNav); the flat list still feeds global search and
   // the active-page lookup below.
   const navGroups = groupNav(visibleNav);
@@ -121,7 +123,7 @@ export default function DashboardShell({
   });
   // The workspace has its own tab bar, so its top bar carries only the modules a person's extra permissions add
   // (empty for an ordinary employee). Everywhere else the bar is the full permission-filtered navigation.
-  const baseBar = isEssPage ? workspaceNav(navSession.permissions ?? []).bar : navGroups.bar;
+  const baseBar = isEssPage ? workspaceNav(navSession.permissions ?? [], isModuleOn).bar : navGroups.bar;
   const topBar = withTeamLink(withHomeLinks(baseBar, { hasHrDashboard, isSuperuser }), isTeamManager, { keepDashboard: isSuperuser });
   // On the workspace the search offers exactly the pages the top bar does: the self-service modules (Leave, Documents ...) live in the
   // workspace's own tabs there, so listing them in the search would bring back what the bar leaves out.

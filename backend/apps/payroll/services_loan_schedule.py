@@ -157,7 +157,9 @@ def _month_index(anchor: date, day: date) -> int:
 
 def rebuild_schedule(loan: EmployeeLoan, *, after: LoanEmiSchedule | None = None, instalment: Decimal | None = None) -> list[LoanEmiSchedule]:
     """Work out the instalments still to come again. Kept as they are: everything deducted or missed, instalments on a
-    payroll cycle, and (with `after`) pending ones up to and including that row."""
+    payroll cycle, and (with `after`) pending ones up to and including that row. A flexible loan has no plan to rebuild."""
+    if loan.is_flexible:
+        return []
     rows = list(LoanEmiSchedule.objects.select_for_update().filter(loan=loan))
     open_rows = [row for row in rows if row.status == LoanEmiSchedule.STATUS_PENDING and not row.deducted_in_cycle_id
                  and (after is None or (row.pk != after.pk and _row_key(row) > _row_key(after)))]

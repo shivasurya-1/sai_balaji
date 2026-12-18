@@ -163,7 +163,7 @@ class Command(BaseCommand):
 
     def _adjustments(self, user, person):
         start = sb.COMPANIES[person['company']][4][0]
-        month = start.replace(day=1)
+        month = sb.COMPANIES[person['company']][4][1].replace(day=1)   # the month being paid (the period's end month)
         for key, kind, label in self.ADJUSTMENTS:
             if person.get(key):
                 PayrollAdjustment.objects.get_or_create(employee=user, month=month, label=label,

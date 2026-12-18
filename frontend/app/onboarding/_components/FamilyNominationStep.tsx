@@ -16,10 +16,10 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "@/hooks/useI18n";
 import FamilyMemberCard from "./FamilyMemberCard";
 import NominationLane from "./NominationLane";
-import { RELATIONSHIPS, RELATIONSHIP_LABELS, SCHEMES, type FamilyEntry, type NomineeEntry } from "./familyNominationTypes";
+import { RELATIONSHIPS, RELATIONSHIP_LABELS, SCHEMES, type FamilyEntry, type FamilyFiles, type NomineeEntry } from "./familyNominationTypes";
 import { duplicateRoleIds, namedMembers, presetFor, schemeState, schemeTotal, sharesIn } from "./nominationRules";
 
-export type { FamilyEntry, NomineeEntry } from "./familyNominationTypes";
+export type { FamilyEntry, FamilyFiles, NomineeEntry } from "./familyNominationTypes";
 
 type FamilyFieldValue = string | boolean;
 
@@ -33,13 +33,15 @@ interface Props {
   onNomineeFieldChange: (id: string, field: keyof NomineeEntry, value: string) => void;
   onRemoveNominee: (id: string) => void;
   error: string | null;
+  /** Aadhaar card uploads of the family members. */
+  files?: FamilyFiles;
 }
 
 const PILL: React.CSSProperties = { fontSize: 12, fontWeight: 600, padding: "4px 10px", borderRadius: 999, background: "var(--surface-2, #f3f4f6)", color: "var(--ink-2, #374151)" };
 const DOT: Record<string, string> = { short: "var(--warn, #d97706)", complete: "var(--success, #16a34a)", over: "var(--crit, #dc2626)" };
 
 export default function FamilyNominationStep({
-  familyEntries, nomineeEntries, onAddFamily, onFamilyFieldChange, onRemoveFamily, onAddNominee, onNomineeFieldChange, onRemoveNominee, error,
+  familyEntries, nomineeEntries, onAddFamily, onFamilyFieldChange, onRemoveFamily, onAddNominee, onNomineeFieldChange, onRemoveNominee, error, files,
 }: Props) {
   const t = useT();
   // Cards the person has opened. A card with no name is always open, and one that already has a name starts closed.
@@ -107,6 +109,7 @@ export default function FamilyNominationStep({
   return (
     <div style={{ display: "grid", gap: 18 }}>
       {error && <div className="alert alert-error">{error}</div>}
+      {files?.error && <div role="alert" className="alert alert-error"><i className="ti ti-alert-circle" /><div>{files.error}</div></div>}
 
       <div role="status" aria-label={t("Summary")} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <span style={PILL}>{people.length === 1 ? t("{count} family member", { count: people.length }) : t("{count} family members", { count: people.length })}</span>
@@ -141,7 +144,7 @@ export default function FamilyNominationStep({
         <div style={{ display: "grid", gap: 10 }}>
           {familyEntries.map(entry => (
             <FamilyMemberCard
-              key={entry.id} entry={entry} isOpen={openIds.has(entry.id)} isNominee={nominatedIds.has(entry.id)}
+              key={entry.id} entry={entry} isOpen={openIds.has(entry.id)} isNominee={nominatedIds.has(entry.id)} files={files}
               roleNote={duplicates.has(entry.id) ? t("Another {relationship} is already listed.", { relationship: t(RELATIONSHIP_LABELS[entry.relationship]).toLowerCase() }) : null}
               onToggle={() => toggle(entry.id, openIds.has(entry.id))} onChange={(field, value) => changeFamily(entry.id, field, value)} onRemove={() => onRemoveFamily(entry.id)}
             />
@@ -165,6 +168,7 @@ export default function FamilyNominationStep({
               key={scheme.value} scheme={scheme} nominees={sharesIn(nomineeEntries, scheme.value)} allNominees={nomineeEntries}
               total={schemeTotal(nomineeEntries, scheme.value)} members={selectable} canAdd={people.length > 0}
               onAdd={() => addNominee(scheme.value)} onBlocked={nomineeBlocked} onField={onNomineeFieldChange} onRemove={onRemoveNominee}
+              files={files} onMemberField={onFamilyFieldChange}
             />
           ))}
         </div>

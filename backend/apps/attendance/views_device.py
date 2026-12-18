@@ -8,6 +8,7 @@ PHASE6B_REPORT.md).
 from __future__ import annotations
 
 from datetime import datetime
+import hmac
 
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -32,6 +33,8 @@ class DevicePunchPushView(APIView):
         rows = request.data.get('punches')
         if not isinstance(rows, list) or not rows:
             return error('punches must be a non-empty list.', http_status=status.HTTP_400_BAD_REQUEST)
+        if len(rows) > 500:
+            return error('At most 500 punches may be sent per request.', http_status=status.HTTP_400_BAD_REQUEST)
 
         parsed_rows = []
         for i, row in enumerate(rows):
@@ -64,7 +67,8 @@ class PetpoojaPunchIngestView(APIView):
         from django.conf import settings
 
         expected = settings.DEVICE_PUNCH_ACCESS_TOKEN
-        if expected and request.headers.get('access_token', '') != expected:
+        provided = request.headers.get('access_token', '')
+        if expected and not hmac.compare_digest(provided, expected):
             return Response({'status': False, 'message': 'unauthorized'}, status=status.HTTP_401_UNAUTHORIZED)
 
         records = request.data

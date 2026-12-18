@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useT } from "@/hooks/useI18n";
 import { saveLeaveRules, useLeaveRules } from "@/hooks/useLeaveRules";
 import type { ExtraClSlab, LeaveRules } from "@/types/leaveRules";
+import AutomaticRulesCard from "./_components/AutomaticRulesCard";
 import ExtraClSlabsEditor from "./_components/ExtraClSlabsEditor";
 
 type Draft = Omit<LeaveRules, "updated_at" | "can_edit">;
@@ -38,6 +39,7 @@ export default function LeaveRulesPage() {
         leave_year_start_month: data.leave_year_start_month, sunday_full_day_enabled: data.sunday_full_day_enabled,
         sunday_full_day_start: data.sunday_full_day_start, sunday_full_day_end: data.sunday_full_day_end,
         biometric_retention_days: data.biometric_retention_days,
+        auto_confirm_after_probation: data.auto_confirm_after_probation, worker_leave_unpaid: data.worker_leave_unpaid,
       });
     }
   }, [data]);
@@ -102,6 +104,9 @@ export default function LeaveRulesPage() {
             onChange={e => update("sunday_full_day_end", e.target.value)} />
         </div>
       </div>
+
+      <AutomaticRulesCard autoConfirm={draft.auto_confirm_after_probation} workerLeaveUnpaid={draft.worker_leave_unpaid} readOnly={readOnly}
+        onAutoConfirm={value => update("auto_confirm_after_probation", value)} onWorkerLeaveUnpaid={value => update("worker_leave_unpaid", value)} />
 
       <ExtraClSlabsEditor enabled={draft.extra_cl_enabled} baseDays={draft.extra_cl_base_days} slabs={draft.extra_cl_slabs} readOnly={readOnly}
         onEnabled={value => update("extra_cl_enabled", value)} onBaseDays={value => update("extra_cl_base_days", value)}

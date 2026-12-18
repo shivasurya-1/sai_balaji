@@ -10,7 +10,7 @@ const refetch = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock("@/lib/clientApi", () => ({ default: { patch } }));
-vi.mock("@/lib/api/endpoints", () => ({ API: { settings: { approvalRules: "/settings/approval-rules/" } } }));
+vi.mock("@/lib/api/endpoints", () => ({ API: { settings: { approvalRules: "/settings/approval-rules/", approvalGroups: { list: "/settings/approval-groups/", routing: "/settings/approval-groups/routing/", detail: (id: string) => id, levels: (id: string) => id } } } }));
 vi.mock("@/hooks/useFetch", () => ({ useFetch: () => ({ data: mock.loading ? null : mock.rules, loading: mock.loading, error: mock.error, refetch }) }));
 vi.mock("@/components/SearchableSelect", () => ({
   default: ({ value, onChange, options, placeholder }: { value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; placeholder?: string }) => (

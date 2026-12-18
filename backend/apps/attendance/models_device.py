@@ -96,6 +96,9 @@ class DevicePunchLog(models.Model):
     device_time = models.DateTimeField()
     received_at = models.DateTimeField(auto_now_add=True)
     clock_skew_seconds = models.IntegerField(null=True, blank=True, help_text='received_at - device_time, in seconds.')
+    # Which punch location let an accepted punch in: master_branch, site_assignment or punch_location
+    # (services_device_locations.MATCH_*). Blank for rejected rows and for rows logged before this was recorded.
+    location_match = models.CharField(max_length=20, blank=True, default='')
 
     class Meta:
         db_table = 'attendance_device_punch_logs'

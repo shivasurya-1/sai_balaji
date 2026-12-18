@@ -27,6 +27,7 @@ from django.utils import timezone
 
 from core.permissions import has_perm as _has_perm
 
+from apps.accounts.services_approval_groups import approver_pool_ids, is_pool_approver
 from apps.attendance.models import AttendanceCorrection, AttendancePunch
 
 logger = logging.getLogger(__name__)
@@ -75,8 +76,10 @@ def _can_hr_access_request(hr_user, correction: AttendanceCorrection) -> bool:
     """
     if _is_branch_admin(hr_user):
         return _branch_admin_covers(hr_user, correction.employee)
+    if is_pool_approver(hr_user, correction.l1_approver_id):
+        return True
     if correction.l2_approver_id:
-        return correction.l2_approver_id == hr_user.id
+        return is_pool_approver(hr_user, correction.l2_approver_id)
     branch = _user_branch(hr_user)
     if not branch:
         return True
@@ -94,14 +97,13 @@ def _can_approve_at_stage(user, correction: AttendanceCorrection, stage: str) ->
     if _is_branch_admin(user):
         return _branch_admin_covers(user, correction.employee)
 
+    # The designated approver, or someone sharing their role pool (approval groups: either of two Regional Admins).
     if stage == 'l1':
-        if correction.l1_approver_id:
-            return correction.l1_approver_id == user.id
-        return False
+        return is_pool_approver(user, correction.l1_approver_id)
 
     if stage == 'l2':
         if correction.l2_approver_id:
-            return correction.l2_approver_id == user.id
+            return is_pool_approver(user, correction.l2_approver_id)
         return _has_perm(user, 'attendance.create') and _can_hr_access_request(user, correction)
 
     return False
@@ -137,10 +139,14 @@ def _approval_scope_filter(user) -> Q:
         return branch_scope_q(user, 'employee__branch') if branch else Q()
 
     is_manager = can_manage_team(user)
-    scope = Q(l1_approver=user) if is_manager else None
+    can_approve = _has_perm(user, 'attendance.create')
+    # A designated L1 approver sees their queue whether or not they manage a team (approval groups can name Branch HR, a
+    # Regional Admin or a Director); the pool lets the other holders of the same role see it too.
+    pool = approver_pool_ids(user)
+    scope = Q(l1_approver_id__in=pool) if is_manager or can_approve else None
 
-    if _has_perm(user, 'attendance.create'):
-        l2_scope = Q(l2_approver=user)
+    if can_approve:
+        l2_scope = Q(l2_approver_id__in=pool)
         if not is_manager:
             branch = _user_branch(user)
             orphaned = Q(l2_approver__isnull=True)
@@ -171,18 +177,14 @@ def submit_correction(
     escalation rule leave requests use. Also escalates to L2 when the
     employee has no reporting manager set, so the request is never orphaned.
     """
-    l1, l2 = _resolve_approval_chain(employee)
+    from apps.accounts.services_request_routing import notify_informed, route_request
 
-    if can_manage_team(employee) or l1 is None:
-        initial_status = AttendanceCorrection.STATUS_L2_PENDING
-        l1_approver    = None
-        l2_approver    = l2
-    else:
-        initial_status = AttendanceCorrection.STATUS_PENDING
-        l1_approver    = l1
-        l2_approver    = l2
+    route = route_request(employee, 'attendance_correction')
+    initial_status = AttendanceCorrection.STATUS_L2_PENDING if route.starts_at_l2 else AttendanceCorrection.STATUS_PENDING
+    l1_approver    = route.l1
+    l2_approver    = route.l2
 
-    return AttendanceCorrection.objects.create(
+    correction = AttendanceCorrection.objects.create(
         employee=employee,
         date=date,
         punch_type=punch_type,
@@ -195,6 +197,8 @@ def submit_correction(
         l1_approver=l1_approver,
         l2_approver=l2_approver,
     )
+    notify_informed(route, employee, 'attendance_correction', str(correction.id), f'attendance correction for {date:%d %b %Y}')
+    return correction
 
 
 def list_corrections(

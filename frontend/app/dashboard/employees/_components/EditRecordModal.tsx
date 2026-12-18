@@ -29,14 +29,14 @@
 //   7 Assets                 AssetsList (real import)               /onboarding/employees/<uuid>/assets
 //
 // Note on Basic pay: BasicPayStep itself only ever displays a live PREVIEW
-// breakdown (it calls estimate_salary_breakdown(), not the real payroll
-// engine) — it has no save endpoint of its own in either Hire or here.
-// employment.annual_ctc/salary_structure are seeded from this employee's
+// (the real payroll engine's full month, /payroll/salary-preview/) — it has
+// no save endpoint of its own in either Hire or here.
+// employment.monthly_ctc/salary_structure/pf_mode/esi_mode are seeded from this employee's
 // current active EmployeeSalaryConfig (the same history
 // API.payroll.employeeSalaryHistory(uuid) the full Salary tab reads) and,
 // on Save changes, a new EmployeeSalaryConfig revision is POSTed via
 // API.payroll.employeeSalary — the SAME write path the full Salary tab
-// uses — but ONLY when the CTC/structure actually changed from what was
+// uses — but ONLY when the salary inputs actually changed from what was
 // loaded, so opening this section without editing it never creates a
 // spurious revision row (see the save handler below for the exact check).
 //
@@ -46,14 +46,15 @@
 // reporting_manager_id, dotted_line_manager_id, work_location, work_mode,
 // probation_period_months, notice_period_days — see the backend
 // employees_detail.py whitelist extension that went with this change).
-// Others (weekly_off_policy, working_hours_policy/shift, salary_structure,
-// annual_ctc, pay_group, attendance_scheme) have NO post-hire
+// Others (weekly_off_policy, working_hours_policy/shift, pay_group,
+// attendance_scheme) have NO post-hire
 // write path anywhere in this codebase yet — they render (same UI, same
 // fields, matching the explicit request) but are NOT sent on save; this is
 // stated in-code at the save call, not silently dropped without a trace.
 
 import { matchEmploymentType } from "@/lib/employmentType";
 import { parseApiError } from "@/lib/apiError";
+import { monthlyCtcError, salaryDraftFromFields, salaryFieldsFromDraft, salaryFieldsFromRecord, salarySavePayload } from "@/lib/salaryFields";
 import { MARITAL_STATUS_OPTIONS } from "@/lib/maritalStatus";
 import { usePermission } from "@/hooks/usePermission";
 import { useT } from "@/hooks/useI18n";
@@ -81,6 +82,10 @@ import EditRecordEmploymentStep from "./EditRecordEmploymentStep";
 import DocumentsChecklistStep, { docItemsFromConfig, EMPTY_VERIFICATION, type VerificationDraft } from "../../hire/[hireActionId]/_components/DocumentsChecklistStep";
 import type { DocumentTypeConfig } from "@/types/documentTypeConfig";
 import { useFetch } from "@/hooks/useFetch";
+import { useFamilyAadhaarFiles } from "@/hooks/useFamilyAadhaarFiles";
+import { familyIdentityProblem, identityPayload } from "@/lib/familyIdentity";
+import FamilyIdentityFields from "@/app/onboarding/_components/FamilyIdentityFields";
+import NomineeIdentity from "@/app/onboarding/_components/NomineeIdentity";
 import EmergencyContactsList, { type EmergencyContactEntry } from "../../hire/[hireActionId]/_components/EmergencyContactsList";
 import AddressFields, { EMPTY_ADDRESS_EXTRAS, type AddressExtras, type AddressFormFields } from "../../hire/[hireActionId]/_components/AddressFields";
 import { type FamilyEntry, type NomineeEntry } from "@/app/onboarding/_components/FamilyNominationStep";
@@ -290,7 +295,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
   // is only created on save if these actually changed, so opening and
   // closing Basic pay without editing anything never creates a spurious
   // revision row.
-  const baselineCtc = useRef({ annualCtc: "", salaryStructure: "" });
+  const baselineCtc = useRef("");
   const [positionTitle, setPositionTitle] = useState("");
   // Date of joining is only sent when changed, so saving never trips the backend's post-onboarding lock needlessly.
   const baselineJoiningDate = useRef("");
@@ -338,6 +343,8 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
   const [assetErr, setAssetErr] = useState<string | null>(null);
   const [eduExpErr, setEduExpErr] = useState<string | null>(null);
   const deletedFamilyIds = useRef<Set<string>>(new Set());
+  const familyDocumentPath = useCallback((memberId: string) => API.onboarding.employees.familyDocument(uuid, memberId), [uuid]);
+  const { files: aadhaarFiles, uploadAll: uploadAadhaarCards, discard: discardAadhaarCard, hasWaiting: hasAadhaarCardWaiting } = useFamilyAadhaarFiles(familyDocumentPath);
   const deletedNomineeIds = useRef<Set<string>>(new Set());
   const deletedAssetIds = useRef<Set<string>>(new Set());
   const deletedEducationIds = useRef<Set<string>>(new Set());
@@ -356,7 +363,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
     setSaveError(null);
   }, [
     personal, employment, statutory, values, familyEntries, nomineeEntries,
-    educationEntries, experienceEntries, assetEntries, coreSkills, certifications, emergencyContacts,
+    educationEntries, experienceEntries, assetEntries, coreSkills, certifications, emergencyContacts, hasAadhaarCardWaiting,
   ]);
 
   // Dirty-tracking for the close (X) confirmation — baselineRef is captured
@@ -469,7 +476,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
 
   function isDirty(): boolean {
     if (!baselineRef.current) return false; // nothing loaded yet to compare against
-    return JSON.stringify(buildSnapshot()) !== baselineRef.current;
+    return hasAadhaarCardWaiting || JSON.stringify(buildSnapshot()) !== baselineRef.current;
   }
 
   // Kept in sync every render so the native `beforeunload` listener (added
@@ -597,17 +604,20 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
         .then(r => setEduExpFieldConfig(r.data?.data ?? { education: [], experience: [] })),
       clientApi.get<{ data: EmployeeSalaryConfig[] }>(API.payroll.employeeSalaryHistory(uuid)).then(r => {
         const current = (r.data?.data ?? []).find(h => h.is_active) ?? null;
-        const annualCtc = current ? String(Math.round(Number(current.annual_ctc))) : "";
-        const salaryStructure = current?.salary_structure ?? "";
-        baselineCtc.current = { annualCtc, salaryStructure };
-        setEmployment(e => ({ ...e, annual_ctc: annualCtc, salary_structure: salaryStructure }));
+        const salary = salaryDraftFromFields(salaryFieldsFromRecord(current));
+        baselineCtc.current = JSON.stringify(salary);
+        setEmployment(e => ({ ...e, ...salary }));
       }),
     ]).then(() => setListsLoaded(true));
   }, [uuid]);
 
+  const changeFamilyField = (id: string, field: keyof FamilyEntry, value: string) => setFamilyEntries(p => p.map(x => (x.id === id ? { ...x, [field]: value } : x)));
+
   const saveFamilyAndNominees = useCallback(async () => {
     if (!familyEntries.every(e => e.name.trim())) { setFamilyErr(t("Name is required for every family member entry.")); return false; }
     if (!nomineeEntries.every(e => e.family_member)) { setFamilyErr(t("Select a family member for every nominee entry.")); return false; }
+    const identityProblem = familyIdentityProblem(familyEntries);
+    if (identityProblem) { setFamilyErr(identityProblem); return false; }
     setFamilyErr(null);
     try {
       for (const id of deletedFamilyIds.current) await clientApi.delete(API.onboarding.employees.familyDetail(uuid, id));
@@ -616,7 +626,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
       const idMap = new Map<string, string>();
       const savedFamily: FamilyEntry[] = [];
       for (const entry of familyEntries) {
-        const payload = { name: entry.name.trim(), relationship: entry.relationship, date_of_birth: entry.date_of_birth || null, gender: entry.gender, blood_group: entry.blood_group, is_dependent: entry.is_dependent };
+        const payload = { name: entry.name.trim(), relationship: entry.relationship, date_of_birth: entry.date_of_birth || null, gender: entry.gender, blood_group: entry.blood_group, is_dependent: entry.is_dependent, ...identityPayload(entry) };
         const isNew = entry.id.startsWith("temp-");
         const res = isNew
           ? await clientApi.post<{ data: FamilyEntry }>(API.onboarding.employees.family(uuid), payload)
@@ -641,13 +651,16 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
         savedNominees.push(res.data?.data ?? { ...entry, family_member: realFamilyId });
       }
       setNomineeEntries(savedNominees);
+      const cards = await uploadAadhaarCards(savedFamily, idMap);
+      setFamilyEntries(cards.people);
+      if (cards.problem) { setFamilyErr(cards.problem); return false; }
       return true;
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setFamilyErr(msg ?? t("Failed to save family & nomination details."));
       return false;
     }
-  }, [familyEntries, nomineeEntries, uuid, t]);
+  }, [familyEntries, nomineeEntries, uuid, t, uploadAadhaarCards]);
 
   const saveAssets = useCallback(async () => {
     if (!assetEntries.every(e => e.asset_type)) { setAssetErr(t("Select an asset type for every entry.")); return false; }
@@ -848,20 +861,21 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
       // fixed note is used here since this modal has no dedicated
       // reason/effective-date picker the way the full Salary tab does.
       let ctcOk = true;
-      if (employment.annual_ctc && (
-        employment.annual_ctc !== baselineCtc.current.annualCtc || employment.salary_structure !== baselineCtc.current.salaryStructure
-      )) {
+      const salary = salaryFieldsFromDraft(employment);
+      const salaryKey = JSON.stringify(salaryDraftFromFields(salary));
+      if (employment.monthly_ctc.trim() && salaryKey !== baselineCtc.current) {
         try {
+          const ctcProblem = monthlyCtcError(employment.monthly_ctc, true);
+          if (ctcProblem) throw new Error(ctcProblem);
+          const { performance_hold: _keepCurrentHold, ...salaryBody } = salarySavePayload(salary);
           await clientApi.post(API.payroll.employeeSalary, {
-            employee: uuid, annual_ctc: employment.annual_ctc,
+            employee: uuid, ...salaryBody,
             effective_from: new Date().toISOString().split("T")[0],
-            salary_structure: employment.salary_structure || null,
             reason: "other", reason_note: "Updated via Edit record",
           });
-          baselineCtc.current = { annualCtc: employment.annual_ctc, salaryStructure: employment.salary_structure };
+          baselineCtc.current = salaryKey;
         } catch (err: unknown) {
-          const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-          setSaveError(msg ?? t("Failed to save the CTC change."));
+          setSaveError(parseApiError(err, t("Failed to save the CTC change.")).message);
           ctcOk = false;
         }
       }
@@ -1231,8 +1245,8 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
 
               {step === 2 && (
                 <BasicPayStep
-                  annualCtc={employment.annual_ctc} salaryStructureId={employment.salary_structure}
-                  branchName={employment.branch} value={basicPay} onChange={setBasicPay}
+                  salary={salaryFieldsFromDraft(employment)} branchName={employment.branch}
+                  employmentType={employment.employment_type} employee={uuid} value={basicPay} onChange={setBasicPay}
                 />
               )}
 
@@ -1251,7 +1265,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
 
               {step === 4 && (
                 <div className="mstep on">
-                  {familyErr && <div className="alert alert-error" style={{ marginBottom: 16 }}>{familyErr}</div>}
+                  {(familyErr || aadhaarFiles.error) && <div className="alert alert-error" style={{ marginBottom: 16 }}>{familyErr || aadhaarFiles.error}</div>}
 
                   <div className="sechead">{t("FAMILY MEMBERS")}</div>
                   <div className="hint" style={{ marginBottom: 14 }}>
@@ -1262,7 +1276,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                         <span className="text-[11px] font-bold uppercase tracking-wide" style={{ color: "var(--on-variant)" }}>{t("Family member")}</span>
                         <button className="btn btn-ghost btn-sm" type="button" style={{ color: "var(--error)" }}
-                          onClick={() => { if (!entry.id.startsWith("temp-")) deletedFamilyIds.current.add(entry.id); setFamilyEntries(p => p.filter(e => e.id !== entry.id)); setNomineeEntries(p => p.filter(n => n.family_member !== entry.id)); }}>
+                          onClick={() => { if (!entry.id.startsWith("temp-")) deletedFamilyIds.current.add(entry.id); discardAadhaarCard(entry.id); setFamilyEntries(p => p.filter(e => e.id !== entry.id)); setNomineeEntries(p => p.filter(n => n.family_member !== entry.id)); }}>
                           {t("Remove")}
                         </button>
                       </div>
@@ -1290,6 +1304,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
                             <option value="yes">{t("Yes")}</option><option value="no">{t("No")}</option>
                           </select>
                         </div>
+                        <FamilyIdentityFields isCompact entry={entry} files={aadhaarFiles} onChange={(field, value) => changeFamilyField(entry.id, field, value)} />
                       </div>
                     </div>
                   ))}
@@ -1336,6 +1351,7 @@ export default function EditRecordModal({ employee, onClose, onChanged }: EditRe
                           </div>
                           <div className="f"><label>{t("Share %")}</label><input className="finput" type="number" min={0} max={100} value={entry.share_percentage} onChange={e => setNomineeEntries(p => p.map(x => x.id === entry.id ? { ...x, share_percentage: e.target.value.replace(/[^0-9]/g, "") } : x))} /></div>
                         </div>
+                        {familyMember && <NomineeIdentity key={familyMember.id} isCompact member={familyMember} files={aadhaarFiles} onChange={(field, value) => changeFamilyField(familyMember.id, field, value)} />}
                       </div>
                     );
                   })}

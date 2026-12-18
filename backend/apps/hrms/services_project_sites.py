@@ -39,7 +39,7 @@ def workers_at(project: Project, on: date | None = None) -> QuerySet:
     return ProjectSiteAssignment.objects.select_related('employee').filter(assignments_on(on), project=project)
 
 
-def _check_project_open(project: Project, effective_from: date) -> None:
+def check_project_open(project: Project, effective_from: date) -> None:
     if project.status == Project.STATUS_COMPLETED:
         raise SiteAssignmentError(f'{project.name} is completed; workers can no longer be assigned to it.')
     if effective_from < project.start_date:
@@ -48,23 +48,30 @@ def _check_project_open(project: Project, effective_from: date) -> None:
         raise SiteAssignmentError(f'{project.name} ended on {project.end_date}; the assignment cannot start later.')
 
 
+def is_already_at(latest: ProjectSiteAssignment | None, project: Project) -> bool:
+    return latest is not None and latest.effective_to is None and latest.project_id == project.id
+
+
+def start_date_problem(employee, latest: ProjectSiteAssignment | None, effective_from: date) -> str:
+    """Why `employee` cannot start at a new site on this date, or '' when they can."""
+    if latest is not None and latest.effective_from >= effective_from:
+        return f'{employee.full_name} has an assignment starting {latest.effective_from}; a new one must start after it.'
+    return ''
+
+
 def _assign_one(employee, project: Project, effective_from: date, actor, reason: str) -> ProjectSiteAssignment | None:
     """Move one worker to `project` from `effective_from`. Returns None when they are already there."""
     latest = (
         ProjectSiteAssignment.objects.select_for_update()
         .filter(employee=employee).order_by('-effective_from').first()
     )
-    if latest is not None:
-        if latest.effective_to is None and latest.project_id == project.id:
-            return None
-        if latest.effective_from >= effective_from:
-            raise SiteAssignmentError(
-                f'{employee.full_name} has an assignment starting {latest.effective_from}; '
-                'a new one must start after it.'
-            )
-        if latest.effective_to is None or latest.effective_to >= effective_from:
-            latest.effective_to = effective_from - timedelta(days=1)
-            latest.save(update_fields=['effective_to', 'updated_at'])
+    if is_already_at(latest, project):
+        return None
+    if problem := start_date_problem(employee, latest, effective_from):
+        raise SiteAssignmentError(problem)
+    if latest is not None and (latest.effective_to is None or latest.effective_to >= effective_from):
+        latest.effective_to = effective_from - timedelta(days=1)
+        latest.save(update_fields=['effective_to', 'updated_at'])
     return ProjectSiteAssignment.objects.create(
         project=project, employee=employee, effective_from=effective_from, reason=reason, assigned_by=actor,
     )
@@ -73,7 +80,7 @@ def _assign_one(employee, project: Project, effective_from: date, actor, reason:
 def assign_to_project(employees, project: Project, effective_from: date, actor, reason: str = '') -> list:
     """Assign (or transfer) every worker in `employees` to `project` from `effective_from`, all or nothing.
     A worker's previous site is closed the day before. Workers already at this project are left as they are."""
-    _check_project_open(project, effective_from)
+    check_project_open(project, effective_from)
     created = []
     with transaction.atomic():
         for employee in employees:

@@ -1,6 +1,6 @@
 """
-Which documents are required at hire. Five, shown with a red * on the Hire wizard's Documents step: PAN, Aadhaar, 10th, 12th and
-Degree certificates. Cancelled Cheque (migration 0222) and Signed Offer Letter (migration 0219) are optional.
+Which documents are required at hire. Six, shown with a red * on the Hire wizard's Documents step: PAN, Aadhaar, 10th, 12th and
+Degree certificates, and the first page of the bank passbook (migration 0245). Cancelled Cheque (migration 0222) and Signed Offer Letter (migration 0219) are optional.
 
 The screen only displays this; the server's gate reads DocumentTypeConfig.required, so the data is what these tests pin down.
 An in-memory cache stands in for Redis so nothing here touches the shared cache the running servers use.
@@ -17,8 +17,8 @@ from core.cache_service import DocumentTypeConfigCacheService
 
 LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 
-REQUIRED_KEYS = {'pan_card', 'aadhaar_card', 'tenth_certificate', 'twelfth_certificate', 'degree_certificate'}
-REQUIRED_LABELS = {'PAN Card', 'Aadhaar Card', '10th Certificate', '12th Certificate', 'Degree Certificate'}
+REQUIRED_KEYS = {'pan_card', 'aadhaar_card', 'tenth_certificate', 'twelfth_certificate', 'degree_certificate', 'bank_passbook'}
+REQUIRED_LABELS = {'PAN Card', 'Aadhaar Card', '10th Certificate', '12th Certificate', 'Degree Certificate', 'Bank Passbook (First Page)'}
 
 
 @override_settings(CACHES=LOCMEM)
@@ -30,19 +30,25 @@ class RequiredDocumentTests(TestCase):
         for key in ('cancelled_cheque', 'signed_offer_letter'):
             self.assertFalse(DocumentTypeConfig.objects.get(type_key=key).required, key)
 
-    def test_exactly_the_five_documents_are_required(self):
+    def test_exactly_the_six_documents_are_required(self):
         required = set(DocumentTypeConfig.objects.filter(required=True, visible=True).values_list('type_key', flat=True))
         self.assertEqual(required, REQUIRED_KEYS)
 
-    def test_a_hire_with_no_documents_is_told_to_upload_only_the_five(self):
+    def test_a_hire_with_no_documents_is_told_to_upload_only_the_six(self):
         employee = make_user('docs-none@test.com', employee_id='EMPDOC001')
         self.assertEqual(set(_missing_required_docs(employee)), REQUIRED_LABELS)
 
-    def test_the_five_alone_leave_nothing_missing(self):
-        employee = make_user('docs-five@test.com', employee_id='EMPDOC002')
+    def test_the_six_alone_leave_nothing_missing(self):
+        employee = make_user('docs-six@test.com', employee_id='EMPDOC002')
         for key in REQUIRED_KEYS:
             EmployeeDocument.objects.create(user=employee, document_type=key, file=f'test/{key}.pdf', file_name=f'{key}.pdf', file_size=10)
         self.assertEqual(_missing_required_docs(employee), [])
+
+    def test_the_passbook_alone_missing_is_asked_for_by_name(self):
+        employee = make_user('docs-nopass@test.com', employee_id='EMPDOC003')
+        for key in REQUIRED_KEYS - {'bank_passbook'}:
+            EmployeeDocument.objects.create(user=employee, document_type=key, file=f'test/{key}.pdf', file_name=f'{key}.pdf', file_size=10)
+        self.assertEqual(_missing_required_docs(employee), ['Bank Passbook (First Page)'])
 
     def test_other_documents_stay_as_they_were(self):
         """Only the cheque changed: passport, payslips, experience letter, address proof and other were already optional."""

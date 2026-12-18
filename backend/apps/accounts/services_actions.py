@@ -67,9 +67,16 @@ def _handle_set_employment_status(action: EmploymentAction, effect: dict) -> dic
     return {'set_employment_status': previous_status}
 
 
+def _handle_set_branch(action: EmploymentAction, effect: dict) -> dict:
+    from apps.accounts.services_branch_transfer import handle_set_branch
+    return handle_set_branch(action, effect)
+
+
 EFFECT_HANDLERS = {
     'set_placement': _handle_set_placement,
     'set_employment_status': _handle_set_employment_status,
+    # Branch transfer (services_branch_transfer): master branch with dated history, optional seat and salary.
+    'set_branch': _handle_set_branch,
 }
 
 
@@ -169,6 +176,9 @@ def reverse_employment_action(action: EmploymentAction, *, reason: str, created_
     )
 
     with transaction.atomic():
+        if 'set_branch' in action.previous_values:
+            from apps.accounts.services_branch_transfer import undo_set_branch
+            undo_set_branch(action)
         if 'set_placement' in action.previous_values and action.previous_values['set_placement']:
             from apps.accounts.models import Position
             from apps.accounts.services_placement import assign_position

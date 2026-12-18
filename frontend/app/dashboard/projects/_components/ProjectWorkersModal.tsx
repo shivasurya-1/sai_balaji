@@ -10,6 +10,7 @@ import { useProjectWorkers } from "@/hooks/useProjects";
 import { formatDate } from "@/lib/formatDate";
 import type { Project } from "@/types/projects";
 import AssignWorkersForm from "./AssignWorkersForm";
+import WorkersImportModal from "./WorkersImportModal";
 import { INPUT, apiErrorMessage, todayIso } from "./projectUi";
 
 interface Props {
@@ -24,6 +25,7 @@ export default function ProjectWorkersModal({ project, canManage, onClose, onCha
   const { showToast } = useToast();
   const [on, setOn] = useState(todayIso());
   const [page, setPage] = useState(1);
+  const [isImporting, setIsImporting] = useState(false);
   const { data, loading, error, refetch } = useProjectWorkers(project.id, on, page);
 
   function reload() {
@@ -41,6 +43,9 @@ export default function ProjectWorkersModal({ project, canManage, onClose, onCha
     }
   }
 
+  if (isImporting) {
+    return <WorkersImportModal project={project} onClose={() => setIsImporting(false)} onImported={() => { setIsImporting(false); reload(); }} />;
+  }
   const rows = data?.results ?? [];
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
@@ -52,7 +57,7 @@ export default function ProjectWorkersModal({ project, canManage, onClose, onCha
           </button>
         </div>
         <div className="px-6 py-5 flex flex-col gap-4">
-          {canManage && <AssignWorkersForm projectId={project.id} onAssigned={reload} />}
+          {canManage && <AssignWorkersForm projectId={project.id} onAssigned={reload} onImport={() => setIsImporting(true)} />}
           <div className="flex items-center gap-2 text-sm">
             <span className="text-[color:var(--on-variant)]">{t("Working here on")}</span>
             <div className="w-44"><DateInput className={INPUT} value={on} onChange={value => { setOn(value || todayIso()); setPage(1); }} /></div>

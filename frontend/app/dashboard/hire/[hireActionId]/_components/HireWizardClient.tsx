@@ -16,10 +16,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { formatDate } from "@/lib/formatDate";
-import { validateHireStep, type HireSnapshot } from "@/lib/hireValidation";
+import { stepOfField, validateHireStep, type HireSnapshot } from "@/lib/hireValidation";
 import { useApiErrors } from "@/hooks/useApiErrors";
 import { useHireDraftActions } from "@/hooks/useHireDraftActions";
-import { parseApiError } from "@/lib/apiError";
+import { parseApiError, type ParsedApiError } from "@/lib/apiError";
 import FieldError from "@/components/shared/FieldError";
 import ConfirmModal from "@/components/ConfirmModal";
 import Modal from "@/components/Modal";
@@ -28,18 +28,18 @@ import LanguagesSelect from "@/components/LanguagesSelect";
 import CountrySelect from "@/components/CountrySelect";
 import type { ProfileForm } from "@/app/onboarding/_types";
 import type { OnboardingFieldConfigByStep, EducationExperienceFieldConfigResponse, OnboardingRequirementSettings } from "@/types/onboardingFieldConfig";
-import { DEFAULT_ONBOARDING_REQUIREMENTS, educationExperienceMissing } from "@/lib/onboardingRequirements";
+import { DEFAULT_ONBOARDING_REQUIREMENTS } from "@/lib/onboardingRequirements";
 import DynamicStepFields from "@/app/onboarding/_components/DynamicStepFields";
 import EducationChecklist, { type EducationEntry } from "@/app/onboarding/_components/EducationChecklist";
 import ExperienceList, { type ExperienceEntry } from "@/app/onboarding/_components/ExperienceList";
-import FamilyNominationStep, { type FamilyEntry, type NomineeEntry } from "@/app/onboarding/_components/FamilyNominationStep";
+import FamilyNominationStep, { type FamilyEntry, type FamilyFiles, type NomineeEntry } from "@/app/onboarding/_components/FamilyNominationStep";
 import AssetsList, { type AssetEntry } from "@/app/onboarding/_components/AssetsList";
 import EmergencyContactsList, { type EmergencyContactEntry } from "./EmergencyContactsList";
 import AddressFields, { EMPTY_ADDRESS_EXTRAS, type AddressExtras } from "./AddressFields";
 import ScanFillModal, { type ScanSuggestions } from "./ScanFillModal";
 import { fieldsTheServerDidNotKeep } from "./savedDraftCheck";
 import { shrinkImageForUpload } from "@/lib/shrinkImage";
-import { changedDraftFields } from "./draftChanges";
+import { changedDraftFields, ownFieldsOf } from "./draftChanges";
 import EmployeePhotoUpload from "./EmployeePhotoUpload";
 import HireWizardSidebar from "./HireWizardSidebar";
 import StepIssuesPanel from "./StepIssuesPanel";
@@ -50,6 +50,13 @@ import StatutoryAccountsStep, { EMPTY_STATUTORY, type StatutoryDraft } from "./S
 import DocumentsChecklistStep, { certificateTypeForLevel, docItemsFromConfig, requiredDocsOf, EMPTY_VERIFICATION, type VerificationDraft, type HireDocument } from "./DocumentsChecklistStep";
 import type { DocumentTypeConfig } from "@/types/documentTypeConfig";
 import ReviewStep from "./ReviewStep";
+import JoiningPromisesSection from "./JoiningPromisesSection";
+import { emptyPromise } from "@/lib/joiningPromise";
+import type { PromiseEntry } from "@/types/joiningPromise";
+import HireReviewActions from "./HireReviewActions";
+import LeaveHireDialog from "./LeaveHireDialog";
+import { blockingWarnings, knownFieldErrors, mergeProblems, problemsOnEveryStep, savedFieldsOf, saveFailureText, serverProblems } from "./hireProblems";
+import { FAMILY_AADHAAR_TYPE } from "@/lib/familyIdentity";
 import DateInput from "@/components/shared/DateInput";
 import HireCompletionPanel, { type WelcomeEmailStatus } from "./HireCompletionPanel";
 import type { FaceIdHireSummary } from "@/types/faceId";
@@ -67,33 +74,42 @@ import {
   STEPS,
 } from "./_wizardData";
 import { useT } from "@/hooks/useI18n";
-import { tr } from "@/lib/i18n/tr";
+import { annualFromMonthly, monthlyCtcFromSavedDraft, salaryFieldsFromDraft } from "@/lib/salaryFields";
 import BackButton from "@/components/shared/BackButton";
 
-const APPROVER_FIELDS = ["reporting_manager_id", "l1_approver_id", "hr_id"] as const;
+/** The reporting manager / L1 / L2 boxes are one block on the Employment step. */
+const APPROVER_FIELDS = new Set(["reporting_manager_id", "l1_approver_id", "hr_id"]);
+/** Fields with a format the server checks: while one is still being typed, its half-finished value is not sent. */
+const FORMAT_CHECKED_FIELDS = new Set(["email", "phone", "work_email", "uan_number"]);
+const REVIEW_STEP = STEPS.length - 1;
+const currentTime = () => Date.now();
 
-/** Just the messages that belong beside the reporting manager / L1 / L2 boxes. */
-function approverErrorsOf(fieldErrors: Record<string, string>): Record<string, string> {
-  const own: Record<string, string> = {};
-  for (const key of APPROVER_FIELDS) if (fieldErrors[key]) own[key] = fieldErrors[key];
-  return own;
+interface HireWizardProps {
+  hireActionId: string;
+  /** Opened from Drafts: closing it untouched asks nothing, because it is already kept. */
+  isResumed?: boolean;
+  onClose: () => void;
+  onHired: () => void;
 }
 
-export default function HireWizardClient({ hireActionId, onClose, onHired }: { hireActionId: string; onClose: () => void; onHired: () => void }) {
+export default function HireWizardClient({ hireActionId, isResumed = false, onClose, onHired }: HireWizardProps) {
   const t = useT();
   const [action, setAction] = useState<HireActionData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [tab, setTab] = useState(0);
   const [highestSaved, setHighestSaved] = useState(-1);
-  const [stepErr, setStepErr] = useState("");
+  // Steps the person has left or tried to leave. Only those show their missing fields in red.
+  const [attemptedSteps, setAttemptedSteps] = useState<ReadonlySet<number>>(new Set());
   // Turned on the first time Next is pressed with problems on the step. From then on the list of problems follows what is typed, so a
   // problem disappears the moment it is fixed.
   const [showIssues, setShowIssues] = useState(false);
   // Why a Suggest button did nothing (it had nothing to suggest from yet), shown under that field instead of failing silently.
   const [suggestHint, setSuggestHint] = useState<{ field: "display_name" | "place_of_birth"; text: string } | null>(null);
-  const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved" | "warning" | "error">("idle");
-  // Why the last autosave did not fully succeed (which field, or that the server could not be reached).
-  const [autosaveMessage, setAutosaveMessage] = useState("");
+  const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  // Why the last save failed as a whole (no connection, the draft is gone). Empty when only single fields were refused.
+  const [saveFailure, setSaveFailure] = useState("");
 
   const [salutation, setSalutation] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -104,10 +120,9 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   const [placeOfBirth, setPlaceOfBirth] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  // Server messages for the two fields it checks for duplicates (email / mobile already belong to someone), shown inline.
-  const [contactErrors, setContactErrors] = useState<{ email?: string; phone?: string }>({});
-  // The server's message for a reporting manager / L1 / L2 choice it would not accept, shown beside that box.
-  const [approverErrors, setApproverErrors] = useState<Record<string, string>>({});
+  // The server's message for each field it would not accept, or that belongs to someone else. Every save replaces the list, so a
+  // message goes away as soon as its field is corrected.
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   // True while a step is being saved on its way to the next one: the button shows it and ignores clicks.
   const [isNavigating, setIsNavigating] = useState(false);
   const [identityExtras, setIdentityExtras] = useState<IdentityExtras>(EMPTY_IDENTITY_EXTRAS);
@@ -119,6 +134,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   const [employment, setEmployment] = useState<EmploymentDraft>(EMPTY_EMPLOYMENT);
   const [basicPay, setBasicPay] = useState<BasicPayDraft>(EMPTY_BASIC_PAY);
   const [statutory, setStatutory] = useState<StatutoryDraft>(EMPTY_STATUTORY);
+  const [joiningPromises, setJoiningPromises] = useState<PromiseEntry[]>([]);
   const [familyEntries, setFamilyEntries] = useState<FamilyEntry[]>([]);
   const [nomineeEntries, setNomineeEntries] = useState<NomineeEntry[]>([]);
   const [educationEntries, setEducationEntries] = useState<EducationEntry[]>([]);
@@ -130,7 +146,13 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   const [docUploading, setDocUploading] = useState<string | null>(null);
   const [docError, setDocError] = useState("");
   const { handleError: handleApiError } = useApiErrors();
-  const draftActions = useHireDraftActions({ hireActionId, save: () => patchAction(buildFullDraftPayload()), onClose });
+  const draftActions = useHireDraftActions({
+    hireActionId, save: saveWholeDraft, onSaveRefused: showRefusedSave, onClose,
+    onDiscarding: () => {
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      isDiscardedRef.current = true;
+    },
+  });
   const [documentToRemove, setDocumentToRemove] = useState<HireDocument | null>(null);
   const [verification, setVerification] = useState<VerificationDraft>(EMPTY_VERIFICATION);
 
@@ -182,6 +204,27 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     }
   }
 
+  // Aadhaar cards of family members sit in the same list, each tied to its family entry. They are the relatives' cards, so every
+  // count and checklist of the employee's own documents leaves them out.
+  const employeeDocuments = useMemo(() => documents.filter(d => d.document_type !== FAMILY_AADHAAR_TYPE), [documents]);
+  const familyCard = (entryId: string) => documents.find(d => d.document_type === FAMILY_AADHAAR_TYPE && d.entry_ref === entryId);
+  const familyFiles: FamilyFiles = {
+    fileOf: entry => familyCard(entry.id),
+    isUploading: entryId => docUploading === `${FAMILY_AADHAAR_TYPE}:${entryId}`,
+    onPick: (entryId, file) => uploadDocument(FAMILY_AADHAAR_TYPE, file, entryId),
+    canRemove: () => true,
+    onRemove: deleteDocument,
+    error: docError || null,
+  };
+
+  /** Takes a person off the list, with their nominations and their Aadhaar card. */
+  function removeFamilyMember(entryId: string) {
+    setFamilyEntries(list => list.filter(entry => entry.id !== entryId));
+    setNomineeEntries(list => list.filter(nominee => nominee.family_member !== entryId));
+    const card = familyCard(entryId);
+    if (card) void removeDocument(card);
+  }
+
   async function reloadDocuments(): Promise<HireDocument[] | null> {
     try {
       const res = await clientApi.get<{ data: HireDocument[] }>(API.hireActions.documents(hireActionId));
@@ -219,8 +262,8 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   // off-screen with no indication anything happened at all.
   const errorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (stepErr) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [stepErr]);
+    if (saveFailure) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [saveFailure]);
 
   // QA report #53 — the previous step's scroll position was still applied
   // to the next one (e.g. landing on step 2 already scrolled to the
@@ -309,14 +352,16 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       setPlaceOfBirth(String(d.place_of_birth ?? ""));
       setEmail(String(d.email ?? ""));
       setPhone(String(d.phone ?? ""));
-      setIdentityExtras(x => ({ ...x, ...(d as Partial<IdentityExtras>) }));
+      setIdentityExtras(x => ({ ...x, ...ownFieldsOf(EMPTY_IDENTITY_EXTRAS, d) }));
       const savedContacts = d.emergency_contacts as EmergencyContactEntry[] | undefined;
       if (savedContacts && savedContacts.length > 0) setEmergencyContacts(repairTempIds(savedContacts));
-      setAddressExtras(x => ({ ...x, ...(d as Partial<AddressExtras>) }));
+      setAddressExtras(x => ({ ...x, ...ownFieldsOf(EMPTY_ADDRESS_EXTRAS, d) }));
       setForm(f => ({ ...f, ...(d as Partial<ProfileForm>) }));
       setEmployment(e => ({
         ...e,
         ...(d as Partial<EmploymentDraft>),
+        // Drafts saved before the CTC became monthly hold only annual_ctc.
+        monthly_ctc: monthlyCtcFromSavedDraft(d),
         employment_type: data.employment_type,
       }));
       // The seat being filled usually already belongs to a branch: start Branch from it rather than asking again. Only while
@@ -330,8 +375,8 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
           })
           .catch(() => { /* optional prefill: Branch stays empty and is picked by hand */ });
       }
-      setBasicPay(b => ({ ...b, ...(d as Partial<BasicPayDraft>) }));
-      setStatutory(s => ({ ...s, ...(d as Partial<StatutoryDraft>) }));
+      setBasicPay(b => ({ ...b, ...ownFieldsOf(EMPTY_BASIC_PAY, d) }));
+      setStatutory(s => ({ ...s, ...ownFieldsOf(EMPTY_STATUTORY, d) }));
       // Family is repaired BEFORE nominees so that if a duplicate family id
       // gets reassigned, nominees referencing the OLD id (rare — only
       // possible for a draft already corrupted before this fix existed)
@@ -357,6 +402,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
         { id: nextTempId(), employer_name: "", designation: "", employment_type: "full_time", start_date: "", end_date: "", is_current: false, responsibilities: "", reason_for_leaving: "" },
       ]);
       setAssetEntries(repairTempIds((d.asset_entries as AssetEntry[]) ?? []));
+      setJoiningPromises(repairTempIds((d.joining_promises as PromiseEntry[]) ?? []));
       setCoreSkills(String(d.core_skills ?? ""));
       setCertifications(String(d.certifications ?? ""));
       // ONLY the three verification fields. This used to spread the whole saved draft into `verification`, and every save ends with
@@ -367,8 +413,9 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
         verification_completed_on: String(d.verification_completed_on ?? v.verification_completed_on),
         verification_provider: String(d.verification_provider ?? v.verification_provider),
       }));
-    }).finally(() => setLoading(false));
-  }, [hireActionId]); // eslint-disable-line react-hooks/exhaustive-deps -- repairTempIds is redefined every render; only load once per hireActionId, same as the rest of this effect
+    }).catch((err: unknown) => setLoadError(saveFailureText(parseApiError(err, t("Please try again.")))))
+      .finally(() => setLoading(false));
+  }, [hireActionId, loadAttempt]); // eslint-disable-line react-hooks/exhaustive-deps -- repairTempIds is redefined every render; only load once per hireActionId, same as the rest of this effect
 
   // Father's / mother's name are typed here on step 1, and they are the Father / Mother entries of the Family step too (the same
   // source EPF Form 2 reads), so typing one place fills the other. A change made on the Family step flows back here through the
@@ -380,7 +427,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       const existing = list.find(entry => entry.relationship === kind);
       if (existing) {
         // Clearing the name drops an entry that holds nothing else, so the Family step is not left with a nameless row.
-        const holdsOtherDetails = !!(existing.date_of_birth || existing.blood_group || existing.is_dependent);
+        const holdsOtherDetails = !!(existing.date_of_birth || existing.blood_group || existing.is_dependent || existing.contact_number || existing.aadhaar_number || familyCard(existing.id));
         if (!name.trim() && !holdsOtherDetails) return list.filter(entry => entry.id !== existing.id);
         return list.map(entry => (entry.id === existing.id ? { ...entry, name } : entry));
       }
@@ -434,10 +481,24 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   async function patchAction(payload: Record<string, unknown>) {
     const known = knownDraftRef.current;
     const changed = changedDraftFields(payload, known);
-    const { data } = await clientApi.patch<{ data: HireActionData }>(API.hireActions.detail(hireActionId), changed);
-    knownDraftRef.current = (data.data.draft_data as Record<string, unknown> | undefined) ?? known;
-    setAction(data.data);
-    return data.data;
+    try {
+      const { data } = await clientApi.patch<{ data: HireActionData }>(API.hireActions.detail(hireActionId), changed);
+      knownDraftRef.current = (data.data.draft_data as Record<string, unknown> | undefined) ?? known;
+      setAction(data.data);
+      setServerErrors(blockingWarnings(data.data));
+      setSaveFailure("");
+      return data.data;
+    } catch (err) {
+      // A partly refused save still stored the other fields. Without noting them, changing one back to its earlier value looked
+      // like "no change" and was never sent, so the draft kept the value the person had just corrected.
+      const kept = savedFieldsOf(err).filter(key => key in changed);
+      if (kept.length > 0) knownDraftRef.current = { ...known, ...Object.fromEntries(kept.map(key => [key, changed[key]])) };
+      const parsed = parseApiError(err, t("Could not save this step."));
+      const refused = knownFieldErrors(parsed.fieldErrors);
+      if (Object.keys(refused).length > 0) { setServerErrors(refused); setSaveFailure(""); }
+      else setSaveFailure(saveFailureText(parsed));
+      throw err;
+    }
   }
 
   async function setEmploymentType(type: string) {
@@ -445,8 +506,8 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     try {
       await patchAction({ employment_type: type });
       setEmployment(e => ({ ...e, employment_type: type }));
-    } catch (e) {
-      setStepErr((e as { message?: string })?.message || t("Could not set employment type."));
+    } catch {
+      // patchAction already put the reason on the screen.
     }
   }
 
@@ -472,27 +533,44 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     return {
       firstName, middleName, lastName, dateOfBirth: form.date_of_birth, gender: form.gender, nationality, email, phone,
       alternateMobile: identityExtras.alternate_mobile, employment, statutory, familyEntries, nomineeEntries, educationEntries,
-      experienceEntries, eduExpFieldConfig, requirements,
-      documentTypes: documents.map(d => d.document_type),
+      experienceEntries, joiningPromises, eduExpFieldConfig,
+      requirements: { ...requirements, annual_ctc_required: isCtcRequired },   // never asked of a temporary worker
+      documentTypes: employeeDocuments.map(d => d.document_type),
       requiredDocuments: requiredDocs,
       phoneDigits: nationalDigitCount, isPlausiblePhone: isPlausibleNationalNumber, now: new Date(),
     };
   }
 
-  // Everything wrong on this step, once the person has tried to leave it. Recomputed every render, so it never goes stale.
-  const issues = showIssues ? validateHireStep(tab, validationSnapshot()) : [];
-  const issueMessages: Record<string, string> = Object.fromEntries(issues.map(issue => [issue.field, issue.message]));
+  // Everything wrong on the hire, recomputed every render so it never goes stale. A step's own problems are shown once the person
+  // has tried to leave it; what the server refused is shown at once, whichever step it is on.
+  const everyProblem = loading ? [] : problemsOnEveryStep(validationSnapshot());
+  const refusedByServer = serverProblems(serverErrors);
+  const issues = showIssues ? everyProblem.filter(problem => problem.step === tab) : [];
+  const issueMessages: Record<string, string> = { ...serverErrors, ...Object.fromEntries(issues.map(issue => [issue.field, issue.message])) };
+  const hireProblems = mergeProblems(everyProblem, refusedByServer);
   /** Marks a field's wrapper so the message can find it, and so it shows red while it is wrong. */
   const fieldProps = (field: string) => ({ className: "hw-field", "data-hw-field": field, "data-hw-invalid": issueMessages[field] ? ("true" as const) : undefined });
 
+  /** A message about the old value must not sit beside the new one while it is being typed. */
+  function clearServerError(field: string) {
+    setServerErrors(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== field)));
+  }
+
   /** Scrolls a field into view and puts the cursor in it. */
   function focusField(field: string) {
-    const key = field === "nominees" ? "family" : field;
+    const key = field === "nominees" ? "family" : APPROVER_FIELDS.has(field) ? "approvers" : field;
     const holder = wizBodyRef.current?.querySelector<HTMLElement>(`[data-hw-field="${key}"]`);
     if (!holder) { errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     holder.scrollIntoView({ behavior: "smooth", block: "center" });
     const control = holder.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea, button");
     window.setTimeout(() => control?.focus({ preventScroll: true }), 250);
+  }
+
+  /** Takes the person to a problem, on whichever step it is, with the message beside the field. */
+  async function goToProblem(problem: { step: number; field: string }) {
+    if (problem.step !== tab) await goToStep(problem.step);
+    setShowIssues(true);
+    window.setTimeout(() => focusField(problem.field), 80);   // after the step has drawn
   }
 
   // Every field currently held in this wizard's local state — used
@@ -522,14 +600,17 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       work_location: employment.work_location, work_mode: employment.work_mode,
       probation_period_months: employment.probation_period_months, notice_period_days: employment.notice_period_days,
       weekly_off_policy: employment.weekly_off_policy, working_hours_policy: employment.working_hours_policy,
-      salary_structure: employment.salary_structure, annual_ctc: employment.annual_ctc,
+      salary_structure: employment.salary_structure, monthly_ctc: employment.monthly_ctc,
+      // Always sent (draft_data is merged): clearing the monthly CTC must clear an older draft's annual figure too.
+      annual_ctc: annualFromMonthly(employment.monthly_ctc) ? String(annualFromMonthly(employment.monthly_ctc)) : "",
+      pf_mode: employment.pf_mode, esi_mode: employment.esi_mode,
       pay_group: employment.pay_group, attendance_scheme: employment.attendance_scheme,
       tax_regime: basicPay.tax_regime, payment_method: basicPay.payment_method,
       ...statutory,
       emergency_contacts: emergencyContacts,
       family_entries: familyEntries, nominee_entries: nomineeEntries,
       education_entries: educationEntries, experience_entries: experienceEntries,
-      asset_entries: assetEntries,
+      asset_entries: assetEntries, joining_promises: joiningPromises,
       core_skills: coreSkills, certifications,
       ...verification,
     };
@@ -561,6 +642,36 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   // When the form first became unsaved; a person typing without a pause must still be saved every few seconds.
   const dirtySinceRef = useRef<number | null>(null);
   const flushAutosaveRef = useRef<() => void>(() => {});
+  // The form as it was when the draft was last kept on purpose (Save draft, or reopened from Drafts). Null for a new hire nobody
+  // has chosen to keep yet: closing that always asks.
+  const keptSnapshotRef = useRef<string | null>(null);
+  const isDiscardedRef = useRef(false);
+
+  /** Save draft / Save & exit / Save as draft: everything on the form, after any save already on its way. */
+  async function saveWholeDraft() {
+    if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    await saveChainRef.current.catch(() => undefined);
+    const payload = buildFullDraftPayload();
+    const serialized = JSON.stringify(payload);
+    lastAttemptedRef.current = serialized;
+    await patchAction(payload);
+    keptSnapshotRef.current = serialized;
+    setAutosaveStatus("saved");
+  }
+
+  function showRefusedSave(problem: ParsedApiError) {
+    setAutosaveStatus("error");
+    const field = Object.keys(knownFieldErrors(problem.fieldErrors))[0];
+    const step = field ? stepOfField(field) : null;
+    if (field && step !== null) void goToProblem({ step, field });
+  }
+
+  /** A click outside the window, the X or Esc. Nothing typed is ever dropped, or kept, without asking. */
+  function requestClose() {
+    const isAsKept = keptSnapshotRef.current !== null && JSON.stringify(latestPayloadRef.current) === keptSnapshotRef.current;
+    if (isAsKept) onClose();
+    else draftActions.openLeave();
+  }
 
   function sendAutosave(payload: Record<string, unknown>, serialized: string) {
     if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
@@ -568,27 +679,10 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     dirtySinceRef.current = null;
     lastAttemptedRef.current = serialized;
     setAutosaveStatus("saving");
-    setAutosaveMessage("");
     const attempt = saveChainRef.current.catch(() => undefined).then(() => patchAction(payload));
     saveChainRef.current = attempt;
-    attempt
-      .then(result => {
-        // Duplicate email/mobile: the draft IS saved, but the person must hear about it (and cannot move on until fixed).
-        const blocking = result.warnings?.find(w => w.severity === "error");
-        setApproverErrors({});
-        setAutosaveStatus(blocking ? "warning" : "saved");
-        setAutosaveMessage(blocking ? t("{message} Your changes are saved.", { message: blocking.message }) : "");
-      })
-      .catch((e: unknown) => {
-        const parsed = parseApiError(e, t("Could not reach the server."));
-        // A 400 means the server refused only the fields named in the message and still saved the rest of the form.
-        const partlySaved = parsed.status === 400 && Object.keys(parsed.fieldErrors).length > 0;
-        setApproverErrors(approverErrorsOf(parsed.fieldErrors));
-        setAutosaveStatus("error");
-        setAutosaveMessage(partlySaved
-          ? t("Not saved: {message} Everything else was saved.", { message: parsed.message })
-          : t("{message} Your entries are still on this screen but are not saved yet.", { message: parsed.message }));
-      });
+    // patchAction puts the reason on the screen when it fails, field by field when it can.
+    attempt.then(() => setAutosaveStatus("saved")).catch(() => setAutosaveStatus("error"));
   }
 
   // Send anything not yet sent, right now (no waiting for the pause in typing).
@@ -596,19 +690,20 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   useLayoutEffect(() => {
     flushAutosaveRef.current = () => {
       const payload = latestPayloadRef.current;
-      if (!payload || lastAttemptedRef.current === null) return;
+      if (!payload || lastAttemptedRef.current === null || isDiscardedRef.current) return;
       const serialized = JSON.stringify(payload);
       if (serialized !== lastAttemptedRef.current) sendAutosave(payload, serialized);
     };
   });
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || isDiscardedRef.current) return;
     const payload = buildFullDraftPayload();
     latestPayloadRef.current = payload;
     const serialized = JSON.stringify(payload);
     if (lastAttemptedRef.current === null) {
       lastAttemptedRef.current = serialized;
+      if (isResumed) keptSnapshotRef.current ??= serialized;
       return;
     }
     if (serialized === lastAttemptedRef.current) {
@@ -618,11 +713,16 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
 
     // No cleanup on purpose: a timer cancelled by every re-render could be cancelled forever while someone types or while
     // the screen keeps updating. The wait is capped (AUTOSAVE_MAX_WAIT_MS) and the pending save is flushed on leaving.
-    const now = Date.now();
+    const now = currentTime();
     if (dirtySinceRef.current === null) dirtySinceRef.current = now;
     const delay = Math.max(0, Math.min(AUTOSAVE_DELAY_MS, AUTOSAVE_MAX_WAIT_MS - (now - dirtySinceRef.current)));
     if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
-    autosaveTimerRef.current = setTimeout(() => sendAutosave(payload, serialized), delay);
+    autosaveTimerRef.current = setTimeout(() => {
+      // An email or number that is still being typed is not a mistake yet. It is sent, and checked, on leaving the field.
+      const typingIn = document.activeElement?.closest<HTMLElement>("[data-hw-field]")?.dataset.hwField ?? "";
+      const isHalfTyped = FORMAT_CHECKED_FIELDS.has(typingIn) && everyProblem.some(problem => problem.field === typingIn);
+      if (!isHalfTyped) sendAutosave(payload, serialized);
+    }, delay);
   });
 
   // Leaving (closing the wizard, hiding or closing the tab) must never lose what was typed in the last moment.
@@ -650,9 +750,8 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   }, []);
 
   function retryAutosave() {
-    lastAttemptedRef.current = null;  // forget the failed snapshot so the effect above sends the current form again
-    setAutosaveStatus("idle");
-    setAutosaveMessage("");
+    const payload = latestPayloadRef.current;
+    if (payload) sendAutosave(payload, JSON.stringify(payload));
   }
 
   // Jumping to another step via the sidebar (HireWizardSidebar's own
@@ -668,8 +767,8 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
     // showing on the step being landed on — QA report #38 found a PAN
     // error from Statutory (step 3) still visible after jumping to Family
     // (step 4) or Assets (step 7).
-    setStepErr("");
     setShowIssues(false);
+    setAttemptedSteps(steps => new Set([...steps, ...(index === REVIEW_STEP ? STEPS.keys() : [tab])]));
     try {
       await patchAction(buildFullDraftPayload());
     } catch {
@@ -682,36 +781,35 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
 
   async function handleNext() {
     if (isNavigating) return;  // a second click while the step is saving must not save (or advance) twice
+    setAttemptedSteps(steps => new Set([...steps, tab]));
     const found = validateHireStep(tab, validationSnapshot());
     if (found.length > 0) {
       setShowIssues(true);
-      setStepErr("");
       // After the panel has drawn, take the person to the first field that needs attention.
       window.setTimeout(() => focusField(found[0].field), 50);
       return;
     }
     setShowIssues(false);
-    setStepErr("");
     setIsNavigating(true);
     try {
-      const saved = await patchAction(buildFullDraftPayload());
-      setApproverErrors({});
-      // Saving never fails because of a duplicate any more, but the person still cannot move on with someone else's email.
-      const duplicate = saved.warnings?.find(w => w.severity === "error");
-      if (duplicate) {
-        setContactErrors({ email: duplicate.field === "email" ? duplicate.message : undefined, phone: duplicate.field === "phone" ? duplicate.message : undefined });
-        setStepErr(t("{message} Your changes are saved; change it to continue.", { message: duplicate.message }));
-        return;
-      }
+      const refused = await saveBeforeNext();
+      if (refused === null) return;   // nothing was saved: the notice with Retry says why
+      const fieldHere = refused.find(field => stepOfField(field) === tab);
+      if (fieldHere) { window.setTimeout(() => focusField(fieldHere), 50); return; }
       setHighestSaved(h => Math.max(h, tab));
-      setTab(current => Math.min(current + 1, STEPS.length - 1));
-    } catch (e) {
-      const parsed = parseApiError(e, t("Could not save this step."));
-      setContactErrors({ email: parsed.fieldErrors.email, phone: parsed.fieldErrors.phone });
-      setApproverErrors(approverErrorsOf(parsed.fieldErrors));
-      setStepErr(parsed.message);
+      setTab(current => Math.min(current + 1, REVIEW_STEP));
     } finally {
       setIsNavigating(false);
+    }
+  }
+
+  /** Saves the form; answers with the fields the server wants corrected, or null when nothing could be saved. */
+  async function saveBeforeNext(): Promise<string[] | null> {
+    try {
+      return Object.keys(blockingWarnings(await patchAction(buildFullDraftPayload())));
+    } catch (err) {
+      const refused = Object.keys(knownFieldErrors(parseApiError(err, "").fieldErrors));
+      return refused.length > 0 ? refused : null;
     }
   }
 
@@ -746,7 +844,9 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       if (faceId) setCompletedHire({ faceId, code: response.data?.data?.reserved_employee_id ?? "", reportingManager: response.data?.data?.reporting_manager ?? null, welcomeEmail: response.data?.data?.welcome_email ?? null, biometricOnly: response.data?.data?.biometric_only ?? false });
       else onHired();
     } catch (e) {
-      setHireError((e as { message?: string })?.message || t("Could not hire this employee."));
+      const parsed = parseApiError(e, t("Could not hire this employee."));
+      setServerErrors(current => ({ ...current, ...knownFieldErrors(parsed.fieldErrors) }));   // listed above, each with a link to its field
+      setHireError(parsed.message);
     } finally {
       setHiring(false);
     }
@@ -762,56 +862,25 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
   // kept showing a green check and counting toward the progress % forever.
   // Steps not listed here (Basic Pay, Assets — genuinely no required
   // fields) fall back to the old highestSaved-based "done" in the sidebar.
-  // One list for Next, the sidebar count and the Review step, so the three never disagree (and match the server's check).
-  const educationExperienceIssues = useMemo(
-    () => educationExperienceMissing(educationEntries, experienceEntries, eduExpFieldConfig, requirements),
-    [educationEntries, experienceEntries, eduExpFieldConfig, requirements],
-  );
+  // One list (validateHireStep) for Next, the sidebar count and the Review step, so the three never disagree.
+  const missingByStep: Record<number, string[]> = { 0: [], 1: [], 3: [], 5: [], 6: [] };
+  for (const problem of hireProblems) (missingByStep[problem.step] ??= []).push(problem.label);
 
-  const missingByStep = useMemo(() => {
-    const m: Record<number, string[]> = {};
-    // All 7 fields the step's own sidebar badge (STEPS[0].required) has
-    // always claimed as required — QA report #36 found the badge itself
-    // never actually reflected these (it was a static "7" from _wizardData
-    // that never changed no matter what was filled in).
-    m[0] = [
-      !firstName.trim() && tr("First name"), !lastName.trim() && tr("Last name"),
-      !form.date_of_birth && tr("Date of birth"), !form.gender && tr("Gender"),
-      !nationality.trim() && tr("Nationality"), !email.trim() && tr("Personal email"),
-      !phone.trim() && tr("Mobile number"),
-    ].filter(Boolean) as string[];
-    m[1] = [
-      !employment.employment_type && tr("Employment type"),
-      !employment.branch && tr("Branch"),
-      isCtcRequired && !employment.annual_ctc.trim() && tr("Annual fixed CTC"),
-    ].filter(Boolean) as string[];
-    m[3] = [
-      !statutory.pan_number.trim() && tr("PAN"),
-      !statutory.aadhaar_number.trim() && tr("Aadhaar"),
-      !statutory.account_holder_name.trim() && tr("Account holder name"),
-      !statutory.account_number.trim() && tr("Account number"),
-      !statutory.ifsc_code.trim() && tr("IFSC code"),
-    ].filter(Boolean) as string[];
-    m[5] = educationExperienceIssues.map(issue => issue.message);
-    m[6] = (() => {
-      const uploadedTypes = new Set(documents.map(d => d.document_type));
-      return requiredDocs.filter(d => !uploadedTypes.has(d.key)).map(d => tr(d.label));
-    })();
-    return m;
-  }, [
-    firstName, lastName, form.date_of_birth, form.gender, nationality, email, phone,
-    employment.employment_type, employment.branch,
-    statutory.pan_number, statutory.aadhaar_number, statutory.account_holder_name,
-    statutory.account_number, statutory.ifsc_code, educationExperienceIssues, documents, requiredDocs,
-    employment.annual_ctc, isCtcRequired,
-  ]);
+  const isReviewStep = tab === REVIEW_STEP;
+  const uploadedDocTypes = new Set(employeeDocuments.map(d => d.document_type));
 
   if (loading || !action) {
     return (
       <Modal title={t("Hire an employee")} onClose={onClose}>
-        <div style={{ padding: 40, textAlign: "center", color: loading ? "var(--on-variant)" : "var(--error)" }}>
-          {loading ? t("Loading…") : t("Hire action not found.")}
-        </div>
+        {loading ? (
+          <div style={{ padding: 40, textAlign: "center", color: "var(--on-variant)" }}>{t("Loading…")}</div>
+        ) : (
+          <div className="hw-load-error" role="alert">
+            <strong>{t("This hire could not be opened")}</strong>
+            <p>{loadError}</p>
+            <button type="button" className="btn btn-filled" onClick={() => { setLoading(true); setLoadAttempt(attempt => attempt + 1); }}>{t("Try again")}</button>
+          </div>
+        )}
       </Modal>
     );
   }
@@ -854,7 +923,8 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
           </div>
         </div>
       }
-      onClose={onClose}
+      onClose={requestClose}
+      closeDisabled={hiring}
       size="lg"
       maxWidth={1360}
       scrollBody
@@ -864,31 +934,35 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       // makes modal-body itself the one shared scroll container, dragging
       // the step list along with the content instead of leaving it in place.
       bodyStyle={{ padding: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}
-      footer={tab < 8 ? (
+      footer={
         <div className="hw-foot">
           <div className="hw-progress">
             <div className="hw-progress-top"><strong>{t("{percent}% complete", { percent: progressPct })}</strong><span>{t("Step {current} of {total}", { current: tab + 1, total: STEPS.length })}</span></div>
             <div className="hw-progress-bar" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progressPct}%` }} /></div>
           </div>
           <div className="hw-actions">
-            <button type="button" onClick={draftActions.openDiscard} className="hw-link is-danger"><i className="ti ti-trash" /> {t("Discard")}</button>
-            <button type="button" onClick={draftActions.saveAndExit} disabled={draftActions.isSaving} className="hw-link"><i className="ti ti-door-exit" /> {t("Save & exit")}</button>
-            <button type="button" onClick={draftActions.saveDraft} disabled={draftActions.isSaving} className="hw-link"><i className="ti ti-device-floppy" /> {t("Save draft")}</button>
-            <button type="button" onClick={() => setShowScanFill(true)} className="hw-link"><i className="ti ti-scan" /> {t("Scan & fill")}</button>
+            <button type="button" onClick={draftActions.openDiscard} disabled={hiring || draftActions.isSaving} className="hw-link is-danger"><i className="ti ti-trash" aria-hidden="true" /> {t("Discard")}</button>
+            {!isReviewStep && <button type="button" onClick={() => setShowScanFill(true)} className="hw-link"><i className="ti ti-scan" aria-hidden="true" /> {t("Scan & fill")}</button>}
+            <button type="button" onClick={draftActions.saveDraft} disabled={hiring || draftActions.isSaving} className="hw-link"><i className="ti ti-device-floppy" aria-hidden="true" /> {t("Save draft")}</button>
+            <button type="button" onClick={draftActions.saveAndExit} disabled={hiring || draftActions.isSaving} className="hw-link"><i className="ti ti-logout" aria-hidden="true" /> {t("Save & exit")}</button>
             <span className="hw-sep" aria-hidden="true" />
-            {tab > 0 && <BackButton onClick={() => goToStep(Math.max(0, tab - 1))} />}
-            <button type="button" onClick={handleNext} disabled={isNavigating} className="btn btn-filled hw-btn">
-              {isNavigating ? <><i className="ti ti-loader-2 spin" /> {t("Saving…")}</> : <>{t("Next")} <i className="ti ti-arrow-right" /></>}
-            </button>
+            {isReviewStep ? (
+              <HireReviewActions isHiring={hiring} blockingReasons={hireProblems.map(problem => problem.label)} onBack={() => goToStep(tab - 1)} onHire={handleHire} />
+            ) : (
+              <>
+                {tab > 0 && <BackButton onClick={() => goToStep(Math.max(0, tab - 1))} />}
+                <button type="button" onClick={handleNext} disabled={isNavigating} className="btn btn-filled hw-btn">
+                  {isNavigating ? <><i className="ti ti-loader-2 spin" /> {t("Saving…")}</> : <>{t("Next")} <i className="ti ti-arrow-right" /></>}
+                </button>
+              </>
+            )}
           </div>
         </div>
-      ) : (
-        <button onClick={onClose} className="btn btn-ghost">{t("Close")}</button>
-      )}
+      }
     >
       <div className="wiz hire-wiz">
         <HireWizardSidebar steps={STEPS} currentStep={tab} highestSaved={highestSaved} progressPct={progressPct}
-          onStepClick={goToStep} missingByStep={missingByStep} />
+          onStepClick={goToStep} missingByStep={missingByStep} attemptedSteps={attemptedSteps} />
 
         <div className="wiz-main">
           <div className="stephead">
@@ -901,14 +975,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
                 <span className="text-[11.5px]" style={{ color: autosaveStatus === "error" ? "var(--error)" : "var(--on-variant)", display: "flex", alignItems: "center", gap: 4 }}>
                   {autosaveStatus === "saving" && <><i className="ti ti-loader-2 animate-spin" /> {t("Saving…")}</>}
                   {autosaveStatus === "saved" && <><i className="ti ti-circle-check" /> {t("All changes saved")}</>}
-                  {autosaveStatus === "warning" && <><i className="ti ti-alert-circle" /> {t("Saved, with a problem")}</>}
-                  {autosaveStatus === "error" && <><i className="ti ti-alert-circle" /> {t("Autosave problem")}</>}
-                  {(autosaveStatus === "error" || autosaveStatus === "warning") && autosaveMessage && (
-                    <span role="alert" title={autosaveMessage} style={{ maxWidth: 360, whiteSpace: "normal" }}>{autosaveMessage}</span>
-                  )}
-                  {autosaveStatus === "error" && (
-                    <button type="button" className="btn btn-ghost" style={{ padding: "2px 8px", fontSize: 11.5 }} onClick={retryAutosave}>{t("Retry")}</button>
-                  )}
+                  {autosaveStatus === "error" && <><i className="ti ti-alert-circle" /> {saveFailure ? t("Not saved") : t("Saved, except what is listed below")}</>}
                 </span>
               )}
               <div className="stepcount">{String(tab + 1).padStart(2, "0")} / {String(STEPS.length).padStart(2, "0")}</div>
@@ -918,11 +985,13 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
         <div className="wiz-body" ref={wizBodyRef}>
           <StepIssuesPanel
             ref={errorRef}
-            issues={issues}
-            serverMessage={stepErr}
-            autosaveProblem={autosaveStatus === "error" || autosaveStatus === "warning" ? (autosaveMessage || t("Autosave did not complete.")) : ""}
-            onRetryAutosave={retryAutosave}
-            onGoToField={focusField}
+            // The Review step has its own full list.
+            problems={isReviewStep ? [] : mergeProblems(issues, refusedByServer)}
+            currentStep={tab}
+            isBlocked={issues.length > 0}
+            saveFailure={saveFailure}
+            onRetry={retryAutosave}
+            onGoTo={goToProblem}
           />
 
           {tab === 0 && (
@@ -1093,13 +1162,13 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
               <div className="grid grid-cols-3 gap-3 mb-5">
                 <div {...fieldProps("email")}>
                   <label className="block text-[12.5px] font-semibold mb-1.5">{t("Personal email")} <span style={{ color: "var(--error)" }}>*</span></label>
-                  <input type="email" value={email} onChange={e => { setEmail(e.target.value); setContactErrors(c => ({ ...c, email: undefined })); }} placeholder="name@example.com" className="field-input" />
-                  <FieldError message={contactErrors.email ?? issueMessages.email} />
+                  <input type="email" value={email} onChange={e => { setEmail(e.target.value); clearServerError("email"); }} placeholder="name@example.com" className="field-input" />
+                  <FieldError message={issueMessages.email} />
                 </div>
                 <div {...fieldProps("phone")}>
                   <label className="block text-[12.5px] font-semibold mb-1.5">{t("Mobile number")} <span style={{ color: "var(--error)" }}>*</span></label>
-                  <PhoneInput value={phone} onChange={value => { setPhone(value); setContactErrors(c => ({ ...c, phone: undefined })); }} placeholder="90000 00000" />
-                  <FieldError message={contactErrors.phone ?? issueMessages.phone} />
+                  <PhoneInput value={phone} onChange={value => { setPhone(value); clearServerError("phone"); }} placeholder="90000 00000" />
+                  <FieldError message={issueMessages.phone} />
                 </div>
                 <div {...fieldProps("alternate_mobile")}>
                   <label className="block text-[12.5px] font-semibold mb-1.5">{t("Alternate mobile")}</label>
@@ -1157,18 +1226,20 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
               positionTitle={action.position_title} orgUnitName={action.org_unit_name} grade={action.grade}
               costCenter=""
               approverSection={
+                <div {...fieldProps("approvers")}>
                 <ApprovalAssignmentFields
                   value={{ reporting_manager_id: employment.reporting_manager_id, l1_approver_id: employment.l1_approver_id ?? "", hr_id: employment.hr_id ?? "" }}
                   onChange={next => setEmployment(e => ({ ...e, ...next }))}
-                  errors={approverErrors}
+                  errors={serverErrors}
                 />
+                </div>
               }
             />
           )}
 
           {tab === 2 && (
-            <BasicPayStep annualCtc={employment.annual_ctc} salaryStructureId={employment.salary_structure}
-              branchName={employment.branch} value={basicPay} onChange={setBasicPay} />
+            <BasicPayStep salary={salaryFieldsFromDraft(employment)} branchName={employment.branch}
+              employmentType={employment.employment_type} value={basicPay} onChange={setBasicPay} />
           )}
 
           {tab === 3 && (
@@ -1184,7 +1255,8 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
               familyEntries={familyEntries} nomineeEntries={nomineeEntries}
               onAddFamily={() => setFamilyEntries(p => [...p, { id: nextTempId(), name: "", relationship: "child", date_of_birth: "", gender: "", blood_group: "", is_dependent: false }])}
               onFamilyFieldChange={(id, field, value) => setFamilyEntries(p => p.map(e => e.id === id ? { ...e, [field]: value } : e))}
-              onRemoveFamily={id => setFamilyEntries(p => p.filter(e => e.id !== id))}
+              onRemoveFamily={removeFamilyMember}
+              files={familyFiles}
               onAddNominee={() => setNomineeEntries(p => [...p, { id: nextTempId(), family_member: "", scheme: "epf_eps", share_percentage: "0" }])}
               onNomineeFieldChange={(id, field, value) => setNomineeEntries(p => p.map(e => e.id === id ? { ...e, [field]: value } : e))}
               onRemoveNominee={id => setNomineeEntries(p => p.filter(e => e.id !== id))}
@@ -1211,6 +1283,8 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
                 error={null}
               />
               </div>
+              <div {...fieldProps("experience")}>
+              <FieldError message={issueMessages.experience} />
               <ExperienceList
                 totalExperienceYears={null} entries={experienceEntries} fieldConfig={eduExpFieldConfig.experience}
                 onAdd={() => setExperienceEntries(p => [...p, { id: nextTempId(), employer_name: "", designation: "", employment_type: "full_time", start_date: "", end_date: "", is_current: false, responsibilities: "", reason_for_leaving: "" }])}
@@ -1219,6 +1293,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
                 documents={documents} uploading={docUploading} onUploadDoc={uploadDocument} onDeleteDoc={deleteDocument}
                 error={null}
               />
+              </div>
 
               <div className="divider" />
               <div className="sechead">{t("SKILLS & CERTIFICATIONS")}</div>
@@ -1239,7 +1314,7 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
           {tab === 6 && (
             <DocumentsChecklistStep
               items={docItems}
-              documents={documents}
+              documents={employeeDocuments}
               uploading={docUploading}
               error={docError}
               missing={issueMessages}
@@ -1274,13 +1349,22 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
               // typed anything into it was QA report #50's "1 emergency
               // contact shown when none added".
               emergencyContactCount={emergencyContacts.filter(c => c.name.trim() && c.phone.trim()).length}
+              problems={hireProblems} onGoTo={goToProblem}
               panNumber={statutory.pan_number} aadhaarNumber={statutory.aadhaar_number}
               familyEntries={familyEntries} nomineeEntries={nomineeEntries}
               educationEntries={educationEntries} experienceEntries={experienceEntries} assetEntries={assetEntries}
-              educationExperienceIssues={educationExperienceIssues.map(issue => issue.message)}
-              ctcRequired={isCtcRequired}
-              uploadedDocTypes={new Set(documents.map(d => d.document_type))} requiredDocs={requiredDocs}
-              onHire={handleHire} hiring={hiring} hireError={hireError}
+              uploadedDocTypes={uploadedDocTypes} requiredDocs={requiredDocs}
+              hireError={hireError}
+              promises={
+                <div {...fieldProps("joining_promises")}>
+                  <JoiningPromisesSection
+                    entries={joiningPromises} joinedOn={action.effective_from} error={issueMessages.joining_promises}
+                    onAdd={() => setJoiningPromises(list => [...list, emptyPromise(nextTempId())])}
+                    onChange={(id, changes) => setJoiningPromises(list => list.map(entry => (entry.id === id ? { ...entry, ...changes } : entry)))}
+                    onRemove={id => setJoiningPromises(list => list.filter(entry => entry.id !== id))}
+                  />
+                </div>
+              }
             />
           )}
 
@@ -1289,6 +1373,12 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
       </div>
     </Modal>
 
+    {draftActions.isLeaveOpen && (
+      <LeaveHireDialog
+        isSavedBefore={isResumed} isSaving={draftActions.isSaving} isDiscarding={draftActions.isDiscarding}
+        onKeepEditing={draftActions.closeDialog} onSaveAsDraft={draftActions.saveAndExit} onDiscard={draftActions.confirmDiscard}
+      />
+    )}
     {draftActions.isDiscardOpen && (
       <ConfirmModal
         title={t("Discard this draft?")}
@@ -1297,13 +1387,13 @@ export default function HireWizardClient({ hireActionId, onClose, onHired }: { h
         danger
         saving={draftActions.isDiscarding}
         onConfirm={draftActions.confirmDiscard}
-        onCancel={draftActions.closeDiscard}
+        onCancel={draftActions.closeDialog}
       />
     )}
     {documentToRemove && (
       <ConfirmModal
         title={t("Remove this document?")}
-        body={t("You will need to upload it again before hiring.")}
+        body={documentToRemove.document_type === FAMILY_AADHAAR_TYPE ? t("The Aadhaar card of this family member will be deleted.") : t("You will need to upload it again before hiring.")}
         confirmLabel={t("Remove")}
         danger
         onConfirm={() => removeDocument(documentToRemove)}

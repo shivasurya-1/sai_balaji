@@ -24,6 +24,7 @@ from apps.payroll.models import (
 from apps.payroll.serializers import EmployeePayslipSerializer, PayslipQuerySerializer
 from apps.payroll.views.shared import _is_admin
 from apps.payroll.views.employee_salary import _resolve_employee
+from apps.payroll.services_pay_periods import pay_month
 
 logger = logging.getLogger(__name__)
 
@@ -213,9 +214,7 @@ class UpdatePayslipReimbBonusView(APIView):
             old_lop = Decimal(payslip.lop_days or 0)
             payslip.lop_days = lop_days_value
             base_salary = payslip.basic + payslip.hra + payslip.special_allowance + other_earnings_total
-            ctc_mode = bool(payslip.salary_structure and payslip.salary_structure.ctc_includes_employer_pf)
-            lop_base = payslip.monthly_ctc if ctc_mode else base_salary
-            per_day = lop_base / payslip.total_working_days if payslip.total_working_days else Decimal(0)
+            per_day = base_salary / payslip.total_working_days if payslip.total_working_days else Decimal(0)
             payslip.lop_deduction = per_day * payslip.lop_days
             updated_fields.extend(['lop_days', 'lop_deduction'])
             if settings_obj and settings_obj.statutory_on_earned_pay and payslip.total_working_days and old_lop != lop_days_value:
@@ -268,11 +267,7 @@ def _recompute_earned_statutory(payslip: EmployeePayslip, base_salary: Decimal, 
         capped = min(uncapped, ceiling)
         pf_mode = getattr(sal_cfg, 'pf_mode', EmployeeSalaryConfig.PF_MODE_BRANCH) or EmployeeSalaryConfig.PF_MODE_BRANCH
         emp_wage = uncapped if pf_mode in (EmployeeSalaryConfig.PF_MODE_EMPLOYEE_ACTUAL, EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL) else capped
-        ctc_mode = bool(payslip.salary_structure and payslip.salary_structure.ctc_includes_employer_pf)
-        if pf_mode == EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL:
-            er_wage = (payslip.monthly_ctc * earned_ratio) if ctc_mode else uncapped
-        else:
-            er_wage = min(payslip.monthly_ctc * earned_ratio, ceiling) if ctc_mode else capped
+        er_wage = uncapped if pf_mode == EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL else capped
         payslip.pf_wage_base = capped
         payslip.pf_employee = _round_rupee(emp_wage * emp_rate / 100, rounding)
         payslip.pf_employer = _round_rupee(er_wage * er_rate / 100, rounding)
@@ -292,7 +287,7 @@ def _recompute_earned_statutory(payslip: EmployeePayslip, base_salary: Decimal, 
         from apps.payroll.services_statutory import resolve_effective_statutory
         eff_stat = resolve_effective_statutory(statutory, payslip.cycle.cycle_end)
         profile = getattr(payslip.employee, 'profile', None)
-        cycle_month = payslip.cycle.cycle_start.month if payslip.cycle.cycle_start else None
+        cycle_month = pay_month(payslip.cycle).month if payslip.cycle.cycle_end else None
         gender = getattr(profile, 'gender', None) if profile else None
         payslip.pt_deduction = Decimal(str(eff_stat.compute_pt_for_cycle(earned_gross, cycle_month=cycle_month, gender=gender)))
         changed.append('pt_deduction')

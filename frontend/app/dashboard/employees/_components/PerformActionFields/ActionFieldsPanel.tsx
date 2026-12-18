@@ -23,7 +23,7 @@ export default function ActionFieldsPanel({ form, data, currentStatusLabel }: Ac
       return (
         <PromotionFields
           positionId={values.positionId} setPositionId={form.setPositionId} positionOptions={data.positionOptions}
-          annualCtc={values.annualCtc} setAnnualCtc={form.setAnnualCtc}
+          monthlyCtc={values.monthlyCtc} setMonthlyCtc={form.setMonthlyCtc}
         />
       );
     case "org_assignment":
@@ -38,7 +38,7 @@ export default function ActionFieldsPanel({ form, data, currentStatusLabel }: Ac
         />
       );
     case "pay_change":
-      return <PayChangeFields annualCtc={values.annualCtc} setAnnualCtc={form.setAnnualCtc} />;
+      return <PayChangeFields monthlyCtc={values.monthlyCtc} setMonthlyCtc={form.setMonthlyCtc} />;
     case "confirmation":
       return <ConfirmationFields currentStatusLabel={currentStatusLabel} />;
     case "separation":

@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest"
-import { issueFor, validateHireStep, type HireSnapshot } from "./hireValidation"
+import { issueFor, stepOfField, validateHireStep, type HireSnapshot } from "./hireValidation"
 
 const NOW = new Date("2026-11-18T10:00:00Z")
 const base: HireSnapshot = {
   firstName: "Asha", middleName: "", lastName: "Verma", dateOfBirth: "1995-03-30", gender: "female", nationality: "Indian",
   email: "asha@example.com", phone: "+91 9876543210", alternateMobile: "",
-  employment: { employment_type: "Full-time", branch: "Hyderabad", work_email: "", annual_ctc: "600000" },
+  employment: { employment_type: "Full-time", branch: "Hyderabad", work_email: "", monthly_ctc: "50000" },
   statutory: {
     pan_number: "ABCDE1234F", aadhaar_number: "123456789012", account_holder_name: "Asha Verma", account_number: "123456789",
     ifsc_code: "HDFC0001234", uan_number: "", passport_issue_date: "", passport_expiry: "",
   },
-  familyEntries: [], nomineeEntries: [], educationEntries: [{ level: "bachelors", institution: "JNTU" }], experienceEntries: [],
+  familyEntries: [], nomineeEntries: [], educationEntries: [{ level: "bachelors", institution: "JNTU" }], experienceEntries: [], joiningPromises: [],
   eduExpFieldConfig: { education: [], experience: [] },
   // A fresh installation's Settings → Onboarding fields: CTC required, a qualification not.
   requirements: { annual_ctc_required: true, education_entry_required: false },
@@ -44,13 +44,25 @@ describe("every problem is reported at once, not one at a time", () => {
   })
 
   it("gives each problem to its own field, in the order the fields appear", () => {
-    const issues = validateHireStep(1, withPatch({ employment: { employment_type: "", branch: "", work_email: "nope", annual_ctc: "-5" } }))
-    expect(issues.map(issue => issue.field)).toEqual(["employment_type", "branch", "work_email", "annual_ctc"])
+    const issues = validateHireStep(1, withPatch({ employment: { employment_type: "", branch: "", work_email: "nope", monthly_ctc: "-5" } }))
+    expect(issues.map(issue => issue.field)).toEqual(["employment_type", "branch", "work_email", "monthly_ctc"])
   })
 
   it("never gives one field two messages", () => {
     const issues = validateHireStep(0, withPatch({ firstName: "", email: "bad", phone: "12" }))
     expect(new Set(issues.map(issue => issue.field)).size).toBe(issues.length)
+  })
+})
+
+describe("every problem can be found again", () => {
+  it("has a short name, and every plain field knows its step", () => {
+    const empty = { pan_number: "", aadhaar_number: "", account_holder_name: "", account_number: "", ifsc_code: "", uan_number: "12", passport_issue_date: "", passport_expiry: "" }
+    for (const [step, patch] of [[0, { firstName: "", email: "bad", phone: "1" }], [1, { employment: { employment_type: "", branch: "", work_email: "x", monthly_ctc: "" } }], [3, { statutory: empty }]] as const) {
+      const issues = validateHireStep(step, withPatch(patch))
+      expect(issues.length).toBeGreaterThan(0)
+      for (const issue of issues) { expect(issue.label).not.toBe(""); expect(stepOfField(issue.field)).toBe(step) }
+    }
+    expect(stepOfField("saved_fields")).toBeNull()
   })
 })
 
@@ -121,14 +133,14 @@ describe("family, education and documents", () => {
     const issues = validateHireStep(5, withPatch({
       experienceEntries: [{ employer_name: "Acme", is_current: false }], eduExpFieldConfig: { education: [], experience: [reason] },
     }))
-    expect(issues).toEqual([{ field: "experience", message: "Reason for Leaving for experience 1 is required." }])
+    expect(issues).toMatchObject([{ field: "experience", message: "Reason for Leaving for experience 1 is required." }])
   })
 
-  it("asks for the Annual fixed CTC only while Settings requires it", () => {
-    const blankCtc = { ...base.employment, annual_ctc: "" }
-    expect(fields(1, { employment: blankCtc })).toEqual(["annual_ctc"])
+  it("asks for the Monthly CTC only while Settings requires it", () => {
+    const blankCtc = { ...base.employment, monthly_ctc: "" }
+    expect(fields(1, { employment: blankCtc })).toEqual(["monthly_ctc"])
     expect(fields(1, { employment: blankCtc, requirements: { annual_ctc_required: false, education_entry_required: false } })).toEqual([])
-    expect(fields(1, { employment: { ...base.employment, annual_ctc: "0" } })).toEqual(["annual_ctc"])
+    expect(fields(1, { employment: { ...base.employment, monthly_ctc: "0" } })).toEqual(["monthly_ctc"])
   })
 
   it("names every required document still missing, each against its own row", () => {

@@ -7,6 +7,7 @@ import { tr } from "@/lib/i18n/tr";
 import { API } from "@/lib/api/endpoints";
 import type { EmployeePayslip } from "@/types/payroll";
 import BackButton from "@/components/shared/BackButton";
+import SalaryStatementDownload from "./SalaryStatementDownload";
 
 interface Props { cycleId: string; onNext: () => void; onBack: () => void; }
 interface PagedResponse<T> { results: T[]; count: number; }
@@ -193,6 +194,8 @@ export default function ValidationStep({ cycleId, onNext, onBack }: Props) {
           </>
         )}
       </div>
+
+      {!hasNoPayslips && <SalaryStatementDownload cycleId={cycleId} />}
 
       <div style={{ padding: "16px 20px", borderTop: "1px solid var(--outline-v)", display: "flex", justifyContent: "flex-end", gap: 10 }}>
         <BackButton onClick={onBack} />

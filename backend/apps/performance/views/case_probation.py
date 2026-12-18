@@ -8,7 +8,7 @@ from core.pagination import paginate, paginated_data
 from core.responses import error, success
 
 from ..serializers_cases import case_detail
-from ..services_case_probation import open_probation_case, probation_pipeline, run_probation_rule
+from ..services_case_probation import open_probation_case, probation_pipeline, reviews_from, run_probation_rule
 from ..services_cases import CaseError, has_company_review_scope, is_review_admin
 from .cases import DENIED, _employee_in_scope
 
@@ -29,7 +29,8 @@ class ProbationPipelineView(APIView):
             days = 90
         search = request.query_params.get('search', '')[:100]
         page, paginator = paginate(probation_pipeline(days, search, user=request.user), request, default_page_size=50)
-        return success('Probation pipeline retrieved.', paginated_data(paginator, page, list(page)))
+        data = {**paginated_data(paginator, page, list(page)), 'joined_from': reviews_from().isoformat()}
+        return success('Probation pipeline retrieved.', data)
 
 
 class ProbationStartView(APIView):

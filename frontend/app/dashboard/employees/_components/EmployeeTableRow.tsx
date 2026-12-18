@@ -49,22 +49,11 @@ export default function EmployeeTableRow({ employee: e, canEditOnboarding, canEd
   const [showActionModal, setShowActionModal] = useState(false);
   // A Reporting Manager has no employees.edit but may raise an action for approval.
   const canRaiseAction = usePermission("employees.raise_action");
-  const canConfirm = usePermission("employees.confirm");
   const [initialActionType, setInitialActionType] = useState<ActionType | undefined>();
 
   const actions: RowAction[] = [
     { label: "View", icon: "ti-eye", onClick: () => onOpen(e.id) },
-    ...(canConfirm && e.status === "active" && e.employmentStatus === "probation"
-      ? [{
-          label: "Confirm probation",
-          icon: "ti-user-check",
-          tone: "success" as const,
-          onClick: () => {
-            setInitialActionType("confirmation");
-            setShowActionModal(true);
-          },
-        }]
-      : []),
+    // No "Confirm probation" action: confirmation is automatic the day after probation ends (Settings > Leave rules).
     ...(canEditOnboarding && e.needsOnboardingData
       ? [{ label: "Complete onboarding", icon: "ti-clipboard-check", tone: "warn", onClick: () => router.push(`/dashboard/employees/${e.id}/onboarding`) } satisfies RowAction]
       : []),

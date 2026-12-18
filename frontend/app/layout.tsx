@@ -18,7 +18,7 @@ import CookieNotice from "@/components/CookieNotice";
 import { ToastProvider } from "@/components/ToastProvider";
 import { DialogProvider } from "@/components/DialogProvider";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
-import { PRODUCT, VENDOR } from "@/lib/brand";
+import { PRODUCT } from "@/lib/brand";
 import I18nProvider from "@/components/I18nProvider";
 import { SCRIPT_FONT_CLASSES, interFont } from "@/lib/scriptFonts";
 
@@ -26,7 +26,7 @@ import { SCRIPT_FONT_CLASSES, interFont } from "@/lib/scriptFonts";
 
 export const metadata: Metadata = {
   title: PRODUCT.name,
-  description: `${PRODUCT.name} — Human Resource Management System by ${VENDOR.name}`,
+  description: `${PRODUCT.name} — Enterprise Human Resource, Attendance, Compliance & Payroll Management System`,
   icons: {
     icon: [{ url: "/logo.svg", type: "image/svg+xml" }],
     shortcut: [{ url: "/logo.svg", type: "image/svg+xml" }],

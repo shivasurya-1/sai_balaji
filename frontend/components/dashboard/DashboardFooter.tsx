@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import { useT } from "@/hooks/useI18n";
-import { PRODUCT, VENDOR } from "@/lib/brand";
+import { LEGAL_LINKS, PRODUCT, VENDOR } from "@/lib/brand";
 
-// Global footer on every dashboard page: the product ("Powered by AIRA") and its maker's copyright on the left, the legal pages on the
-// right. Terms & Conditions is the maker's published page (opens in a new tab); Privacy, Cookie and Security are AIRA's own pages,
-// because they describe how this app handles your data.
+// Global footer on every dashboard page: Sai Balaji HRMS brand & copyright on the left,
+// and in-app legal & security policy pages on the right.
 
-// "Interactive demo" is only true of a demo build; set NEXT_PUBLIC_DEMO_BUILD=true for one. UAT and production show nothing.
 const IS_DEMO_BUILD = process.env.NEXT_PUBLIC_DEMO_BUILD === "true";
 
 export default function DashboardFooter() {
@@ -31,10 +29,10 @@ export default function DashboardFooter() {
         </div>
 
         <nav className="footer-links" aria-label={t("Legal")}>
-          <a href={VENDOR.termsUrl} target="_blank" rel="noopener noreferrer">{t("Terms & Conditions")}</a>
-          <Link href="/dashboard/privacy">{t("Privacy Policy")}</Link>
-          <Link href="/cookie-policy">{t("Cookie Policy")}</Link>
-          <Link href="/dashboard/security">{t("Security")}</Link>
+          <Link href={LEGAL_LINKS.terms}>{t("Terms & Conditions")}</Link>
+          <Link href={LEGAL_LINKS.privacy}>{t("Privacy Policy")}</Link>
+          <Link href={LEGAL_LINKS.cookies}>{t("Cookie Policy")}</Link>
+          <Link href={LEGAL_LINKS.security}>{t("Security Policy")}</Link>
         </nav>
       </div>
     </footer>

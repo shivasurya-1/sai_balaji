@@ -77,6 +77,10 @@ def send_referral_submission_emails_task(self, candidate_id):
     send_interview_scheduled_emails_task above.
     """
     from apps.recruitment.models import Candidate
+    from apps.platform_core.services_modules import is_on
+
+    if not is_on('referrals'):   # Settings > Modules
+        return None
 
     try:
         try:

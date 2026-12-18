@@ -9,25 +9,60 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, back }), usePathna
 import DashboardFooter from "./DashboardFooter";
 import PrivacyPage from "@/app/dashboard/privacy/page";
 import SecurityPage from "@/app/dashboard/security/page";
+import CookiePolicyPage from "@/app/cookie-policy/page";
+import TermsPage from "@/app/terms/page";
+import PublicPrivacyPolicyPage from "@/app/privacy-policy/page";
+import PublicSecurityPolicyPage from "@/app/security-policy/page";
 
 beforeEach(() => { push.mockReset(); back.mockReset(); });
 afterEach(cleanup);
 
 describe("the footer", () => {
-  it("shows the AIRA mark (not two letters), the maker's copyright and the legal links", () => {
+  it("shows the Sai Balaji HRMS mark, copyright, and all four in-app legal links (no external Sria terms link)", () => {
     const { container } = render(<DashboardFooter />);
     expect(container.querySelector(".footer-logo svg")).toBeTruthy();
     expect(container.querySelector(".footer-logo")?.textContent).toBe("");
-    expect(container.textContent).toContain(`© ${new Date().getFullYear()} Sria Infotech Pvt Ltd. All rights reserved.`);
+    expect(container.textContent).toContain(`© ${new Date().getFullYear()} Sai Balaji HRMS. All rights reserved.`);
     const links = within(screen.getByRole("navigation", { name: "Legal" })).getAllByRole("link");
     expect(links.map(link => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Terms & Conditions", "https://www.sriainfotech.com/terms-and-conditions/"],
-      ["Privacy Policy", "/dashboard/privacy"],
+      ["Terms & Conditions", "/terms"],
+      ["Privacy Policy", "/privacy-policy"],
       ["Cookie Policy", "/cookie-policy"],
-      ["Security", "/dashboard/security"],
+      ["Security Policy", "/security-policy"],
     ]);
-    expect(links[0].getAttribute("target")).toBe("_blank");   // the maker's page opens in a new tab
+    expect(container.textContent).not.toContain("sriainfotech.com");
     expect(screen.queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("public legal & security pages", () => {
+  it("Cookie Policy lists accurate sbhrms_* cookies and no stale royal_* or disabled Face ID claims", () => {
+    const { container } = render(<CookiePolicyPage />);
+    expect(container.textContent).toContain("sbhrms_access_token");
+    expect(container.textContent).toContain("sbhrms_refresh_token");
+    expect(container.textContent).toContain("sbhrms_auth");
+    expect(container.textContent).toContain("sbhrms_user");
+    expect(container.textContent).not.toContain("royal_access_token");
+    expect(container.textContent).not.toContain("Face ID lock timer");
+  });
+
+  it("Terms, Privacy Policy, Cookie Policy, and Security Policy render cleanly with no JSX spacing collisions", () => {
+    for (const [Page, heading] of [
+      [TermsPage, "Terms & Conditions"],
+      [PublicPrivacyPolicyPage, "Privacy Policy"],
+      [CookiePolicyPage, "Cookie Policy"],
+      [PublicSecurityPolicyPage, "Security Policy"],
+    ] as const) {
+      cleanup();
+      const { container } = render(<Page />);
+      expect(screen.getByRole("heading", { level: 1, name: heading })).toBeTruthy();
+      const nav = screen.getByRole("navigation", { name: "Legal policies" });
+      expect(within(nav).getAllByRole("link")).toHaveLength(4);
+      // Guard against JSX multiline whitespace trimming bugs like "HRMSis" or "Policyand"
+      expect(container.textContent).not.toMatch(/HRMS[a-z]/);
+      expect(container.textContent).not.toMatch(/Policy[a-z]/);
+      expect(container.textContent).not.toMatch(/Conditions[a-z]/);
+    }
   });
 });
 
@@ -35,7 +70,9 @@ describe("Privacy & retention", () => {
   it("says what is kept, for how long and who sees it, using the retention the employee record already states", () => {
     render(<PrivacyPage />);
     expect(screen.getByText("Privacy & retention", { selector: ".page-title" })).toBeTruthy();
-    for (const title of ["What is kept, and why", "How long it is kept", "Who can see it", "Your questions and requests"]) expect(screen.getByRole("region", { name: title })).toBeTruthy();
+    for (const title of ["What is kept, and why", "How long it is kept", "Who can see it", "Your questions and requests"]) {
+      expect(screen.getByRole("region", { name: title })).toBeTruthy();
+    }
     expect(screen.getByText(/kept for 8 years, for Income Tax and EPF/)).toBeTruthy();
     expect(screen.getByText(/Statutory records cannot be deleted early/)).toBeTruthy();
     expect(screen.getByText(/deleted 30 days after the import finishes/)).toBeTruthy();
@@ -55,7 +92,9 @@ describe("Privacy & retention: retention schedule and access by role", () => {
     expect(within(schedule).getByText("Employee record of someone who has left")).toBeTruthy();
     expect(within(schedule).getByText("30 days after the import finishes")).toBeTruthy();
     const access = screen.getByRole("region", { name: "Who sees what" });
-    for (const role of ["Employee", "Reporting manager", "HR roles", "System administrators"]) expect(within(access).getByText(role)).toBeTruthy();
+    for (const role of ["Employee", "Reporting manager", "HR roles", "System administrators"]) {
+      expect(within(access).getByText(role)).toBeTruthy();
+    }
     expect(within(screen.getByRole("list", { name: "Key facts" })).getAllByRole("listitem")).toHaveLength(4);
   });
 });
@@ -69,7 +108,7 @@ describe("Security", () => {
     expect(screen.getByText(/works once, for 72 hours/)).toBeTruthy();
     expect(screen.getByText(/up to 7 days/)).toBeTruthy();
     expect(screen.getByText(/lasts 15 minutes/)).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Who can do what" })).getByText(/cannot approve your own leave or expense requests/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Data security wall & access control" })).getByText(/cannot approve your own leave, expense, or loan requests/)).toBeTruthy();
   });
 
   it("is not presented as a certification", () => {

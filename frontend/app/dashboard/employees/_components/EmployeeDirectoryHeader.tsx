@@ -12,6 +12,7 @@ interface Props {
   canExport: boolean;
   exporting: boolean;
   onResumeDraft: (hireActionId: string) => void;
+  draftsRefreshKey: number;
   onOpenAiAssist: () => void;
   onExport: () => void;
   onHireEmployee: () => void;
@@ -23,7 +24,7 @@ interface Props {
 }
 
 export default function EmployeeDirectoryHeader({
-  totalHeadcount, canCreate, canUseAiAssist, canExport, exporting, onResumeDraft, onOpenAiAssist, onExport, onHireEmployee, canAssignManagers, onAssignManagers, onMoveOrgUnit,
+  totalHeadcount, canCreate, canUseAiAssist, canExport, exporting, onResumeDraft, draftsRefreshKey, onOpenAiAssist, onExport, onHireEmployee, canAssignManagers, onAssignManagers, onMoveOrgUnit,
 }: Props) {
   const t = useT();
   return (
@@ -34,7 +35,7 @@ export default function EmployeeDirectoryHeader({
           {t("Everyone on the payroll, and everyone on their way onto it. Hire a new employee, track onboarding, and see who is still missing the details that gate a payroll run.")}
         </p>
         <div className="headacts" style={{ gap: 10 }}>
-          {canCreate && <DraftsPopover onResume={onResumeDraft} />}
+          {canCreate && <DraftsPopover onResume={onResumeDraft} refreshKey={draftsRefreshKey} />}
           {canUseAiAssist && (
             <button
               className="btn btn-ghost" style={{ display: "flex", alignItems: "center", gap: 6, position: "relative" }}

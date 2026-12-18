@@ -9,6 +9,9 @@ export interface LeavePolicy {
   accrual_frequency: "annual" | "monthly";
   can_carry_forward: boolean;
   max_carry_forward_days: number;
+  carry_forward_type?: "limited" | "unlimited";
+  /** "on_request" leave (maternity, paternity) is granted case by case, never credited to everyone each year. */
+  grant_mode?: "annual" | "on_request";
   policy_note: string;
   is_active: boolean;
   updated_at: string;
@@ -53,11 +56,16 @@ export function filterLeaveTypes(list: LeavePolicy[], search: string, status: St
   });
 }
 
+/** Carry forward with no cap: the maximum days field does not apply. */
+export const hasUnlimitedCarryForward = (policy: LeavePolicy): boolean => policy.can_carry_forward && policy.carry_forward_type === "unlimited";
+
+/** The numbers on the cards. Switched-off types are only in the total, and days a year counts only what every employee is credited. */
 export function summarise(list: LeavePolicy[]) {
+  const active = list.filter(policy => policy.is_active);
   return {
     total: list.length,
-    active: list.filter(policy => policy.is_active).length,
-    carryForward: list.filter(policy => policy.can_carry_forward).length,
-    annualDays: list.filter(policy => policy.is_active).reduce((sum, policy) => sum + Number(policy.annual_days), 0),
+    active: active.length,
+    carryForward: active.filter(policy => policy.can_carry_forward).length,
+    annualDays: active.filter(policy => policy.grant_mode !== "on_request").reduce((sum, policy) => sum + Number(policy.annual_days), 0),
   };
 }

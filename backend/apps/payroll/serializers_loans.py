@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from apps.payroll.models import EmployeeLoan, LoanEmiSchedule, LoanPayment, LoanType
 from apps.payroll.services_loan_changes import cycle_lock_reason
-from apps.payroll.services_loan_statement import loan_totals
+from apps.payroll.services_loan_statement import loan_totals, pay_month_label
 
 
 class LoanTypeSerializer(serializers.ModelSerializer):
@@ -49,18 +49,23 @@ class LoanTypeWriteSerializer(serializers.ModelSerializer):
 
 class LoanEmiSerializer(serializers.ModelSerializer):
     cycle_label = serializers.SerializerMethodField()
+    # The month the payroll pays ('Dec 2026'), for the history of a flexible loan's recoveries.
+    pay_month = serializers.SerializerMethodField()
     # Why HR cannot change this instalment any more ('' while they can).
     lock_reason = serializers.SerializerMethodField()
 
     class Meta:
         model = LoanEmiSchedule
         fields = ['id', 'installment_number', 'due_date', 'principal_component', 'interest_component', 'emi_amount',
-                  'status', 'deducted_in_cycle', 'cycle_label', 'original_amount', 'change_note', 'lock_reason']
+                  'status', 'deducted_in_cycle', 'cycle_label', 'pay_month', 'original_amount', 'change_note', 'lock_reason']
 
     def get_lock_reason(self, row):
         if row.status not in (LoanEmiSchedule.STATUS_PENDING, LoanEmiSchedule.STATUS_SKIPPED):
             return 'Already settled.'
         return cycle_lock_reason(row.deducted_in_cycle) or ''
+
+    def get_pay_month(self, row):
+        return pay_month_label(row.deducted_in_cycle)
 
     def get_cycle_label(self, row):
         cycle = row.deducted_in_cycle
@@ -94,7 +99,7 @@ class EmployeeLoanSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = EmployeeLoan
-        fields = ['id', 'employee', 'employee_name', 'employee_code', 'loan_type', 'loan_type_name', 'loan_type_code',
+        fields = ['id', 'employee', 'employee_name', 'employee_code', 'loan_type', 'loan_type_name', 'loan_type_code', 'repayment_mode',
                   'interest_type', 'interest_rate', 'principal_amount', 'monthly_installment', 'tenure_months',
                   'disbursement_date', 'first_due_date', 'closed_on', 'outstanding_balance', 'recovered_amount', 'totals', 'status', 'notes',
                   'approved_by_name', 'created_at']
@@ -133,7 +138,4 @@ class LoanCreateSerializer(serializers.Serializer):
     interest_rate = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=Decimal('0'), max_value=Decimal('100'), required=False, allow_null=True)
     notes = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
 
-    def validate(self, attrs):
-        if not attrs.get('monthly_installment') and not attrs.get('tenure_months'):
-            raise serializers.ValidationError('Give a monthly instalment or the number of months.')
-        return attrs
+    # Without a monthly instalment or a number of months the loan is flexible: recovered as entered at each payroll run.

@@ -7,12 +7,21 @@ export const API = {
     removeEnrollment: (id: string, enrollmentId: string) => `/attendance/devices/${id}/enrollments/${enrollmentId}/remove/`,
     startEnrollment: (id: string, enrollmentId: string) => `/attendance/devices/${id}/enrollments/${enrollmentId}/start/`,
     unregistered: "/attendance/devices/unregistered/",
+    /** Extra branches/sites where one employee may punch, and the devices that take their punches — hrms/views/punch_locations.py */
+    punchLocations: (employeeUuid: string) => `/employees/${employeeUuid}/punch-locations/`,
+  },
+  // Optional modules switched on/off in Settings > Modules — backend/apps/platform_core/views_modules.py
+  modules: {
+    list: "/v1/platform/modules/",
+    switch: (code: string) => `/v1/platform/modules/${code}/`,
   },
   // Projects (sites) and their workforce — backend/apps/hrms/views/projects.py
   projects: {
     list: "/projects/",
     detail: (id: string) => `/projects/${id}/`,
     workers: (id: string) => `/projects/${id}/workers/`,
+    workersImport: (id: string) => `/projects/${id}/workers/import/`,
+    workersImportSample: (id: string) => `/projects/${id}/workers/import/sample/`,
     endWorker: (id: string) => `/projects/${id}/workers/end/`,
     siteHistory: (employeeId: string) => `/projects/employees/${employeeId}/site-history/`,
     shifts: (id: string) => `/projects/${id}/shifts/`,
@@ -126,6 +135,9 @@ export const API = {
     revealSensitive: (id: string) => `/employees/${id}/reveal-sensitive/`,
     confirm: (id: string) => `/employees/${id}/confirm/`,
     bankChangeReview: (id: string, decision: "approve" | "reject") => `/employees/${id}/bank-change/${decision}/`,
+    /** Head Office HR moves a person to another master branch — accounts/views/branch_transfer.py. GET = dated history, POST = transfer. */
+    branchTransfer: (id: string) => `/employees/${id}/branch-transfer/`,
+    branchTransferReverse: (id: string, actionId: string) => `/employees/${id}/branch-transfer/${actionId}/reverse/`,
     branches:    "/branch/branches/",
     bulkImport:  "/employees/bulk-import/",
     bulkImportSample: "/employees/bulk-import/sample/",
@@ -141,6 +153,11 @@ export const API = {
     importJobErrors: (jobId: string) => `/employees/bulk-import/jobs/${jobId}/errors/`,
     importJobCancel: (jobId: string) => `/employees/bulk-import/jobs/${jobId}/cancel/`,
     bulkImportStatus: (batchId: string) => `/employees/bulk-import/status/${batchId}/`,
+  },
+
+  joiningPromises: {
+    list: "/joining-promises/",
+    decision: (id: string) => `/joining-promises/${id}/decision/`,
   },
 
   hireActions: {
@@ -182,6 +199,13 @@ export const API = {
     emailTemplates: "/settings/email-templates/",
     resolveTemplateContext: "/settings/email-templates/resolve-context/",
     approvalRules: "/settings/approval-rules/",
+    approvalGroups: {
+      list: "/settings/approval-groups/",
+      detail: (id: string) => `/settings/approval-groups/${id}/`,
+      levels: (id: string) => `/settings/approval-groups/${id}/levels/`,
+      routing: "/settings/approval-groups/routing/",
+      preview: "/settings/approval-groups/preview/",
+    },
     assessmentConfig: "/assessments/settings/",
     onboardingFields: {
       list: "/settings/onboarding-fields/",
@@ -269,6 +293,7 @@ export const API = {
     experienceDetail: (id: string) => `/onboarding/experience/${id}/`,
     family: "/onboarding/family/",
     familyDetail: (id: string) => `/onboarding/family/${id}/`,
+    familyDocument: (id: string) => `/onboarding/family/${id}/document/`,
     nominees: "/onboarding/nominees/",
     nomineeDetail: (id: string) => `/onboarding/nominees/${id}/`,
     assets: "/onboarding/assets/",
@@ -293,6 +318,7 @@ export const API = {
       experienceDetail: (userId: string, id: string) => `/onboarding/employees/${userId}/experience/${id}/`,
       family: (userId: string) => `/onboarding/employees/${userId}/family/`,
       familyDetail: (userId: string, id: string) => `/onboarding/employees/${userId}/family/${id}/`,
+      familyDocument: (userId: string, id: string) => `/onboarding/employees/${userId}/family/${id}/document/`,
       nominees: (userId: string) => `/onboarding/employees/${userId}/nominees/`,
       nomineeDetail: (userId: string, id: string) => `/onboarding/employees/${userId}/nominees/${id}/`,
       assets: (userId: string) => `/onboarding/employees/${userId}/assets/`,
@@ -652,6 +678,7 @@ export const API = {
     cycleEcrValidate: (id: string) => `/payroll/cycles/${id}/ecr/validate/`,
     cycleEsic:        (id: string) => `/payroll/cycles/${id}/esic/`,
     cycleEsicPortal:  (id: string) => `/payroll/cycles/${id}/esic/portal/`,
+    cycleSalaryStatement: (id: string) => `/payroll/cycles/${id}/salary-statement/`,
     cycleImportTemplate: (id: string) => `/payroll/cycles/${id}/import-template/`,
     cycleBulkImport:     (id: string) => `/payroll/cycles/${id}/import-payslips/`,
 
@@ -721,6 +748,7 @@ export const API = {
     loanDocument: (id: string, kind: string) => `/payroll/loans/${id}/documents/${kind}/`,
     loanExport: "/payroll/loans/export/",
     cycleLoanRecoveries: (cycleId: string) => `/payroll/cycles/${cycleId}/loan-recoveries/`,
+    cycleFlexibleLoanRecoveries: (cycleId: string) => `/payroll/cycles/${cycleId}/flexible-loan-recoveries/`,
     loanTypes: "/payroll/loan-types/",
     loanTypeDetail: (id: string) => `/payroll/loan-types/${id}/`,
     // Loan / advance requests: the employee asks, Admin approves and sets the EMI (which creates the loan)

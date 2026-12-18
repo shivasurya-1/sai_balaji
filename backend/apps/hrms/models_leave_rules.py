@@ -31,6 +31,10 @@ class LeaveRuleSettings(models.Model):
     sunday_full_day_end = models.TimeField(default=time(13, 0))
     biometric_retention_days = models.PositiveSmallIntegerField(
         default=365, help_text='Days biometric data is kept after an employee leaves, then deleted.')
+    auto_confirm_after_probation = models.BooleanField(
+        default=True, help_text='Confirm employees automatically the day after probation ends (no manual confirmation).')
+    worker_leave_unpaid = models.BooleanField(
+        default=True, help_text='Every leave day a worker (worker employee ID) takes is loss of pay, whatever the leave type.')
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

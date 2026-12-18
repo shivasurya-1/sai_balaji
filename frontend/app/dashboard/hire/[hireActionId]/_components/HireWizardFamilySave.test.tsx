@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 // The real wizard talks to a fake server that behaves like the backend: PATCH shallow-merges the sent fields into draft_data and
 // answers with the whole draft; GET answers with what is stored.
-const server = vi.hoisted(() => ({ draft: {} as Record<string, unknown>, patches: [] as Array<Record<string, unknown>> }));
+const server = vi.hoisted(() => ({ draft: {} as Record<string, unknown>, patches: [] as Array<Record<string, unknown>>, documents: [] as Array<Record<string, unknown>>, deleted: [] as string[] }));
 
 vi.mock("@/lib/clientApi", () => {
   const action = () => ({
@@ -16,7 +16,7 @@ vi.mock("@/lib/clientApi", () => {
     default: {
       get: vi.fn(async (url: string) => {
         if (url.includes("hire-actions") && !url.includes("documents")) return { data: { data: action() } };
-        if (url.includes("documents")) return { data: { data: [] } };
+        if (url.includes("documents")) return { data: { data: [...server.documents] } };
         if (url.includes("field-config")) return { data: { data: url.includes("education") ? { education: [], experience: [] } : {} } };
         return { data: { data: { results: [], states: [], districts: [], countries: [] } } };
       }),
@@ -25,8 +25,14 @@ vi.mock("@/lib/clientApi", () => {
         server.draft = { ...server.draft, ...body };
         return { data: { data: action() } };
       }),
-      post: vi.fn(async () => ({ data: { data: {} } })),
-      delete: vi.fn(async () => ({ data: {} })),
+      post: vi.fn(async (url: string, body: unknown) => {
+        if (!url.includes("documents") || !(body instanceof FormData)) return { data: { data: {} } };
+        const file = body.get("file") as File;   // the wizard always appends a File under this key
+        const saved = { id: `doc-${server.documents.length + 1}`, document_type: body.get("document_type"), entry_ref: body.get("entry_ref"), document_type_display: "", file_name: file.name, file_size: file.size, uploaded_at: "", file_url: "/x" };
+        server.documents.push(saved);
+        return { data: { data: saved } };
+      }),
+      delete: vi.fn(async (url: string) => { server.deleted.push(url); return { data: {} }; }),
     },
   };
 });
@@ -35,7 +41,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 import HireWizardClient from "./HireWizardClient";
 import { ToastProvider } from "@/components/ToastProvider";
 
-afterEach(() => { cleanup(); server.draft = {}; server.patches = []; });
+afterEach(() => { cleanup(); server.draft = {}; server.patches = []; server.documents = []; server.deleted = []; });
 
 async function openFamilyStep() {
   render(<ToastProvider><HireWizardClient hireActionId="act-1" onClose={() => {}} onHired={() => {}} /></ToastProvider>);
@@ -111,5 +117,45 @@ describe("Hire wizard: family details are saved", () => {
       const saved = (server.draft.family_entries ?? []) as Array<{ id: string }>;
       expect(saved.map(entry => entry.id)).toEqual(["fam-2"]);
     }, { timeout: 4000 });
+  });
+
+  const FATHER = { id: "fam-1", name: "Ramesh Rao", relationship: "father", date_of_birth: "", gender: "male", blood_group: "", is_dependent: false };
+  type SavedEntry = { contact_number?: string; aadhaar_number?: string };
+  const savedFather = () => ((server.draft.family_entries ?? []) as SavedEntry[])[0];
+
+  it("saves the contact number, Aadhaar number and Aadhaar card typed on the family card", async () => {
+    server.draft = { family_entries: [FATHER] };
+    await openFamilyStep();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Ramesh Rao" }));
+    const card = screen.getByRole("region", { name: /Family member: Ramesh Rao/i });
+    fireEvent.change(within(card).getByLabelText("Contact number"), { target: { value: "+91 98765 01234" } });
+    fireEvent.change(within(card).getByLabelText("Aadhaar number"), { target: { value: "2345 6789 0123" } });
+    await waitFor(() => expect(savedFather()).toMatchObject({ contact_number: "9876501234", aadhaar_number: "234567890123" }), { timeout: 4000 });
+
+    const input = card.querySelector<HTMLInputElement>("input[type=file]");
+    if (!input) throw new Error("no upload on the family card");
+    fireEvent.change(input, { target: { files: [new File(["card"], "ramesh.pdf", { type: "application/pdf" })] } });
+    await within(card).findByText("ramesh.pdf");
+    expect(server.documents[0]).toMatchObject({ document_type: "family_aadhaar", entry_ref: "fam-1" });
+  });
+
+  it("lets the same details be filled in from the nominee row", async () => {
+    server.draft = { family_entries: [FATHER], nominee_entries: [{ id: "nom-1", family_member: "fam-1", scheme: "epf_eps", share_percentage: "100" }] };
+    await openFamilyStep();
+    const lane = screen.getByRole("region", { name: /EPF \+ EPS nomination/i });
+    expect(within(lane).getByText("No Aadhaar number")).toBeTruthy();
+    fireEvent.click(within(lane).getByRole("button", { name: "Add contact & Aadhaar" }));
+    fireEvent.change(within(lane).getByLabelText("Aadhaar number"), { target: { value: "234567890123" } });
+    expect(within(lane).getByText("Aadhaar XXXX XXXX 0123")).toBeTruthy();
+    await waitFor(() => expect(savedFather()).toMatchObject({ aadhaar_number: "234567890123" }), { timeout: 4000 });
+  });
+
+  it("removes the nomination and the Aadhaar card together with the person", async () => {
+    server.draft = { family_entries: [FATHER], nominee_entries: [{ id: "nom-1", family_member: "fam-1", scheme: "epf_eps", share_percentage: "100" }] };
+    server.documents = [{ id: "doc-9", document_type: "family_aadhaar", entry_ref: "fam-1", document_type_display: "", file_name: "r.pdf", file_size: 1, uploaded_at: "" }];
+    await openFamilyStep();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove Ramesh Rao" }));
+    await waitFor(() => expect(server.draft.nominee_entries).toEqual([]), { timeout: 4000 });
+    expect(server.deleted.some(url => url.includes("doc-9"))).toBe(true);
   });
 });

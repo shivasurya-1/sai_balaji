@@ -1,3 +1,5 @@
+import type { ModuleCode } from "@/types/modules";
+
 export interface NavSection {
   section: string;
   /** Where the section's pages live: a dropdown on the top bar (default) or the profile menu. */
@@ -15,6 +17,8 @@ export interface NavItem {
   topNavLabel?: string;
   /** Renders as a direct link on the top bar instead of inside its section's dropdown. */
   pinned?: boolean;
+  /** The optional module (Settings > Modules) the page belongs to: hidden while that module is switched off. */
+  module?: ModuleCode;
 }
 export type NavEntry = NavSection | NavItem;
 
@@ -49,7 +53,7 @@ export const ALL_NAV: NavEntry[] = [
   { id: "loans", icon: "ti-cash", label: "Loans & Advances", path: "/dashboard/loans", permission: "settings.edit" }, // Admin only
   { id: "leave", icon: "ti-beach", label: "Leave Management", path: "/dashboard/leave", permission: "leave.view", topNavLabel: "Leave" },
   { id: "work-from-home", icon: "ti-home-2", label: "Work From Home", path: "/dashboard/work-from-home", permission: "wfh.view" },
-  { id: "expenses", icon: "ti-wallet", label: "Expenses", path: "/dashboard/expenses", permission: "expenses.view" },
+  { id: "expenses", icon: "ti-wallet", label: "Expenses", path: "/dashboard/expenses", permission: "expenses.view", module: "expenses" },
 
   { section: "HR Ops" },
   { id: "approvals", icon: "ti-checks", label: "Approvals", path: "/dashboard/approvals", permission: ["leave.approve", "expenses.approve", "payroll.edit", "employees.approve", "employees.raise_action", "facial_recognition.approve", "timesheet.approve"] },
@@ -75,7 +79,7 @@ export const ALL_NAV: NavEntry[] = [
   // but without this separate entry an employee with no assessments.* grant
   // (i.e. everyone assigned an onboarding assessment) had no sidebar link.
   // Sai Balaji: assessments switched off (lib/features.ts): { id: "my-assessments", icon: "ti-clipboard-check", label: "My Assessments", path: "/dashboard/assessments", permission: null },
-  { id: "referrals", icon: "ti-user-plus", label: "My Referrals", path: "/dashboard/referrals", permission: null },
+  { id: "referrals", icon: "ti-user-plus", label: "My Referrals", path: "/dashboard/referrals", permission: null, module: "referrals" },
   // Interviewers see only the interviews assigned to them; the page is empty for everyone else.
   { id: "my-interviews", icon: "ti-message-2-star", label: "My Interviews", path: "/dashboard/my-interviews", permission: null },
 
@@ -86,7 +90,8 @@ export const ALL_NAV: NavEntry[] = [
   { id: "settings", icon: "ti-settings", label: "Settings", path: "/dashboard/settings", permission: ["settings.view", "holidays.manage", "leave_rules.manage"] },
 ];
 
-export function buildNav(permissions: string[]): NavEntry[] {
+/** `isModuleOn`: Settings > Modules; a page of a switched-off module is left out (default: every module on). */
+export function buildNav(permissions: string[], isModuleOn: (code: ModuleCode) => boolean = () => true): NavEntry[] {
   const permSet = new Set(permissions);
   const result: NavEntry[] = [];
   let pendingSection: NavEntry | null = null;
@@ -98,10 +103,11 @@ export function buildNav(permissions: string[]): NavEntry[] {
       sectionHasItem = false;
     } else {
       const item = entry as NavItem;
-      const permVisible = item.permission === null
+      const moduleVisible = item.module === undefined || isModuleOn(item.module);
+      const permVisible = moduleVisible && (item.permission === null
         || (Array.isArray(item.permission)
           ? item.permission.some(p => permSet.has(p))
-          : permSet.has(item.permission));
+          : permSet.has(item.permission)));
       if (permVisible) {
         if (pendingSection && !sectionHasItem) result.push(pendingSection);
         result.push(item);
@@ -183,8 +189,8 @@ export const TEAM_DASHBOARD_NAV_ITEM: NavItem = {
  * Employees, Recruitment, Approvals and so on, only where they hold the permission. This changes what is shown, never
  * what is allowed: every route and API still enforces its own permission.
  */
-export function workspaceNav(permissions: string[]): NavGroups {
-  return groupNav(buildNav(permissions).filter(entry => isSection(entry) || !SELF_SERVICE_NAV_IDS.has(entry.id)));
+export function workspaceNav(permissions: string[], isModuleOn: (code: ModuleCode) => boolean = () => true): NavGroups {
+  return groupNav(buildNav(permissions, isModuleOn).filter(entry => isSection(entry) || !SELF_SERVICE_NAV_IDS.has(entry.id)));
 }
 
 /**

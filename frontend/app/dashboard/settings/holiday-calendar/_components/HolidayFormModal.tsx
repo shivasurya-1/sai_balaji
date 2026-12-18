@@ -6,6 +6,7 @@ import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { useToast } from "@/components/ToastProvider";
 import type { Holiday, HolidayFormPayload, HolidayType } from "@/types/holidays";
+import Modal from "@/components/Modal";
 import SearchableSelect from "@/components/SearchableSelect";
 import DateInput from "@/components/shared/DateInput";
 import { useFetch } from "@/hooks/useFetch";
@@ -90,91 +91,85 @@ export default function HolidayFormModal({ mode, editing, branches, onClose, onS
   }
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-      <div className="bg-[var(--surface)] rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--outline-v)]">
-          <span className="text-sm font-bold text-[var(--on-bg)]">
-            {mode === "add" ? t("Add Holiday") : t("Edit: {name}", { name: editing?.name ?? "" })}
-          </span>
-          <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-[var(--bg-mid)] text-[var(--outline)] transition-colors" aria-label={t("Close")}>
-            <i className="ti ti-x text-sm" />
-          </button>
-        </div>
-        <div className="px-6 py-5 flex flex-col gap-4">
-          {saveErr && (
-            <div className="text-xs text-[var(--error)] bg-[var(--error-c)] border border-[var(--error)] rounded-lg px-3 py-2 flex items-center gap-1.5">
-              <i className="ti ti-alert-circle" /> {saveErr}
-            </div>
-          )}
-          <div>
-            <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Holiday Name *")}</label>
-            <input className={errors.name ? INPUT_ERR : INPUT} value={form.name}
-              onChange={e => setField("name", sanitizeHolidayName(e.target.value))} placeholder={t("e.g. Independence Day")} autoFocus maxLength={80} />
-            {errors.name && <p className="text-xs text-[var(--error)] mt-1">{errors.name}</p>}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Date *")}</label>
-              <DateInput className={errors.date ? INPUT_ERR : INPUT} value={form.date} onChange={isoDate => setField("date", isoDate)} />
-              {errors.date && <p className="text-xs text-[var(--error)] mt-1">{errors.date}</p>}
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Type")}</label>
-              <select className={`${INPUT} field-select`} value={form.holiday_type} onChange={e => setField("holiday_type", e.target.value as HolidayType)}>
-                <option value="national">{t("National")}</option>
-                <option value="regional">{t("Regional")}</option>
-                <option value="company">{t("Company")}</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Applicable Branch")}</label>
-            <SearchableSelect
-              inputClassName={INPUT}
-              value={form.branch === null ? "" : String(form.branch)}
-              onChange={v => { setField("branch", v === "" ? null : Number(v)); if (v !== "") setField("state", null); }}
-              placeholder={t("All Branches")}
-              options={branches.map(b => ({ value: String(b.id), label: b.branch_name }))}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Or a whole state")}</label>
-            <select className={INPUT} value={form.state === null ? "" : String(form.state)}
-              onChange={e => { setField("state", e.target.value === "" ? null : Number(e.target.value)); if (e.target.value !== "") setField("branch", null); }}>
-              <option value="">{t("Not state-specific")}</option>
-              {(states ?? []).map(state => <option key={state.id} value={state.id}>{state.name}</option>)}
-            </select>
-            <span className="text-[11px] text-[var(--on-variant)]">{t("A state holiday applies to every branch in that state.")}</span>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Description")}</label>
-            <textarea className={INPUT} rows={2} value={form.description}
-              onChange={e => setField("description", e.target.value)} placeholder={t("Optional notes")} />
-          </div>
-          <div className="flex items-center gap-6">
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input type="checkbox" checked={form.is_optional} onChange={e => setField("is_optional", e.target.checked)}
-                className="w-4 h-4 rounded border-[var(--outline-v)] text-[var(--info)]" />
-              <span className="text-sm text-[var(--on-bg)]">{t("Optional holiday")}</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input type="checkbox" checked={form.is_active} onChange={e => setField("is_active", e.target.checked)}
-                className="w-4 h-4 rounded border-[var(--outline-v)] text-[var(--info)]" />
-              <span className="text-sm text-[var(--on-bg)]">{t("Active")}</span>
-            </label>
-          </div>
-        </div>
-        <div className="flex justify-end gap-2 px-6 pb-5">
-          <button onClick={onClose} className="px-4 py-2 rounded-xl border border-[var(--outline-v)] text-sm font-medium text-[var(--on-variant)] hover:bg-[var(--bg-mid)] transition-colors">
-            {t("Cancel")}
-          </button>
-          <button onClick={save} disabled={saving}
-            className="px-5 py-2 rounded-xl text-sm font-semibold text-white transition-colors flex items-center gap-2"
-            style={{ background: "var(--primary)", opacity: saving ? 0.7 : 1 }}>
+    <Modal
+      title={mode === "add" ? t("Add Holiday") : t("Edit: {name}", { name: editing?.name ?? "" })}
+      onClose={onClose}
+      closeDisabled={saving}
+      maxWidth={500}
+      scrollBody
+      footer={
+        <>
+          <button className="btn btn-ghost" onClick={onClose} disabled={saving}>{t("Cancel")}</button>
+          <button className="btn btn-filled" onClick={save} disabled={saving}>
             {saving ? <><i className="ti ti-loader-2 animate-spin" /> {t("Saving…")}</> : mode === "add" ? t("Add Holiday") : t("Save Changes")}
           </button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {saveErr && (
+          <div className="text-xs text-[var(--error)] bg-[var(--error-c)] border border-[var(--error)] rounded-lg px-3 py-2 flex items-center gap-1.5">
+            <i className="ti ti-alert-circle" /> {saveErr}
+          </div>
+        )}
+        <div>
+          <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Holiday Name *")}</label>
+          <input className={errors.name ? INPUT_ERR : INPUT} value={form.name}
+            onChange={e => setField("name", sanitizeHolidayName(e.target.value))} placeholder={t("e.g. Independence Day")} autoFocus maxLength={80} />
+          {errors.name && <p className="text-xs text-[var(--error)] mt-1">{errors.name}</p>}
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Date *")}</label>
+            <DateInput className={errors.date ? INPUT_ERR : INPUT} value={form.date} onChange={isoDate => setField("date", isoDate)} />
+            {errors.date && <p className="text-xs text-[var(--error)] mt-1">{errors.date}</p>}
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Type")}</label>
+            <select className={`${INPUT} field-select`} value={form.holiday_type} onChange={e => setField("holiday_type", e.target.value as HolidayType)}>
+              <option value="national">{t("National")}</option>
+              <option value="regional">{t("Regional")}</option>
+              <option value="company">{t("Company")}</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Applicable Branch")}</label>
+          <SearchableSelect
+            inputClassName={`${INPUT} border-solid`} // a <button>, whose border the base style removes
+            value={form.branch === null ? "" : String(form.branch)}
+            onChange={v => { setField("branch", v === "" ? null : Number(v)); if (v !== "") setField("state", null); }}
+            placeholder={t("All Branches")}
+            options={branches.map(b => ({ value: String(b.id), label: b.branch_name }))}
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Or a whole state")}</label>
+          <select className={`${INPUT} field-select`} value={form.state === null ? "" : String(form.state)}
+            onChange={e => { setField("state", e.target.value === "" ? null : Number(e.target.value)); if (e.target.value !== "") setField("branch", null); }}>
+            <option value="">{t("Not state-specific")}</option>
+            {(states ?? []).map(state => <option key={state.id} value={state.id}>{state.name}</option>)}
+          </select>
+          <span className="text-[11px] text-[var(--on-variant)]">{t("A state holiday applies to every branch in that state.")}</span>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-[var(--on-variant)] mb-1.5">{t("Description")}</label>
+          <textarea className={INPUT} rows={2} value={form.description}
+            onChange={e => setField("description", e.target.value)} placeholder={t("Optional notes")} />
+        </div>
+        <div className="flex items-center gap-6">
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" checked={form.is_optional} onChange={e => setField("is_optional", e.target.checked)}
+              className="w-4 h-4 rounded border-[var(--outline-v)] text-[var(--info)]" />
+            <span className="text-sm text-[var(--on-bg)]">{t("Optional holiday")}</span>
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" checked={form.is_active} onChange={e => setField("is_active", e.target.checked)}
+              className="w-4 h-4 rounded border-[var(--outline-v)] text-[var(--info)]" />
+            <span className="text-sm text-[var(--on-bg)]">{t("Active")}</span>
+          </label>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

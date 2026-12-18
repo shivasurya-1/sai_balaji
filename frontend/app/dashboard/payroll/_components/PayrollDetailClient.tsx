@@ -30,7 +30,8 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: "analytics",    label: "Analytics",    icon: "ti-chart-bar"         },
 ];
 
-interface ResumeState { cycleId: string; status: string; cycleStart?: string; }
+// payMonthDate: the period's end date. The run is named after the month it pays (December pay = 20 Nov - 20 Dec).
+interface ResumeState { cycleId: string; status: string; payMonthDate?: string; }
 interface BranchWizardState { branchId?: string; branchName?: string; }
 
 export default function PayrollDetailClient({ initialTab, onBack }: { initialTab?: TabId; onBack?: () => void }) {
@@ -67,8 +68,8 @@ export default function PayrollDetailClient({ initialTab, onBack }: { initialTab
     setRunWizard(true);
   }
 
-  function openResume(cycleId: string, status: string, cycleStart?: string) {
-    setResume({ cycleId, status, cycleStart });
+  function openResume(cycleId: string, status: string, payMonthDate?: string) {
+    setResume({ cycleId, status, payMonthDate });
     setBranchWizard({});
     setPendingPeriod({});
     setRunWizard(true);
@@ -102,8 +103,8 @@ export default function PayrollDetailClient({ initialTab, onBack }: { initialTab
       <div className="page-header">
         <PageTitle icon="payroll" title={t("Payroll Management")} sub={<>
           {t("Process, approve and disburse salaries —")}{" "}
-          {(runWizard && resume?.cycleStart
-            ? new Date(resume.cycleStart)
+          {(runWizard && resume?.payMonthDate
+            ? new Date(resume.payMonthDate)
             : new Date()
           ).toLocaleString("en-IN", { month: "long", year: "numeric" })}
           {!isAdmin && userBranch && (

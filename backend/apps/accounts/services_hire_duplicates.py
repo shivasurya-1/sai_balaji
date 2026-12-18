@@ -13,6 +13,8 @@ import re
 from dataclasses import dataclass
 from datetime import date
 
+from django.utils import timezone
+
 from apps.accounts.models import EmployeeProfile, HireAction, User
 
 SEVERITY_ERROR = 'error'
@@ -54,10 +56,33 @@ def _hit(field: str, label: str, user: User) -> DuplicateHit:
             field, SEVERITY_WARNING,
             f'This {label} belonged to {who} (exited). If this is a rehire, open that record instead of creating a new one.',
         )
-    return DuplicateHit(field, SEVERITY_ERROR, f'This {label} already belongs to {who} ({status}).')
+    return DuplicateHit(
+        field, SEVERITY_ERROR,
+        f'This {label} already belongs to {who} ({status}). Enter a different {label}, or open that record if it is the same person.',
+    )
 
 
-def check_hire_duplicates(email: str = '', phone: str = '', exclude_action: HireAction | None = None) -> list[DuplicateHit]:
+def _draft_hit(field: str, label: str, draft: HireAction, viewer: User | None) -> DuplicateHit:
+    """Says which draft is in the way and what to do about it. Someone else's draft is named by who started it, not by the
+    candidate in it: the Drafts list shows each person only their own."""
+    started = timezone.localtime(draft.created_at).strftime('%d-%m-%Y')
+    if viewer is not None and draft.created_by_id == viewer.pk:
+        data = draft.draft_data or {}
+        name = ' '.join(part for part in (str(data.get('first_name') or '').strip(), str(data.get('last_name') or '').strip()) if part)
+        which = f'your draft for {name or "a new hire with no name yet"}, started on {started}'
+        todo = 'Finish or discard it from Drafts on the Employees page'
+    else:
+        owner = draft.created_by.full_name if draft.created_by_id else ''
+        which = f'a draft started by {owner or "another user"} on {started}'
+        todo = 'Ask them to finish or discard it'
+    return DuplicateHit(
+        field, SEVERITY_ERROR, f'Another open hire draft already uses this {label}: {which}. {todo}, or enter a different {label}.',
+    )
+
+
+def check_hire_duplicates(
+    email: str = '', phone: str = '', exclude_action: HireAction | None = None, viewer: User | None = None,
+) -> list[DuplicateHit]:
     hits: list[DuplicateHit] = []
     email = (email or '').strip().lower()
     mobile = _last_ten_digits(phone)
@@ -75,16 +100,16 @@ def check_hire_duplicates(email: str = '', phone: str = '', exclude_action: Hire
                 hits.append(_hit('phone', 'mobile number', candidate))
                 break
 
-    drafts = HireAction.objects.filter(status=HireAction.STATUS_DRAFT)
+    drafts = HireAction.objects.select_related('created_by').filter(status=HireAction.STATUS_DRAFT)
     if exclude_action is not None:
         drafts = drafts.exclude(pk=exclude_action.pk)
     for draft in drafts:
         data = draft.draft_data or {}
         draft_email = str(data.get('email') or '').strip().lower()
         if email and draft_email == email:
-            hits.append(DuplicateHit('email', SEVERITY_ERROR, 'Another open hire draft already uses this email.'))
+            hits.append(_draft_hit('email', 'email', draft, viewer))
         if len(mobile) == 10 and _last_ten_digits(str(data.get('phone') or '')) == mobile:
-            hits.append(DuplicateHit('phone', SEVERITY_ERROR, 'Another open hire draft already uses this mobile number.'))
+            hits.append(_draft_hit('phone', 'mobile number', draft, viewer))
     return hits
 
 

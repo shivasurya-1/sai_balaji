@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useFetch } from "@/hooks/useFetch";
+import { useModules } from "@/hooks/useModules";
 import { usePermission } from "@/hooks/usePermission";
 import { API } from "@/lib/api/endpoints";
 import { summariseTeamApprovals, type KindCount } from "@/lib/approvalOverview";
@@ -37,7 +38,8 @@ export function useApprovalOverview({ includeTeam, includeFace }: Options): Appr
   // the person's OWN requests, which must not be counted as "waiting for me".
   const mayLeave = usePermission("leave.approve");
   const mayWfh = usePermission("wfh.approve");
-  const mayExpense = usePermission("expenses.approve");
+  const { isConfirmedOn: isModuleConfirmedOn } = useModules();
+  const mayExpense = usePermission("expenses.approve") && isModuleConfirmedOn("expenses");   // Settings > Modules
   const mayCorrection = usePermission("attendance.view");   // the corrections list itself needs attendance.view
   const maySeparation = usePermission("separation.approve");
   const team = (url: string, isAllowed: boolean) => (includeTeam && isAllowed ? url : null);

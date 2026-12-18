@@ -9,6 +9,7 @@ import ProbationOutcomePicker from "@/components/reviews/ProbationOutcomePicker"
 import RatingPicker from "@/components/reviews/RatingPicker";
 import { closeReview, decideReview, type DecisionBody } from "@/hooks/reviewCaseActions";
 import { useT } from "@/hooks/useI18n";
+import { annualFromMonthly } from "@/lib/salaryFields";
 import { parseApiError } from "@/lib/apiError";
 import type { CaseDetail, ProbationOutcome } from "@/types/reviewCase";
 
@@ -34,7 +35,7 @@ function decisionBody(draft: Draft, isProbation: boolean): DecisionBody {
   if (pay.outcome !== "pay_change" && pay.outcome !== "promote") return { ...base, outcome: pay.outcome ?? "recorded" };
   return {
     ...base, outcome: pay.outcome, effective_date: pay.effectiveDate, reason: pay.reason,
-    annual_ctc: pay.annualCtc.replace(/,/g, "") || undefined, position: pay.outcome === "promote" ? pay.position : undefined,
+    annual_ctc: annualFromMonthly(pay.monthlyCtc.replace(/,/g, "")) ? String(annualFromMonthly(pay.monthlyCtc.replace(/,/g, ""))) : undefined, position: pay.outcome === "promote" ? pay.position : undefined,
   };
 }
 

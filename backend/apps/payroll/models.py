@@ -19,9 +19,13 @@ def default_basic_pay_visible_lines():
 class PayrollSettings(models.Model):
     """Company-wide payroll configuration. Only one active record should exist."""
 
+    APPROVAL_HR = 'HR'
     APPROVAL_L1 = 'L1'
     APPROVAL_L1_L2 = 'L1_L2'
     APPROVAL_CHOICES = [
+        # Sai Balaji employees (17 Dec 2026): no manager sign-off. HR checks and corrects attendance inside the run
+        # (Earn & Deduct step) before computing pay; nobody is notified. Workers will get a project-manager flow later.
+        (APPROVAL_HR, 'HR only (no manager sign-off)'),
         (APPROVAL_L1, 'Manager only (L1)'),
         (APPROVAL_L1_L2, 'Manager + HR (L1 + L2)'),
     ]
@@ -64,6 +68,13 @@ class PayrollSettings(models.Model):
     pay_day_basis = models.CharField(
         max_length=20, default=DAY_BASIS_CALENDAR,
         help_text="Divisor for one day's pay: 'calendar_days' (days in the pay period) or 'working_days' (scheduled working days).",
+    )
+    # Back-to-back employee pay periods (owner's rule, 17 Dec 2026): each period is as long as the month being paid and
+    # starts this many days before that month's 1st, so it begins the day after the previous one ended. Sai Balaji: 11
+    # (December pay = 20 Nov - 20 Dec, February = 21 Jan - 17 Feb). Empty keeps the start-day / end-day fields above.
+    period_lead_days = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        help_text='Days before the 1st of the pay month that its attendance period starts; empty uses the start/end day fields.',
     )
     statutory_on_earned_pay = models.BooleanField(
         default=True,

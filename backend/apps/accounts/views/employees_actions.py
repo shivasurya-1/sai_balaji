@@ -139,6 +139,9 @@ class EmployeeConfirmView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, employee_id: str):
+        from apps.hrms.services_probation_confirm import MANUAL_CONFIRMATION_OFF, is_automatic
+        if is_automatic():   # Sai Balaji: confirmation happens only through the daily job after probation
+            return error(MANUAL_CONFIRMATION_OFF, http_status=status.HTTP_403_FORBIDDEN)
         if not _has_perm(request.user, 'employees.confirm'):
             return error('You do not have permission to perform this action.', http_status=status.HTTP_403_FORBIDDEN)
         employee = _get_employee(employee_id)

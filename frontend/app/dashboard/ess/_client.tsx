@@ -33,6 +33,7 @@ import EssTimesheetTab from "./_components/EssTimesheetTab";
 import { currentMonday, isIsoDate, mondayOf } from "@/lib/timesheet";
 import { tr } from "@/lib/i18n/tr";
 import { FEATURES } from "@/lib/features";
+import { useModules } from "@/hooks/useModules";
 
 type TabId = "home" | "profile" | "attendance" | "leave" | "payslips" | "tax" | "expenses" | "documents" | "growth" | "appraisals" | "assets" | "employment" | "requests" | "announcements" | "hrHelp" | "timesheet";
 
@@ -71,6 +72,7 @@ export default function EssShellClient({ session: _session, viewAsEmployee }: { 
     return () => setViewAsEmployee(null);
   }, [viewAsEmployee]);
   const { data: status, refetch: refetchStatus } = useAttendanceStatus();
+  const { isConfirmedOn: isModuleConfirmedOn } = useModules();   // Settings > Modules
 
   // Deep links (e.g. the top-nav avatar chip's "?tab=profile", or a bell
   // notification's "?tab=announcements&announcement=12") land straight on the
@@ -99,7 +101,7 @@ export default function EssShellClient({ session: _session, viewAsEmployee }: { 
       <HomeBanner status={status} onPunchSuccess={refetchStatus} isReadOnly={!!viewAsEmployee} />
       <div className="ess-sticky">
         <nav className="ess-tabs" aria-label={tr("Employee Self Service")}>
-          {TABS.map(t => (
+          {TABS.filter(t => t.id !== "expenses" || isModuleConfirmedOn("expenses")).map(t => (
             <button
               key={t.id}
               type="button"
@@ -120,7 +122,7 @@ export default function EssShellClient({ session: _session, viewAsEmployee }: { 
       {tab === "leave"      && <LeavePageClient />}
       {tab === "payslips"   && <><EssPayslipsTab onNavigateToTax={() => setTab("tax")} /><MyLoansCard /></>}
       {tab === "tax"        && <TaxTab onNavigateToDocuments={() => setTab("documents")} />}
-      {tab === "expenses"   && <ExpensesTab />}
+      {tab === "expenses"   && isModuleConfirmedOn("expenses") && <ExpensesTab />}
       {tab === "documents"  && <MyDocumentsTab />}
       {tab === "growth"     && <GrowthTab onNavigateToAppraisals={() => setTab("appraisals")} />}
       {tab === "appraisals" && <AppraisalsTab />}

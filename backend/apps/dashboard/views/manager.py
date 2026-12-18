@@ -11,6 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from core.permissions import has_perm as _has_perm
+from apps.platform_core.services_modules import queryset_if_on
 from core.responses import error, success
 from apps.dashboard.views.people import _serialize_birthday
 
@@ -281,7 +282,7 @@ def _build_pending_approvals(manager, team_ids,
     if team_ids:
         # Expenses submitted by direct reports
         expense_qs = (
-            Expense.objects
+            queryset_if_on('expenses', Expense.objects.all())
             .filter(employee_id__in=team_ids, status='pending')
             .select_related('employee')
             .only(

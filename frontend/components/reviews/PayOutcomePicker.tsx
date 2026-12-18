@@ -12,13 +12,14 @@ import type { PayDecision } from "@/types/reviewCase";
 
 export interface PayDraft {
   outcome: PayDecision | "recorded" | null;
-  annualCtc: string;
+  /** The new MONTHLY CTC as typed; the decision sends it as annual (x 12). */
+  monthlyCtc: string;
   effectiveDate: string;
   reason: string;
   position: string;
 }
 
-export const EMPTY_PAY_DRAFT: PayDraft = { outcome: null, annualCtc: "", effectiveDate: "", reason: "", position: "" };
+export const EMPTY_PAY_DRAFT: PayDraft = { outcome: null, monthlyCtc: "", effectiveDate: "", reason: "", position: "" };
 
 interface PayOutcomePickerProps {
   caseId: string;
@@ -31,7 +32,7 @@ type Choice = { value: PayDraft["outcome"]; icon: string; label: string; says: s
 
 /** True when the chosen outcome has every field it needs. */
 export function isPayDraftComplete(draft: PayDraft): boolean {
-  if (draft.outcome === "pay_change") return Number(draft.annualCtc.replace(/,/g, "")) > 0 && Boolean(draft.effectiveDate && draft.reason);
+  if (draft.outcome === "pay_change") return Number(draft.monthlyCtc.replace(/,/g, "")) > 0 && Boolean(draft.effectiveDate && draft.reason);
   if (draft.outcome === "promote") return Boolean(draft.position && draft.effectiveDate && draft.reason);
   return draft.outcome !== null;
 }
@@ -54,10 +55,10 @@ export default function PayOutcomePicker({ caseId, caseType, value, onChange }: 
   const choices = useChoices(caseType);
   const needsPay = value.outcome === "pay_change" || value.outcome === "promote";
   const { data: options } = usePayOptions(caseId, needsPay);
-  const ctc = useDebouncedValue(value.annualCtc, 500);
+  const ctc = useDebouncedValue(value.monthlyCtc, 500);
   const { data: arrears, loading: isCounting, error: arrearsError } = useArrearsPreview(caseId, needsPay ? ctc : "", value.effectiveDate);
-  const current = Number(options?.current_ctc ?? 0);
-  const proposed = Number(value.annualCtc.replace(/,/g, ""));
+  const current = Number(options?.current_ctc ?? 0) / 12;  // the server answers the annual figure
+  const proposed = Number(value.monthlyCtc.replace(/,/g, ""));
   const change = current > 0 && proposed > 0 ? ((proposed - current) / current) * 100 : null;
   const reasons = value.outcome === "promote" ? options?.promotion_reasons ?? [] : options?.pay_reasons ?? [];
   const chosen = choices.find(choice => choice.value === value.outcome);
@@ -89,11 +90,11 @@ export default function PayOutcomePicker({ caseId, caseType, value, onChange }: 
             </div>
           )}
           <div>
-            <label className="field-label" htmlFor="rv-ctc">{value.outcome === "promote" ? t("New annual CTC (optional)") : t("New annual CTC")}</label>
-            <input id="rv-ctc" className="field-input" inputMode="numeric" value={value.annualCtc} placeholder="e.g. 480000"
-              onChange={event => onChange({ annualCtc: event.target.value.replace(/[^\d,]/g, "") })} />
+            <label className="field-label" htmlFor="rv-ctc">{value.outcome === "promote" ? t("New monthly CTC (optional)") : t("New monthly CTC")}</label>
+            <input id="rv-ctc" className="field-input" inputMode="numeric" value={value.monthlyCtc} placeholder="e.g. 40000"
+              onChange={event => onChange({ monthlyCtc: event.target.value.replace(/[^\d,]/g, "") })} />
             <span className="rv-muted">
-              {current > 0 ? t("Now: ₹{amount} a year", { amount: current.toLocaleString("en-IN") }) : t("No salary on record yet")}
+              {current > 0 ? t("Now: ₹{amount} a month", { amount: Math.round(current).toLocaleString("en-IN") }) : t("No salary on record yet")}
               {change !== null ? ` · ${change >= 0 ? "+" : ""}${change.toFixed(1)}%` : ""}
             </span>
           </div>

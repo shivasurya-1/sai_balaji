@@ -7,8 +7,8 @@ document it" — 403 tells an authorized-but-toggled-off user WHY, a 404
 would be indistinguishable from a real missing resource and makes
 debugging a toggle mistake harder for the admin who flipped it).
 
-NOT wired into any existing endpoint's menu metadata, scheduled jobs, or
-notification firing in this pass — see PHASE4_REPORT.md.
+Sai Balaji (17 Dec 2026): installation-wide switching (Settings > Modules) is
+enforced by services_modules + middleware_modules with the same 403 rule.
 """
 from __future__ import annotations
 

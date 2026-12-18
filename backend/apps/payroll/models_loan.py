@@ -46,9 +46,16 @@ class EmployeeLoan(models.Model):
     STATUS_CHOICES = [
         (STATUS_ACTIVE, 'Active'), (STATUS_CLOSED, 'Closed'), (STATUS_FORECLOSED, 'Foreclosed'),
     ]
+    # How the loan is paid back (client decision, 17 Dec 2026). 'flexible': no EMI and no schedule; Admin enters what is
+    # recovered at each payroll run (services_loan_flexible), any amount up to the balance, or nothing. 'schedule': the
+    # older fixed EMI plan. New loans are recorded as flexible; the column default keeps rows from before as schedule.
+    MODE_SCHEDULE = 'schedule'
+    MODE_FLEXIBLE = 'flexible'
+    MODES = (MODE_SCHEDULE, MODE_FLEXIBLE)  # no `choices=` (house rule)
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     employee = models.ForeignKey('accounts.User', on_delete=models.CASCADE, related_name='loans')
+    repayment_mode = models.CharField(max_length=10, default=MODE_SCHEDULE)
     loan_type = models.ForeignKey(LoanType, on_delete=models.PROTECT, related_name='loans')
     principal_amount = models.DecimalField(max_digits=12, decimal_places=2)
     tenure_months = models.PositiveSmallIntegerField()
@@ -79,6 +86,10 @@ class EmployeeLoan(models.Model):
 
     def __str__(self):
         return f'{self.employee_id} — {self.loan_type.code} ({self.principal_amount})'
+
+    @property
+    def is_flexible(self) -> bool:
+        return self.repayment_mode == self.MODE_FLEXIBLE
 
     @property
     def interest(self) -> tuple:

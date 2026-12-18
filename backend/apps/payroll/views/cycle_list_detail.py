@@ -176,6 +176,11 @@ class PayrollCycleListView(APIView):
             ip_address=get_client_ip(request),
         )
 
+        settings_obj = PayrollSettings.objects.first()
+        if settings_obj and settings_obj.approval_levels == PayrollSettings.APPROVAL_HR:
+            _record_hr_only_attendance(request, cycle, branch_obj)
+            return success('Payroll cycle created.', PayrollCycleSerializer(cycle).data, http_status=201)
+
         # Only managers who actually have payroll-eligible direct reports need
         # to attest to this cycle's attendance.
         try:
@@ -194,6 +199,23 @@ class PayrollCycleListView(APIView):
             )
 
         return success('Payroll cycle created.', PayrollCycleSerializer(cycle).data, http_status=201)
+
+
+def _record_hr_only_attendance(request, cycle, branch_obj):
+    """No manager sign-off: the HR person starting the run takes responsibility for attendance, which they check and
+    correct in the run before pay is computed. No approval rows, no notifications; the audit log says who and when."""
+    now = timezone.now()
+    cycle.status = PayrollCycle.STATUS_ATTENDANCE_APPROVED
+    cycle.attendance_approved_by_l2 = request.user
+    cycle.attendance_l2_approved_at = now
+    cycle.hr_self_approved_at = now
+    cycle.save(update_fields=['status', 'attendance_approved_by_l2', 'attendance_l2_approved_at',
+                              'hr_self_approved_at', 'updated_at'])
+    AuditLog.objects.create(
+        user=request.user, action='payroll_attendance_hr_only', module='payroll', object_id=str(cycle.id),
+        changes={'approval_levels': PayrollSettings.APPROVAL_HR},
+        branch=branch_obj.branch_name if branch_obj else '', ip_address=get_client_ip(request),
+    )
 
 
 class PayrollCycleDetailView(APIView):

@@ -6,6 +6,7 @@ import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
 import { formatDate } from "@/lib/formatDate";
 import Modal from "@/components/Modal";
+import ConfirmModal from "@/components/ConfirmModal";
 import SearchableSelect from "@/components/SearchableSelect";
 import { useOrgUnitsAndPositions } from "@/hooks/useOrgUnitsAndPositions";
 import { usePermission } from "@/hooks/usePermission";
@@ -52,6 +53,7 @@ export default function HireEmployeeModal({ onClose, onHired, initialHireActionI
     setErr("");
   }
   const [saving, setSaving] = useState(false);
+  const [isLeaveOpen, setIsLeaveOpen] = useState(false);
 
   // The shared org-unit/position hook has no way to add a just-created
   // Position to its list without a full refetch — kept here as a small
@@ -100,10 +102,18 @@ export default function HireEmployeeModal({ onClose, onHired, initialHireActionI
     return (
       <HireWizardClient
         hireActionId={hireActionId}
+        isResumed={initialHireActionId !== undefined}
         onClose={onClose}
         onHired={() => { onHired?.(); onClose(); }}
       />
     );
+  }
+
+  // Nothing is saved yet on this first screen, so a click outside it, the X or Esc asks before throwing the choices away.
+  const hasChoices = reason !== "" || orgUnitId !== "" || positionId !== "" || newPosTitle.trim() !== "" || effectiveFrom !== todayStr;
+  function requestClose() {
+    if (hasChoices) setIsLeaveOpen(true);
+    else onClose();
   }
 
   async function submit() {
@@ -134,9 +144,11 @@ export default function HireEmployeeModal({ onClose, onHired, initialHireActionI
   }
 
   return (
+    <>
     <Modal
       title={<h2 className="modal-title">{t("Hire an")} <em style={{ color: "var(--brand-ink)" }}>{t("employee")}</em></h2>}
-      onClose={onClose}
+      onClose={requestClose}
+      closeDisabled={saving}
       // Without this, the whole modal (body + footer) scrolled as one
       // block — on a short viewport (QA report #28: 643px) the
       // Continue/Cancel footer buttons ended up below the fold with no
@@ -287,5 +299,16 @@ export default function HireEmployeeModal({ onClose, onHired, initialHireActionI
         </p>
       </div>
     </Modal>
+    {isLeaveOpen && (
+      <ConfirmModal
+        title={t("Close without starting this hire?")}
+        body={t("Nothing has been saved yet, so the reason, date and position you chose will be lost. Press Continue to hiring form first if you want to keep it as a draft.")}
+        confirmLabel={t("Close")}
+        danger
+        onConfirm={onClose}
+        onCancel={() => setIsLeaveOpen(false)}
+      />
+    )}
+    </>
   );
 }

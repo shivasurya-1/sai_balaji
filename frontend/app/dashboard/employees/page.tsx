@@ -22,6 +22,8 @@ import AiAssistPanel from "./_components/AiAssistPanel";
 import HireEmployeeModal from "./_components/HireEmployeeModal";
 import BulkImportModal from "./_components/EmployeeImportModal";
 import EmployeeDrawer from "./_components/EmployeeDrawer";
+import PromisesDueCard from "@/components/promises/PromisesDueCard";
+import JoiningPromisesModal from "@/components/promises/JoiningPromisesModal";
 import AppraisalBanner from "./_components/AppraisalBanner";
 
 const STATUS_FILTERS: { value: "all" | EmployeeStatusFilter; label: string }[] = [
@@ -59,8 +61,10 @@ function EmployeesPageInner() {
 
   const emp = useEmployees();
 
+  const [promisesVersion, setPromisesVersion] = useState(0);   // a new key makes the card read its counts again
   const [showModal, setShowModal] = useState(false);
   const [resumeDraftId, setResumeDraftId] = useState<string | null>(null);
+  const [draftsRefreshKey, setDraftsRefreshKey] = useState(0);
   const [showImport, setShowImport] = useState(false);
   const [showAssignManagers, setShowAssignManagers] = useState(false);
   const [showMoveOrgUnit, setShowMoveOrgUnit] = useState(false);
@@ -105,6 +109,7 @@ function EmployeesPageInner() {
         canExport={canExport}
         exporting={emp.exporting}
         onResumeDraft={id => setResumeDraftId(id)}
+        draftsRefreshKey={draftsRefreshKey}
         onOpenAiAssist={() => setShowAiAssist(true)}
         onExport={emp.handleExport}
         onHireEmployee={() => setShowModal(true)}
@@ -117,7 +122,14 @@ function EmployeesPageInner() {
           direct children so the reference's compact `.page > .stats` / `.page > .panel` rules apply. */}
       <EmployeeStatCards stats={emp.stats} />
 
+      <PromisesDueCard key={promisesVersion} />
+
       <AppraisalBanner />
+
+      {/* Opened by its address, so a reminder notice and the dashboards lead straight to it. */}
+      {canEdit && searchParams.get("promises") === "due" && (
+        <JoiningPromisesModal onClose={() => router.replace("/dashboard/employees")} onChanged={() => setPromisesVersion(version => version + 1)} />
+      )}
 
       <section className="panel">
         <div className="panel-h">
@@ -167,7 +179,7 @@ function EmployeesPageInner() {
       {(showModal || resumeDraftId) && (
         <HireEmployeeModal
           initialHireActionId={resumeDraftId ?? undefined}
-          onClose={() => { setShowModal(false); setResumeDraftId(null); }}
+          onClose={() => { setShowModal(false); setResumeDraftId(null); setDraftsRefreshKey(key => key + 1); }}
           onHired={() => {
             emp.fetchEmployees(emp.search, 1);
             emp.fetchStats(emp.branch, emp.dept, emp.status);

@@ -53,15 +53,15 @@ function orgAssignmentRows(values: PerformActionValues, options: PerformActionOp
 
 /** BEFORE → AFTER rows for the chosen action; `after` is null while the field is still unchosen. */
 export function buildDiffRows(values: PerformActionValues, options: PerformActionOptionLists, context: PerformActionContext): FieldDiffRow[] {
-  const { annualCtc, effectiveFrom, lastWorkingDay } = values;
+  const { monthlyCtc, effectiveFrom, lastWorkingDay } = values;
   switch (values.actionType) {
     case "promotion": {
       const rows: FieldDiffRow[] = [{ key: "position", label: tr("Position"), before: context.employee.designation || "—", after: labelOf(options.positionOptions, values.positionId) }];
-      if (annualCtc) rows.push({ key: "annual_ctc", label: tr("Annual CTC"), before: "—", after: rupees(annualCtc) });
+      if (monthlyCtc) rows.push({ key: "annual_ctc", label: tr("Monthly CTC"), before: "—", after: rupees(monthlyCtc) });
       return rows;
     }
     case "org_assignment": return orgAssignmentRows(values, options, context);
-    case "pay_change": return [{ key: "annual_ctc", label: tr("Annual CTC"), before: "—", after: annualCtc ? rupees(annualCtc) : null }];
+    case "pay_change": return [{ key: "annual_ctc", label: tr("Monthly CTC"), before: "—", after: monthlyCtc ? rupees(monthlyCtc) : null }];
     case "confirmation": return [{ key: "employment_status", label: tr("Employee status"), before: tr(context.currentStatusLabel), after: tr("Confirmed") }];
     case "separation": return [
       { key: "employment_status", label: tr("Employee status"), before: tr("Active"), after: tr("Notice Period") },

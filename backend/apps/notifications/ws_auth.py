@@ -56,10 +56,13 @@ def _get_user_from_token(raw_token: str):
 
 
 class CookieJWTAuthMiddleware(BaseMiddleware):
-    """Populates scope['user'] from the royal_access_token cookie on the WS handshake."""
+    """Populates scope['user'] from the sbhrms_access_token (or legacy royal_access_token) cookie on the WS handshake."""
 
     async def __call__(self, scope, receive, send):
-        raw_token = _cookie_from_scope(scope, 'royal_access_token')
+        raw_token = (
+            _cookie_from_scope(scope, 'sbhrms_access_token')
+            or _cookie_from_scope(scope, 'royal_access_token')
+        )
         scope['user'] = await _get_user_from_token(raw_token)
         return await super().__call__(scope, receive, send)
 

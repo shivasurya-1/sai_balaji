@@ -12,7 +12,12 @@ const TONE: Record<PayOutcomeView["status"], string> = {
 };
 
 function amount(value: string | null): string {
-  return value ? `₹${Number(value).toLocaleString("en-IN")}` : "—";
+  return value ? `₹${Math.round(Number(value)).toLocaleString("en-IN")}` : "—";
+}
+
+/** The outcome stores annual CTC; it is shown monthly, as it is entered. */
+function monthlyOf(annual: string | null): string | null {
+  return annual ? String(Number(annual) / 12) : null;
 }
 
 export default function PayOutcomeSummary({ pay }: { pay: PayOutcomeView }) {
@@ -29,7 +34,7 @@ export default function PayOutcomeSummary({ pay }: { pay: PayOutcomeView }) {
         {pay.position_title && <span className="rv-chip"><i className="ti ti-trending-up" aria-hidden="true" />{pay.position_title}</span>}
         {pay.annual_ctc && (
           <span className="rv-chip"><i className="ti ti-currency-rupee" aria-hidden="true" />
-            {t("{from} → {to} a year", { from: amount(pay.previous_ctc), to: amount(pay.annual_ctc) })}
+            {t("{from} → {to} a month", { from: amount(monthlyOf(pay.previous_ctc)), to: amount(monthlyOf(pay.annual_ctc)) })}
           </span>
         )}
       </div>

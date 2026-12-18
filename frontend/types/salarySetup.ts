@@ -54,3 +54,40 @@ export interface SalarySetupSummary {
   /** What "payroll ready" requires, in plain words. */
   requirements: string[];
 }
+
+/** The salary inputs captured everywhere (Salary Setup, Basic pay, Hire wizard). Salary is entered as a MONTHLY CTC. */
+export interface SalaryFieldValues {
+  monthlyCtc: string;
+  /** "" = use the employee's designation / branch / company default structure. */
+  salaryStructure: string;
+  pfMode: PfMode;
+  esiMode: EsiMode;
+  performanceHold: boolean;
+}
+
+/** POST /payroll/salary-preview/: one full month (no loss of pay) from the real payroll engine. Income tax not included. */
+export interface SalaryPreview {
+  monthly_ctc: number;
+  annual_ctc: number;
+  salary_structure: string;
+  structure_name: string;
+  gross: number;
+  basic: number;
+  components: { name: string; amount: number }[];
+  employer_pf: number;
+  employer_esi: number;
+  employee_pf: number;
+  employee_esi: number;
+  pt: number;
+  lwf: number;
+  other_deductions: Record<string, number>;
+  total_deductions: number;
+  net_pay: number;
+}
+
+/** Who/where the preview is for, so branch PF settings, state ESI/PT and the default structure resolve as payroll does. */
+export interface SalaryPreviewContext {
+  employee?: string;
+  branchName?: string;
+  employmentType?: string;
+}

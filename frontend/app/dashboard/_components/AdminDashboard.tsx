@@ -7,6 +7,7 @@ import DeptHeadcountChart    from "@/components/dashboard/DeptHeadcountChart";
 import EmployeeLifecycleTabs from "@/components/dashboard/EmployeeLifecycleTabs";
 import BirthdayWidget        from "@/components/dashboard/BirthdayWidget";
 import AuditLogsWidget       from "@/components/dashboard/AuditLogsWidget";
+import PromisesDueCard       from "@/components/promises/PromisesDueCard";
 import { KpiCard, AttendanceTrend, AttendanceInsights, WfIcon } from "@/components/dashboard/WorkforceWidgets";
 import WorkforceOperations   from "@/components/dashboard/WorkforceOperations";
 import { HeadcountTrendCard, LeaveTrendCard, PayrollCostTrendCard } from "@/components/dashboard/TrendCharts";
@@ -56,6 +57,8 @@ export default function AdminDashboard({ session }: Props) {
     <>
       {/* KPI Console — welcome + health pills + live stats */}
       <KpiConsole firstName={firstName} />
+
+      <div className="jp-slot"><PromisesDueCard isHiddenWhenNothingDue /></div>
 
       {/* Company-wide workforce analytics — headcount, attendance, payroll readiness */}
       <div className="wf-stats mb-20">

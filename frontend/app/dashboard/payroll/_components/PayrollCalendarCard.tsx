@@ -19,7 +19,7 @@ interface PayrollCalendarCardProps {
   prevMonth: () => void;
   nextMonth: () => void;
   onSelectMissedMonth: (month: number, year: number) => void;
-  onResumeCycle: (id: string, status: string, cycleStart?: string) => void;
+  onResumeCycle: (id: string, status: string, payMonthDate?: string) => void;
   onRunPayroll: (month?: string, year?: string) => void;
 }
 
@@ -140,7 +140,7 @@ export default function PayrollCalendarCard({
                 <button
                   className="btn btn-ghost btn-sm"
                   style={{ width: "100%", justifyContent: "center" }}
-                  onClick={() => onResumeCycle(selectedCycle.id, selectedCycle.status, selectedCycle.cycle_start)}
+                  onClick={() => onResumeCycle(selectedCycle.id, selectedCycle.status, selectedCycle.cycle_end)}
                 >
                   <i className="ti ti-arrow-right" /> {t("Resume {month}", { month: calMonthName })}
                 </button>

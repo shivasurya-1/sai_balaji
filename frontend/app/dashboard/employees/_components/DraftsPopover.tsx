@@ -25,10 +25,17 @@ interface Draft {
   existing_employee_match?: string;
 }
 
-export default function DraftsPopover({ onResume }: { onResume: (hireActionId: string) => void }) {
+interface DraftsPopoverProps {
+  onResume: (hireActionId: string) => void;
+  /** Changes whenever the Hire form closes: a draft may have been saved, discarded or hired in it. */
+  refreshKey: number;
+}
+
+export default function DraftsPopover({ onResume, refreshKey }: DraftsPopoverProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { showToast } = useToast();
   const { handleError } = useApiErrors();
@@ -36,11 +43,13 @@ export default function DraftsPopover({ onResume }: { onResume: (hireActionId: s
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open && refreshKey === 0) return;
+    let isCurrent = true;
     clientApi.get<{ data: Draft[] }>(API.hireActions.list)
-      .then(r => setDrafts(r.data.data ?? []))
-      .catch(() => setDrafts([]));
-  }, [open]);
+      .then(r => { if (isCurrent) { setDrafts(r.data.data ?? []); setHasFailed(false); } })
+      .catch(() => { if (isCurrent) { setDrafts([]); setHasFailed(true); } });
+    return () => { isCurrent = false; };
+  }, [open, refreshKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -74,7 +83,7 @@ export default function DraftsPopover({ onResume }: { onResume: (hireActionId: s
 
   return (
     <span className="draftwrap" ref={ref}>
-      <button className="btn btn-ghost" type="button" onClick={() => setOpen(v => !v)} suppressHydrationWarning>
+      <button className="btn btn-ghost" type="button" onClick={() => { if (!open) setDrafts(null); setOpen(!open); }} suppressHydrationWarning>
         <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
           <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" />
         </svg>
@@ -85,6 +94,8 @@ export default function DraftsPopover({ onResume }: { onResume: (hireActionId: s
         <div className="draftpop">
           {drafts === null ? (
             <div className="draftempty">{t("Loading…")}</div>
+          ) : hasFailed ? (
+            <div className="draftempty">{t("Drafts could not be loaded. Close this list and open it again.")}</div>
           ) : drafts.length === 0 ? (
             <div className="draftempty">{t("No saved drafts yet. Start hiring someone and press")} <b>{t("Save draft")}</b>.</div>
           ) : (

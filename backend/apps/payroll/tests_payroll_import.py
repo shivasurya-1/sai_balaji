@@ -74,6 +74,19 @@ class PayrollImportHubTests(TestCase):
         self.assertEqual(cfg1.annual_ctc, Decimal('600000.00'))
         self.assertEqual(cfg1.pf_mode, EmployeeSalaryConfig.PF_MODE_BOTH_ACTUAL)
 
+    def test_salary_import_reads_a_monthly_ctc_column(self):
+        # The template now asks for a MONTHLY CTC (stored as monthly x 12).
+        factory = APIRequestFactory()
+        upload = _xlsx_upload('monthly.xlsx', [
+            ['Employee Code *', 'Monthly CTC *', 'Effective From (YYYY-MM-DD) *'],
+            ['P4001', 15000, '2026-04-01'],
+        ])
+        request = factory.post('/api/payroll/salary-setup/bulk-import/', {'file': upload}, format='multipart')
+        force_authenticate(request, user=self.admin)
+        response = SalaryBulkImportView.as_view()(request)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(EmployeeSalaryConfig.objects.get(employee=self.emp1, is_active=True).annual_ctc, Decimal('180000.00'))
+
     def test_salary_import_rejects_whole_batch_on_any_row_error(self):
         factory = APIRequestFactory()
         bad = _xlsx_upload('bad_salaries.xlsx', [

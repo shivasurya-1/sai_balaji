@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useT } from "@/hooks/useI18n";
 import type { PayDayBasis, PayrollSettings, RoundingMode } from "@/types/payroll";
+import { periodLabel, shiftedPayPeriod } from "@/lib/payPeriod";
 import { PAY_DAYS_CSS } from "./payDaysStyles";
 
 interface PayDaysSectionProps {
@@ -93,10 +94,6 @@ export default function PayDaysSection({ draft, onChange }: PayDaysSectionProps)
     { value: "nearest", label: t("Nearest rupee") },
     { value: "up", label: t("Round up") },
   ];
-  const payslipChoices: Choice<"on_request" | "direct">[] = [
-    { value: "on_request", label: t("On request, signed by HR") },
-    { value: "direct", label: t("Employees download them") },
-  ];
   const taxChoices: Choice<boolean>[] = [
     { value: true, label: t("Deduct") },
     { value: false, label: t("Do not deduct") },
@@ -109,6 +106,24 @@ export default function PayDaysSection({ draft, onChange }: PayDaysSectionProps)
         <h3 className="pc-title">{t("Pay calculation")}</h3>
       </div>
       <div className="pc-grid">
+        <SettingCard
+          label={t("Employee pay period starts (days before the pay month)")}
+          help={draft.period_lead_days != null
+            ? t("Periods run back to back, each as long as the month paid. December pay: {december}; February: {february}", {
+              december: periodLabel(shiftedPayPeriod(12, 2026, draft.period_lead_days)),
+              february: periodLabel(shiftedPayPeriod(2, 2027, draft.period_lead_days)),
+            })
+            : t("Empty: the period uses the cycle start and end days")}
+        >
+          <div className="pc-inputs">
+            <NumberField
+              ariaLabel={t("Employee pay period starts (days before the pay month)")}
+              value={draft.period_lead_days != null ? String(draft.period_lead_days) : undefined}
+              step="1" max={27} suffix={t("days")}
+              onValue={value => onChange("period_lead_days", value === "" ? null : Math.min(27, Math.max(0, Math.round(Number(value)))))}
+            />
+          </div>
+        </SettingCard>
         <SettingCard label={t("One day's pay is divided by")} help={t("Calendar days counts every day in the pay period, including weekly offs and holidays")}>
           <ChoiceButtons label={t("One day's pay is divided by")} choices={basisChoices} current={draft.pay_day_basis} onPick={value => onChange("pay_day_basis", value)} />
         </SettingCard>
@@ -123,9 +138,6 @@ export default function PayDaysSection({ draft, onChange }: PayDaysSectionProps)
             <NumberField ariaLabel={t("Default PF rate (%)")} value={draft.pf_default_rate} step="0.01" max={100} suffix="%" onValue={value => onChange("pf_default_rate", value)} />
             <NumberField ariaLabel={t("Default PF wage ceiling (₹)")} value={draft.pf_default_wage_ceiling} step="1" prefix="₹" onValue={value => onChange("pf_default_wage_ceiling", value)} />
           </div>
-        </SettingCard>
-        <SettingCard label={t("Employee payslips")} help={t("On request: employees see only their pay structure and get a signed copy from HR")}>
-          <ChoiceButtons label={t("Employee payslips")} choices={payslipChoices} current={draft.payslip_access} onPick={value => onChange("payslip_access", value)} />
         </SettingCard>
         <SettingCard label={t("Performance hold (%)")} help={t("Share of earned pay held each month for employees marked for a performance hold")}>
           <div className="pc-inputs">

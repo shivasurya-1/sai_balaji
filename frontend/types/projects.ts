@@ -52,6 +52,23 @@ export interface SiteAssignment {
   created_at: string;
 }
 
+/** One good row of an uploaded worker sheet (backend/apps/hrms/views/project_worker_import.py). */
+export interface WorkersImportRow {
+  employee_code: string;
+  employee_name: string;
+  effective_from: string;
+  action: "new" | "move" | "already_here";
+  moves_from: string;
+}
+
+export interface WorkersImportCheck {
+  total_rows: number;
+  to_assign: number;
+  already_here: number;
+  rows: WorkersImportRow[];
+  errors: { row: number; employee_code: string; error: string }[];
+}
+
 export interface Paginated<T> {
   count: number;
   page: number;

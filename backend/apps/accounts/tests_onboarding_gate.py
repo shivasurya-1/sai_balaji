@@ -176,7 +176,7 @@ class OnboardingGateTests(GateFixtures):
         for url in STATUS_READS + COMBINED_READS:
             response = _api(self.completed).get(url)
             self.assertFalse(self._blocked_by_any_gate(response), url)
-            self.assertEqual(response.status_code, 200, url)
+            self.assertEqual(response.status_code, 200, (url, response.content[:300]))
 
     def test_completed_employees_still_reach_a_write_endpoint_validation(self):
         for url in VALIDATION_WRITES:
@@ -194,7 +194,7 @@ class OnboardingGateTests(GateFixtures):
         for url in STATUS_READS:
             response = _api(self.assessing).get(url)
             self.assertFalse(self._blocked_by_any_gate(response), url)
-            self.assertEqual(response.status_code, 200, url)
+            self.assertEqual(response.status_code, 200, (url, response.content[:300]))
         for url in VALIDATION_WRITES:
             self.assertEqual(_api(self.assessing).post(url, {}, format='json').status_code, 400, url)
 

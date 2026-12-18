@@ -452,16 +452,20 @@ class FeatureFlagOverride(TimestampedModel):
 
 
 class ModuleToggle(TimestampedModel):
-    """Stored + exposed by API only in Phase 1 — NOT enforced anywhere yet
-    (enforcement is Phase 4). See Task H note in PHASE1_REPORT.md."""
+    """A module switched on or off. Enforced by services_modules (endpoints answer 403, menus and permissions drop it,
+    its scheduled jobs skip). A row with no legal entity applies to the whole installation (one company per
+    installation); a row for a legal entity overrides it for that entity. No row = on."""
     module       = models.CharField(max_length=50)
-    legal_entity = models.ForeignKey(LegalEntity, on_delete=models.CASCADE, related_name='module_toggles')
+    legal_entity = models.ForeignKey(LegalEntity, on_delete=models.CASCADE, related_name='module_toggles',
+                                     null=True, blank=True)
     enabled      = models.BooleanField(default=True)
 
     class Meta:
         db_table = 'platform_module_toggles'
         constraints = [
             models.UniqueConstraint(fields=['module', 'legal_entity'], name='uniq_module_toggle_per_entity'),
+            models.UniqueConstraint(fields=['module'], condition=models.Q(legal_entity__isnull=True),
+                                    name='uniq_module_toggle_installation'),
         ]
 
     def __str__(self):

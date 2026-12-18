@@ -26,7 +26,7 @@ import ChangeAmountModal from "./ChangeAmountModal";
 
 const EMI: LoanEmi = {
   id: "emi-1", installment_number: 2, due_date: "2027-02-15", principal_component: "4715.20", interest_component: "284.80", emi_amount: "5000.00",
-  status: "pending", deducted_in_cycle: null, cycle_label: "", original_amount: null, change_note: "", lock_reason: "",
+  status: "pending", deducted_in_cycle: null, cycle_label: "", pay_month: "", original_amount: null, change_note: "", lock_reason: "",
 };
 
 afterEach(() => { cleanup(); changeInstalment.mockClear(); });

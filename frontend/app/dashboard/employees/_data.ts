@@ -304,6 +304,7 @@ export const PROFILE_SECTIONS: ProfileSection[] = [
       { name: "Degree Certificate", documentType: "degree_certificate", required: false },
       { name: "Experience Letter",  documentType: "experience_letter",  required: false },
       { name: "Passport Photo",     documentType: "passport_photo",     required: true  },
+      { name: "Bank Passbook (First Page)", documentType: "bank_passbook", required: true },
       { name: "Cancelled Cheque",   documentType: "cancelled_cheque",   required: false },
     ],
   },

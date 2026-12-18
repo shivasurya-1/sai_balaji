@@ -1,7 +1,8 @@
 """
 Builds the Sai Balaji STRUCTURE on a live installation from seed_data/saibalaji_production.json (see the command
-`setup_saibalaji`): regions, branches, org units with their vacant seats, projects, leave rules, active leave types and
-approval rules. It never creates, edits or removes a person, a placement, a salary or a site assignment.
+`setup_saibalaji`): regions, branches, org units with their vacant seats, projects, leave rules, active leave types,
+approval rules, role presets and approval groups (services_saibalaji_approvals_setup). It never creates, edits or
+removes a person, a placement, a salary or a site assignment.
 
 Every step is idempotent and matched on a natural key (region code, branch code, unit name under its parent, seat title and
 role inside a unit, project code, workflow type), so running it again only adds what is missing and re-applies the rules.
@@ -16,6 +17,8 @@ from datetime import date
 from pathlib import Path
 
 from django.db import transaction
+
+from apps.accounts import services_saibalaji_approvals_setup as approvals_setup
 
 DATA_FILE = Path(__file__).resolve().parent / 'seed_data' / 'saibalaji_production.json'
 
@@ -221,8 +224,11 @@ def run(data: dict) -> SetupReport:
         ensure_company(data['company_name'], report)
         ensure_regions(data.get('regions', []), report)
         branches = ensure_branches(data.get('branches', []), report)
+        # Role presets first: the seats below and the approval groups refer to them by name.
+        approvals_setup.ensure_role_presets(data.get('role_presets', []), report)
         ensure_units(data.get('org_units', []), None, branches, {'roles': {}, 'designations': {}}, report)
         ensure_projects(data.get('projects', []), branches, report)
         apply_leave_setup(data.get('leave_rules', {}), data.get('active_leave_types', []), report)
         apply_approval_rules(data.get('approval_rules', []))
+        approvals_setup.ensure_approval_groups(data.get('approval_groups', []), data.get('approval_fallback_role', ''), report)
     return report

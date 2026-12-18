@@ -33,8 +33,7 @@ export default function ProbationOutcomePicker(props: ProbationOutcomePickerProp
   const { employeeName, currentEnd, outcome, extendTo, onOutcome, onExtendTo } = props;
   const base = currentEnd && currentEnd > new Date().toISOString().slice(0, 10) ? currentEnd : new Date().toISOString().slice(0, 10);
   const choices: { value: ProbationOutcome; icon: string; tone: string; label: string; says: string }[] = [
-    { value: "confirm", icon: "ti-circle-check", tone: "var(--ok)", label: t("Confirm"),
-      says: t("{name} becomes a confirmed employee from {date}.", { name: employeeName, date: nice(currentEnd) }) },
+    // No "Confirm": an employee is confirmed automatically the day after probation ends (Settings > Leave rules).
     { value: "extend", icon: "ti-hourglass", tone: "var(--warn)", label: t("Extend probation"),
       says: t("Probation continues; you are alerted again a week before the new end.") },
     { value: "not_confirm", icon: "ti-circle-x", tone: "var(--crit)", label: t("Do not confirm"),

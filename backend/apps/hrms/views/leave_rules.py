@@ -18,7 +18,7 @@ class LeaveRuleSettingsSerializer(serializers.ModelSerializer):
         model = LeaveRuleSettings
         fields = ['probation_days', 'emergency_leave_max_per_month', 'extra_cl_enabled', 'extra_cl_base_days', 'extra_cl_slabs',
                   'leave_year_start_month', 'sunday_full_day_enabled', 'sunday_full_day_start', 'sunday_full_day_end',
-                  'biometric_retention_days', 'updated_at']
+                  'biometric_retention_days', 'auto_confirm_after_probation', 'worker_leave_unpaid', 'updated_at']
         read_only_fields = ['updated_at']
 
     def validate_leave_year_start_month(self, value):

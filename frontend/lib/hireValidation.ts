@@ -9,14 +9,45 @@ import {
   EMAIL_RE, IFSC_RE, MAX_NATIONAL_PHONE_DIGITS, MAX_PLAUSIBLE_AGE_YEARS, MIN_HIRE_AGE_YEARS, MIN_NATIONAL_PHONE_DIGITS,
   MS_PER_YEAR, NAME_RE, PAN_RE,
 } from "@/app/dashboard/hire/[hireActionId]/_components/_wizardData"
+import { familyIdentityProblem, type FamilyIdentity } from "@/lib/familyIdentity"
+import { promisesProblem } from "@/lib/joiningPromise"
 import { educationExperienceMissing } from "@/lib/onboardingRequirements"
+import type { PromiseEntry } from "@/types/joiningPromise"
 import type { EducationExperienceFieldConfigResponse, OnboardingRequirementSettings } from "@/types/onboardingFieldConfig"
 
 export interface StepIssue {
   /** Which field the problem belongs to. The wizard finds it again through data-hw-field="<field>". */
   field: string
+  /** Short name of it, for counts and summaries ("PAN"). */
+  label: string
   message: string
 }
+
+/** Which step (0-based) each field is on and what it is called. The server's errors use the same keys. */
+const FIELDS: Record<string, { step: number; label: string }> = {
+  first_name: { step: 0, label: "First name" }, middle_name: { step: 0, label: "Middle name" }, last_name: { step: 0, label: "Last name" },
+  date_of_birth: { step: 0, label: "Date of birth" }, gender: { step: 0, label: "Gender" }, nationality: { step: 0, label: "Nationality" },
+  email: { step: 0, label: "Personal email" }, phone: { step: 0, label: "Mobile number" }, alternate_mobile: { step: 0, label: "Alternate mobile" },
+  employment_type: { step: 1, label: "Employment type" }, branch: { step: 1, label: "Branch" }, work_email: { step: 1, label: "Work email" },
+  monthly_ctc: { step: 1, label: "Monthly CTC" }, reporting_manager_id: { step: 1, label: "Reporting manager" },
+  l1_approver_id: { step: 1, label: "L1 approver (leave)" }, hr_id: { step: 1, label: "L2 HR approver" },
+  pan_number: { step: 3, label: "PAN" }, aadhaar_number: { step: 3, label: "Aadhaar" }, account_holder_name: { step: 3, label: "Account holder name" },
+  account_number: { step: 3, label: "Account number" }, ifsc_code: { step: 3, label: "IFSC code" }, uan_number: { step: 3, label: "UAN" },
+  passport_expiry: { step: 3, label: "Passport expiry" },
+  joining_promises: { step: 8, label: "Promises made at joining" },
+}
+
+/** The step a field is on, or null for something the wizard has no box for. */
+export function stepOfField(field: string): number | null {
+  return FIELDS[field]?.step ?? null
+}
+
+export function fieldLabel(field: string): string | undefined {
+  const label = FIELDS[field]?.label
+  return label === undefined ? undefined : tr(label)
+}
+
+const issue = (field: string, message: string, label?: string): StepIssue => ({ field, message, label: label ?? fieldLabel(field) ?? message.replace(/\.$/, "") })
 
 /** What the rules read, as plain values. The phone checks are passed in because they live with the phone input. */
 export interface HireSnapshot {
@@ -29,15 +60,16 @@ export interface HireSnapshot {
   email: string
   phone: string
   alternateMobile: string
-  employment: { employment_type: string; branch: string; work_email: string; annual_ctc: string }
+  employment: { employment_type: string; branch: string; work_email: string; monthly_ctc: string }
   statutory: {
     pan_number: string; aadhaar_number: string; account_holder_name: string; account_number: string; ifsc_code: string
     uan_number: string; passport_issue_date: string; passport_expiry: string
   }
-  familyEntries: { name: string; date_of_birth: string }[]
-  nomineeEntries: { scheme: string; share_percentage: string }[]
+  familyEntries: (FamilyIdentity & { date_of_birth: string })[]
+  nomineeEntries: { family_member?: string; scheme: string; share_percentage: string }[]
   educationEntries: object[]
   experienceEntries: object[]
+  joiningPromises: PromiseEntry[]
   /** Settings → Onboarding fields → Education & Experience (per-field Required toggles). */
   eduExpFieldConfig: EducationExperienceFieldConfigResponse
   /** Settings → Onboarding fields switches: CTC required, at least one qualification required. */
@@ -51,7 +83,7 @@ export interface HireSnapshot {
 
 function validateIdentity(s: HireSnapshot): StepIssue[] {
   const issues: StepIssue[] = []
-  const add = (field: string, message: string) => issues.push({ field, message })
+  const add = (field: string, message: string) => issues.push(issue(field, message))
 
   if (!s.firstName.trim()) add("first_name", tr("First name is required."))
   else if (!NAME_RE.test(s.firstName.trim())) add("first_name", tr("First name can only contain letters, spaces, hyphens and apostrophes."))
@@ -67,7 +99,7 @@ function validateIdentity(s: HireSnapshot): StepIssue[] {
     else {
       const ageYears = (s.now.getTime() - dob.getTime()) / MS_PER_YEAR
       if (ageYears < MIN_HIRE_AGE_YEARS) add("date_of_birth", tr("Employee must be at least {years} years old.", { years: MIN_HIRE_AGE_YEARS }))
-      else if (ageYears > MAX_PLAUSIBLE_AGE_YEARS) add("date_of_birth", tr("That date of birth doesn't look right — please check it."))
+      else if (ageYears > MAX_PLAUSIBLE_AGE_YEARS) add("date_of_birth", tr("That date of birth doesn't look right: it gives an age over {years}. Check the year.", { years: MAX_PLAUSIBLE_AGE_YEARS }))
     }
   }
 
@@ -75,17 +107,17 @@ function validateIdentity(s: HireSnapshot): StepIssue[] {
   if (!s.nationality.trim()) add("nationality", tr("Nationality is required."))
 
   if (!s.email.trim()) add("email", tr("Personal email is required."))
-  else if (!EMAIL_RE.test(s.email.trim())) add("email", tr("Enter a valid email address."))
+  else if (!EMAIL_RE.test(s.email.trim())) add("email", tr("Enter the full email address, like name@example.com."))
 
   if (!s.phone.trim()) add("phone", tr("Mobile number is required."))
   else {
     const digits = s.phoneDigits(s.phone)
-    if (digits < MIN_NATIONAL_PHONE_DIGITS || digits > MAX_NATIONAL_PHONE_DIGITS) add("phone", tr("Enter a valid mobile number."))
+    if (digits < MIN_NATIONAL_PHONE_DIGITS || digits > MAX_NATIONAL_PHONE_DIGITS) add("phone", tr("Mobile number is incomplete or too long. An Indian mobile number has 10 digits."))
     else if (!s.isPlausiblePhone(s.phone)) add("phone", tr("Enter a valid Indian mobile number — it must start with 6-9."))
   }
   if (s.alternateMobile.trim()) {
     const digits = s.phoneDigits(s.alternateMobile)
-    if (digits < MIN_NATIONAL_PHONE_DIGITS || digits > MAX_NATIONAL_PHONE_DIGITS) add("alternate_mobile", tr("Enter a valid alternate mobile number, or leave it blank."))
+    if (digits < MIN_NATIONAL_PHONE_DIGITS || digits > MAX_NATIONAL_PHONE_DIGITS) add("alternate_mobile", tr("Alternate mobile is incomplete or too long. Enter all 10 digits, or leave it blank."))
     else if (!s.isPlausiblePhone(s.alternateMobile)) add("alternate_mobile", tr("Enter a valid alternate Indian mobile number — it must start with 6-9."))
   }
   return issues
@@ -93,21 +125,21 @@ function validateIdentity(s: HireSnapshot): StepIssue[] {
 
 function validateEmployment(s: HireSnapshot): StepIssue[] {
   const issues: StepIssue[] = []
-  if (!s.employment.employment_type) issues.push({ field: "employment_type", message: tr("Select an employment type.") })
-  if (!s.employment.branch) issues.push({ field: "branch", message: tr("Select a branch.") })
-  if (s.employment.work_email.trim() && !EMAIL_RE.test(s.employment.work_email.trim())) issues.push({ field: "work_email", message: tr("Enter a valid work email address.") })
-  const ctc = s.employment.annual_ctc.trim()
-  if (!ctc && s.requirements.annual_ctc_required) issues.push({ field: "annual_ctc", message: tr("Annual fixed CTC is required.") })
-  else if (ctc && Number(ctc) <= 0) {
-    const message = s.requirements.annual_ctc_required ? tr("Annual fixed CTC must be greater than zero.") : tr("Annual fixed CTC must be greater than zero, or left blank.")
-    issues.push({ field: "annual_ctc", message })
+  if (!s.employment.employment_type) issues.push(issue("employment_type", tr("Select an employment type.")))
+  if (!s.employment.branch) issues.push(issue("branch", tr("Select a branch.")))
+  if (s.employment.work_email.trim() && !EMAIL_RE.test(s.employment.work_email.trim())) issues.push(issue("work_email", tr("Enter the full work email address, like name@example.com.")))
+  const ctc = s.employment.monthly_ctc.trim()
+  if (!ctc && s.requirements.annual_ctc_required) issues.push(issue("monthly_ctc", tr("Monthly CTC is required.")))
+  else if (ctc && !(Number(ctc) > 0)) {
+    const message = s.requirements.annual_ctc_required ? tr("Monthly CTC must be greater than zero.") : tr("Monthly CTC must be greater than zero, or left blank.")
+    issues.push(issue("monthly_ctc", message))
   }
   return issues
 }
 
 function validateStatutory(s: HireSnapshot): StepIssue[] {
   const issues: StepIssue[] = []
-  const add = (field: string, message: string) => issues.push({ field, message })
+  const add = (field: string, message: string) => issues.push(issue(field, message))
   const t = s.statutory
   if (!t.pan_number.trim()) add("pan_number", tr("PAN is required."))
   else if (!PAN_RE.test(t.pan_number.trim())) add("pan_number", tr("Enter a valid PAN (format: ABCDE1234F)."))
@@ -116,7 +148,7 @@ function validateStatutory(s: HireSnapshot): StepIssue[] {
   if (!t.account_holder_name.trim()) add("account_holder_name", tr("Account holder name is required."))
   else if (!NAME_RE.test(t.account_holder_name.trim())) add("account_holder_name", tr("Account holder name can only contain letters, spaces, hyphens and apostrophes."))
   if (!t.account_number.trim()) add("account_number", tr("Account number is required."))
-  else if (t.account_number.trim().length < 6) add("account_number", tr("Enter a valid account number."))
+  else if (t.account_number.trim().length < 6) add("account_number", tr("Account number is too short. Enter it as printed on the passbook or cheque."))
   if (!t.ifsc_code.trim()) add("ifsc_code", tr("IFSC code is required."))
   else if (!IFSC_RE.test(t.ifsc_code.trim())) add("ifsc_code", tr("Enter a valid IFSC code (format: HDFC0001234)."))
   if (t.uan_number.trim() && t.uan_number.trim().length !== 12) add("uan_number", tr("UAN must be 12 digits"))
@@ -132,7 +164,12 @@ function validateFamily(s: HireSnapshot): StepIssue[] {
     const date = new Date(entry.date_of_birth)
     return Number.isNaN(date.getTime()) || date > s.now
   })
-  if (badDob) issues.push({ field: "family", message: tr("{name}'s date of birth cannot be in the future.", { name: badDob.name || tr("A family member") }) })
+  if (badDob) issues.push(issue("family", tr("{name}'s date of birth cannot be in the future.", { name: badDob.name || tr("A family member") })))
+
+  const identityProblem = familyIdentityProblem(s.familyEntries)
+  if (identityProblem) issues.push(issue("family", identityProblem))
+  // A nominee row with nobody picked is dropped when hiring, so it is asked about instead of vanishing.
+  if (s.nomineeEntries.some(nominee => nominee.family_member === "")) issues.push(issue("nominees", tr("Select a family member for every nominee entry.")))
 
   const totals: Record<string, number> = {}
   for (const nominee of s.nomineeEntries) {
@@ -140,21 +177,26 @@ function validateFamily(s: HireSnapshot): StepIssue[] {
     totals[scheme] = (totals[scheme] ?? 0) + (Number(nominee.share_percentage) || 0)
   }
   const over = Object.entries(totals).find(([, total]) => total > 100)
-  if (over) issues.push({ field: "nominees", message: tr("Nominee shares for {scheme} add up to {total}% — they can't exceed 100%.", { scheme: over[0], total: over[1] }) })
+  if (over) issues.push(issue("nominees", tr("Nominee shares for {scheme} add up to {total}% — they can't exceed 100%.", { scheme: over[0], total: over[1] })))
   return issues
 }
 
 function validateEducation(s: HireSnapshot): StepIssue[] {
   // What Settings → Onboarding fields asks for; the same list feeds the sidebar count and the Review step.
   return educationExperienceMissing(s.educationEntries, s.experienceEntries, s.eduExpFieldConfig, s.requirements)
-    .map(issue => ({ field: issue.list, message: tr("{item} is required.", { item: issue.message }) }))
+    .map(missing => issue(missing.list, tr("{item} is required.", { item: missing.message }), missing.message))
 }
 
 function validateDocuments(s: HireSnapshot): StepIssue[] {
   const uploaded = new Set(s.documentTypes)
   return s.requiredDocuments
     .filter(document => !uploaded.has(document.key))
-    .map(document => ({ field: `doc_${document.key}`, message: tr("{label} is required.", { label: tr(document.label) }) }))
+    .map(document => issue(`doc_${document.key}`, tr("{label} is required.", { label: tr(document.label) }), tr(document.label)))
+}
+
+function validatePromises(s: HireSnapshot): StepIssue[] {
+  const problem = promisesProblem(s.joiningPromises)
+  return problem ? [issue("joining_promises", problem)] : []
 }
 
 /** Every problem on step `step` (0-based), in the order the fields appear. Empty when the step may be left. */
@@ -166,11 +208,12 @@ export function validateHireStep(step: number, snapshot: HireSnapshot): StepIssu
     case 4: return validateFamily(snapshot)
     case 5: return validateEducation(snapshot)
     case 6: return validateDocuments(snapshot)
+    case 8: return validatePromises(snapshot)
     default: return []
   }
 }
 
 /** The message for one field, or undefined. */
 export function issueFor(issues: StepIssue[], field: string): string | undefined {
-  return issues.find(issue => issue.field === field)?.message
+  return issues.find(found => found.field === field)?.message
 }

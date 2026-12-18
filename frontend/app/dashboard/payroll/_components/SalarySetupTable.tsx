@@ -2,6 +2,7 @@
 
 import type { SalarySetupRow } from "@/types/salarySetup";
 import { useT } from "@/hooks/useI18n";
+import { pfModeLabel } from "@/lib/pfChoice";
 
 const formatRupees = (amount: number | string) => `₹${Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 0 })}`;
 
@@ -20,10 +21,10 @@ export default function SalarySetupTable({ rows, onEdit }: Props) {
             <th>{t("Employee")}</th>
             <th>{t("Org Unit")}</th>
             <th>{t("Branch")}</th>
-            <th style={{ textAlign: "right" }}>{t("Annual CTC")}</th>
             <th style={{ textAlign: "right" }}>{t("Monthly CTC")}</th>
             <th>{t("Effective From")}</th>
             <th>{t("Structure")}</th>
+            <th>{t("PF")}</th>
             <th>{t("Payroll")}</th>
             <th />
           </tr>
@@ -38,11 +39,13 @@ export default function SalarySetupTable({ rows, onEdit }: Props) {
               <td style={{ fontSize: 13 }}>{row.department || "—"}</td>
               <td style={{ fontSize: 13 }}>{row.branch || "—"}</td>
               <td style={{ textAlign: "right", fontWeight: 600 }}>
-                {row.salary ? formatRupees(row.salary.annual_ctc) : <span style={{ color: "var(--warn)", fontSize: 12 }}>{t("Not set")}</span>}
+                {row.salary ? formatRupees(row.salary.monthly_ctc) : <span style={{ color: "var(--warn)", fontSize: 12 }}>{t("Not set")}</span>}
               </td>
-              <td style={{ textAlign: "right", fontSize: 13, color: "var(--on-variant)" }}>{row.salary ? formatRupees(row.salary.monthly_ctc) : "—"}</td>
               <td style={{ fontSize: 12, color: "var(--on-variant)" }}>{row.salary?.effective_from ?? "—"}</td>
               <td style={{ fontSize: 12, color: "var(--on-variant)" }}>{row.salary?.structure_name ?? (row.salary ? t("Default") : "—")}</td>
+              <td style={{ fontSize: 12, color: row.salary?.pf_mode === "employee_actual" ? "var(--info)" : "var(--on-variant)" }}>
+                {row.salary ? t(pfModeLabel(row.salary.pf_mode)) : "—"}
+              </td>
               <td style={{ fontSize: 12 }}>
                 {row.payroll_ready ? (
                   <span style={{ color: "var(--success)", fontWeight: 600 }}><i className="ti ti-circle-check" /> {t("Ready")}</span>

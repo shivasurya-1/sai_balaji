@@ -37,7 +37,8 @@ class SalaryAdvanceScheduleTests(TestCase):
             create_loan(employee=_person(), principal=Decimal('100000'), monthly_installment=Decimal('1000'),
                         disbursement_date=datetime.date(2026, 8, 21), approved_by=None)   # 100 months > 60
         with self.assertRaises(LoanRequestError):
-            create_loan(employee=_person(), principal=Decimal('1000'), disbursement_date=datetime.date(2026, 8, 21), approved_by=None)
+            create_loan(employee=_person(), principal=Decimal('1000'), disbursement_date=datetime.date(2026, 8, 21), approved_by=None,
+                        repayment_mode=EmployeeLoan.MODE_SCHEDULE)   # a schedule loan needs months or an instalment
 
     def test_postponing_moves_the_amount_to_the_end(self):
         loan = create_loan(employee=_person(), principal=Decimal('6000'), monthly_installment=Decimal('2000'),

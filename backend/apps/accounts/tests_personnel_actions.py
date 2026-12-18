@@ -150,7 +150,15 @@ class PersonnelActionPipelineTests(TestCase):
         self.assertEqual(step2['status'], 'applied', step2)
         self.assertTrue(EmployeeSalaryConfig.objects.filter(employee=self.employee, annual_ctc=900000, is_active=True).exists())
 
+    def test_confirmation_cannot_be_raised_while_it_is_automatic(self):
+        response = self._raise(action_type='confirmation', reason='probation_completed')
+        self.assertEqual(response.status_code, 400, response.data)
+
     def test_confirmation_is_applied_by_the_hr_approver(self):
+        from apps.hrms.models_leave_rules import LeaveRuleSettings
+        rules = LeaveRuleSettings.current()
+        rules.auto_confirm_after_probation = False   # Settings > Leave rules: manual confirmation only while this is off
+        rules.save()
         rid = self._raise(action_type='confirmation', reason='probation_completed').data['data']['id']
         _api(self.hr).post(f'/api/action-requests/{rid}/approve/', {}, format='json')
         self.employee.refresh_from_db()

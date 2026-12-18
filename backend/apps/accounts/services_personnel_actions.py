@@ -191,6 +191,9 @@ def _clean_payload(action_type: str, data: dict, employee: User) -> tuple[dict, 
         payload['annual_ctc'] = _clean_ctc(data.get('annual_ctc'))
         before['annual_ctc'] = _current_ctc(employee)
     elif action_type == PAR.TYPE_CONFIRMATION:
+        from apps.hrms.services_probation_confirm import MANUAL_CONFIRMATION_OFF, is_automatic
+        if is_automatic():
+            raise ActionRequestError(MANUAL_CONFIRMATION_OFF)
         if employee.employment_status == User.EMPLOYMENT_STATUS_CONFIRMED:
             raise ActionRequestError('This employee is already confirmed.')
         before['employment_status'] = 'Probation'

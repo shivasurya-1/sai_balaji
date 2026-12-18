@@ -1,5 +1,5 @@
 {
- "_comment": "Sai Balaji production STRUCTURE for `manage.py setup_saibalaji`: company, regions, branches, org units with their VACANT seats (title, count, role preset, data scope), projects, leave rules and approval rules. No people, no salaries, no project managers or site workers. Seat counts follow the client headcount so the bulk employee import finds a free seat per person. Edit this file before running if the structure changes. Branch addresses marked \"to be confirmed\" are placeholders until the client gives the real ones.",
+ "_comment": "Sai Balaji production STRUCTURE for `manage.py setup_saibalaji`: company, regions, branches, org units with their VACANT seats (title, count, role preset, data scope), projects, leave rules and approval rules. No people, no salaries, no project managers or site workers. Seat counts follow the client headcount so the bulk employee import finds a free seat per person. Edit this file before running if the structure changes. Branch addresses marked \"to be confirmed\" are placeholders until the client gives the real ones. role_presets: permission bundles to create (mode create) or to extend (mode add, never removes). approval_groups and approval_fallback_role: the initial approval rules per group of employees; created only when missing, so edits made in Settings > Approval rules survive a re-run. Removed on client instruction: MEP LLP Hyderabad (its sites now under Head Office) and the Branch Manager seats; Mumbai and Pune each have their own Regional Admin.",
  "company_name": "Sai Balaji Infra (India) Pvt Ltd",
  "regions": [
   {
@@ -23,15 +23,6 @@
    "city": "Bengaluru",
    "address": "Bengaluru Branch, Bengaluru, Karnataka (full address to be confirmed)",
    "region": "KA",
-   "is_headquarter": false
-  },
-  {
-   "code": "MEP-HYD",
-   "name": "MEP LLP Hyderabad",
-   "state": "Telangana",
-   "city": "Hyderabad",
-   "address": "MEP LLP Hyderabad, Hyderabad, Telangana (full address to be confirmed)",
-   "region": "TS",
    "is_headquarter": false
   },
   {
@@ -60,6 +51,15 @@
    "address": "Plot No. 135, Sai Balaji Heights, Laxmi Nagar, Miyapur, Hyderabad, Telangana 500049",
    "region": "TS",
    "is_headquarter": true
+  },
+  {
+   "code": "PWC",
+   "name": "Power Controls",
+   "state": "Telangana",
+   "city": "Hyderabad",
+   "address": "Power Controls, Hyderabad, Telangana (separate company under the group; full address to be confirmed)",
+   "region": "TS",
+   "is_headquarter": false
   }
  ],
  "org_units": [
@@ -72,13 +72,18 @@
      "is_department": true,
      "seats": [
       {
-       "title": "Branch Manager",
+       "title": "Regional Admin",
+       "count": 2,
+       "role": "Regional Admin",
+       "scope": "region",
+       "branch": "BLR"
+      },
+      {
+       "title": "Branch HR",
        "count": 1,
-       "role": "Branch Admin",
+       "role": "Branch HR",
        "scope": "branch",
-       "branch": "BLR",
-       "is_chief": true,
-       "manages_branch": true
+       "branch": "BLR"
       }
      ],
      "children": [
@@ -384,168 +389,23 @@
      ]
     },
     {
-     "name": "MEP LLP Hyderabad",
-     "children": [
-      {
-       "name": "Accounts & Audit",
-       "is_department": true,
-       "seats": [
-        {
-         "title": "Accounts Executive",
-         "count": 1,
-         "role": "Employee",
-         "scope": "default",
-         "branch": "MEP-HYD",
-         "manages_team": true
-        }
-       ]
-      },
-      {
-       "name": "Business Development",
-       "is_department": true
-      },
-      {
-       "name": "HR & Admin",
-       "is_department": true,
-       "seats": [
-        {
-         "title": "Front Desk Executive",
-         "count": 1,
-         "role": "Employee",
-         "scope": "default",
-         "branch": "MEP-HYD",
-         "manages_team": true
-        },
-        {
-         "title": "Office Asst",
-         "count": 1,
-         "role": "Employee",
-         "scope": "default",
-         "branch": "MEP-HYD"
-        }
-       ]
-      },
-      {
-       "name": "Projects",
-       "is_department": true,
-       "seats": [
-        {
-         "title": "Project Coordinator",
-         "count": 1,
-         "role": "Employee",
-         "scope": "default",
-         "branch": "MEP-HYD"
-        },
-        {
-         "title": "Project Manager",
-         "count": 1,
-         "role": "Project Manager",
-         "scope": "default",
-         "branch": "MEP-HYD",
-         "manages_team": true
-        },
-        {
-         "title": "Vp Contracts",
-         "count": 1,
-         "role": "Management",
-         "scope": "company",
-         "branch": "MEP-HYD",
-         "manages_team": true
-        },
-        {
-         "title": "Vp Contracts",
-         "count": 1,
-         "role": "Management",
-         "scope": "company",
-         "branch": "MEP-HYD"
-        }
-       ]
-      },
-      {
-       "name": "Purchase & Stores",
-       "is_department": true,
-       "seats": [
-        {
-         "title": "Store Executive",
-         "count": 1,
-         "role": "Employee",
-         "scope": "default",
-         "branch": "MEP-HYD",
-         "manages_team": true
-        }
-       ]
-      },
-      {
-       "name": "QS, Design & Tenders",
-       "is_department": true,
-       "seats": [
-        {
-         "title": "Qs Engineer",
-         "count": 1,
-         "role": "Employee",
-         "scope": "default",
-         "branch": "MEP-HYD",
-         "manages_team": true
-        }
-       ]
-      },
-      {
-       "name": "Site Execution",
-       "is_department": true,
-       "seats": [
-        {
-         "title": "Engineer",
-         "count": 1,
-         "role": "Employee",
-         "scope": "default",
-         "branch": "MEP-HYD"
-        },
-        {
-         "title": "Incharge",
-         "count": 1,
-         "role": "Project Manager",
-         "scope": "default",
-         "branch": "MEP-HYD",
-         "manages_team": true
-        },
-        {
-         "title": "Sr Supervisor",
-         "count": 1,
-         "role": "Employee",
-         "scope": "default",
-         "branch": "MEP-HYD",
-         "manages_team": true
-        },
-        {
-         "title": "Sr Supervisor",
-         "count": 4,
-         "role": "Employee",
-         "scope": "default",
-         "branch": "MEP-HYD"
-        }
-       ]
-      }
-     ]
-    },
-    {
      "name": "Mumbai Branch",
      "is_department": true,
      "seats": [
       {
-       "title": "Branch Manager",
-       "count": 1,
-       "role": "Branch Admin",
-       "scope": "branch",
-       "branch": "MUM",
-       "is_chief": true,
-       "manages_branch": true
-      },
-      {
-       "title": "Regional Admin - Maharashtra",
+       "title": "Regional Admin",
        "count": 1,
        "role": "Regional Admin",
-       "scope": "region",
+       "scope": "branch",
        "branch": "MUM"
+      },
+      {
+       "title": "Branch HR",
+       "count": 1,
+       "role": "Branch HR",
+       "scope": "region",
+       "branch": "MUM",
+       "note": "Covers Mumbai and Pune (Maharashtra region)."
       }
      ],
      "children": [
@@ -643,13 +503,11 @@
      "is_department": true,
      "seats": [
       {
-       "title": "Branch Manager",
+       "title": "Regional Admin",
        "count": 1,
-       "role": "Branch Admin",
+       "role": "Regional Admin",
        "scope": "branch",
-       "branch": "PUN",
-       "is_chief": true,
-       "manages_branch": true
+       "branch": "PUN"
       }
      ],
      "children": [
@@ -827,8 +685,18 @@
          "role": "Employee",
          "scope": "default",
          "branch": "SSBE-HO"
+        },
+        {
+         "title": "Department Head",
+         "count": 1,
+         "role": "Department Head",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "is_chief": true,
+         "manages_team": true
         }
-       ]
+       ],
+       "children": []
       },
       {
        "name": "Business Development",
@@ -855,13 +723,35 @@
          "role": "Employee",
          "scope": "default",
          "branch": "SSBE-HO"
+        },
+        {
+         "title": "Department Head",
+         "count": 1,
+         "role": "Department Head",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "is_chief": true,
+         "manages_team": true
         }
-       ]
+       ],
+       "children": []
       },
       {
        "name": "Electrical & Site Execution",
        "code": "ESE",
-       "is_department": true
+       "is_department": true,
+       "children": [],
+       "seats": [
+        {
+         "title": "Department Head",
+         "count": 1,
+         "role": "Department Head",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "is_chief": true,
+         "manages_team": true
+        }
+       ]
       },
       {
        "name": "HR & Admin",
@@ -1259,8 +1149,18 @@
          "role": "Employee",
          "scope": "default",
          "branch": "SSBE-HO"
+        },
+        {
+         "title": "Department Head",
+         "count": 1,
+         "role": "Department Head",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "is_chief": true,
+         "manages_team": true
         }
-       ]
+       ],
+       "children": []
       },
       {
        "name": "QS, Design & Tenders",
@@ -1336,8 +1236,18 @@
          "role": "Employee",
          "scope": "default",
          "branch": "SSBE-HO"
+        },
+        {
+         "title": "Department Head",
+         "count": 1,
+         "role": "Department Head",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "is_chief": true,
+         "manages_team": true
         }
-       ]
+       ],
+       "children": []
       },
       {
        "name": "Site Execution",
@@ -1568,10 +1478,61 @@
          "role": "Employee",
          "scope": "default",
          "branch": "SSBE-HO"
+        },
+        {
+         "title": "Department Head",
+         "count": 1,
+         "role": "Department Head",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "is_chief": true,
+         "manages_team": true
         }
-       ]
+       ],
+       "children": []
+      },
+      {
+       "name": "Management",
+       "code": "MGT",
+       "is_department": false,
+       "seats": [
+        {
+         "title": "Managing Director",
+         "count": 1,
+         "role": "Management",
+         "scope": "company",
+         "branch": "SSBE-HO"
+        },
+        {
+         "title": "Executive Director",
+         "count": 1,
+         "role": "Executive Director",
+         "scope": "default",
+         "branch": "SSBE-HO",
+         "manages_team": true
+        }
+       ],
+       "children": []
       }
-     ]
+     ],
+     "seats": []
+    },
+    {
+     "name": "Power Controls",
+     "code": "PWC",
+     "is_department": true,
+     "seats": [
+      {
+       "title": "Director",
+       "count": 1,
+       "role": "Director",
+       "scope": "branch",
+       "branch": "PWC",
+       "is_chief": true,
+       "manages_team": true
+      }
+     ],
+     "children": []
     }
    ]
   }
@@ -1778,7 +1739,7 @@
   {
    "code": "SITE-01",
    "name": "Lotus Heights",
-   "branch": "MEP-HYD",
+   "branch": "SSBE-HO",
    "site_address": "Lotus Heights, Hyderabad",
    "start_date": "2025-04-01",
    "end_date": null,
@@ -1787,7 +1748,7 @@
   {
    "code": "SITE-06",
    "name": "Maple Grove Villas",
-   "branch": "MEP-HYD",
+   "branch": "SSBE-HO",
    "site_address": "Maple Grove Villas, Hyderabad",
    "start_date": "2025-04-01",
    "end_date": null,
@@ -1796,7 +1757,7 @@
   {
    "code": "SITE-07",
    "name": "Skyline Commercial Hub",
-   "branch": "MEP-HYD",
+   "branch": "SSBE-HO",
    "site_address": "Skyline Commercial Hub, Hyderabad",
    "start_date": "2025-04-01",
    "end_date": null,
@@ -1805,7 +1766,7 @@
   {
    "code": "SITE-10",
    "name": "Harbour View Apartments",
-   "branch": "MEP-HYD",
+   "branch": "SSBE-HO",
    "site_address": "Harbour View Apartments, Hyderabad",
    "start_date": "2025-04-01",
    "end_date": null,
@@ -1814,7 +1775,7 @@
   {
    "code": "SITE-17",
    "name": "Willow Creek Mall",
-   "branch": "MEP-HYD",
+   "branch": "SSBE-HO",
    "site_address": "Willow Creek Mall, Hyderabad",
    "start_date": "2025-04-01",
    "end_date": null,
@@ -1823,7 +1784,7 @@
   {
    "code": "SITE-20",
    "name": "Meadow Brook School",
-   "branch": "MEP-HYD",
+   "branch": "SSBE-HO",
    "site_address": "Meadow Brook School, Hyderabad",
    "start_date": "2025-04-01",
    "end_date": null,
@@ -2445,6 +2406,493 @@
    "workflow": "wfh",
    "l1": "reporting_manager",
    "l2": "hr"
+  }
+ ],
+ "role_presets": [
+  {
+   "name": "Head Office HR",
+   "mode": "add",
+   "permissions": [
+    "settings.view",
+    "branches.create",
+    "branches.edit",
+    "regions.manage",
+    "employees.approve",
+    "employees.confirm",
+    "documents.verify_admin",
+    "documents.verify_branch",
+    "performance.admin",
+    "attendance.edit",
+    "attendance.create",
+    "leave.approve",
+    "wfh.approve",
+    "expenses.approve",
+    "payroll.view",
+    "payroll.create",
+    "payroll.edit",
+    "payroll.export",
+    "org_chart.view",
+    "org_structure.create",
+    "org_structure.edit",
+    "projects.view",
+    "projects.manage",
+    "audit.view",
+    "employees.transfer_branch"
+   ]
+  },
+  {
+   "name": "Branch HR",
+   "mode": "create",
+   "data_scope": "branch",
+   "can_manage_team": false,
+   "can_manage_branch": false,
+   "description": "Own branch only: sees its employees and corrects their attendance; approves as the approval rules say. No hiring, payroll or salaries.",
+   "permissions": [
+    "employees.view",
+    "attendance.view",
+    "attendance.create",
+    "attendance.edit",
+    "attendance.export",
+    "leave.view",
+    "leave.approve",
+    "wfh.approve",
+    "documents.view",
+    "projects.view",
+    "announcements.view"
+   ]
+  },
+  {
+   "name": "Regional Admin",
+   "mode": "add",
+   "permissions": [
+    "leave.approve",
+    "wfh.approve",
+    "attendance.create"
+   ]
+  },
+  {
+   "name": "Department Head",
+   "mode": "create",
+   "data_scope": "default",
+   "can_manage_team": true,
+   "can_manage_branch": false,
+   "description": "Heads a Head Office department: sees the department and approves its requests as the approval rules say.",
+   "permissions": [
+    "employees.view",
+    "attendance.view",
+    "attendance.create",
+    "leave.view",
+    "leave.approve",
+    "wfh.approve",
+    "org_chart.view"
+   ]
+  },
+  {
+   "name": "Project Manager",
+   "mode": "add",
+   "permissions": [
+    "wfh.approve"
+   ]
+  },
+  {
+   "name": "Executive Director",
+   "mode": "create",
+   "data_scope": "default",
+   "can_manage_team": true,
+   "can_manage_branch": false,
+   "description": "Approves the requests the approval rules send to the ED; company dashboards and reports to view.",
+   "permissions": [
+    "leave.view",
+    "leave.approve",
+    "wfh.approve",
+    "attendance.view",
+    "attendance.create",
+    "employees.view",
+    "dashboard.view_company_wide",
+    "reports.view",
+    "org_chart.view"
+   ]
+  },
+  {
+   "name": "Director",
+   "mode": "create",
+   "data_scope": "branch",
+   "can_manage_team": true,
+   "can_manage_branch": false,
+   "description": "Power Controls only: sees its people and approves their requests as the approval rules say.",
+   "permissions": [
+    "leave.view",
+    "leave.approve",
+    "wfh.approve",
+    "attendance.view",
+    "attendance.create",
+    "employees.view",
+    "reports.view"
+   ]
+  }
+ ],
+ "approval_fallback_role": "Head Office HR",
+ "approval_groups": [
+  {
+   "name": "Executive Director",
+   "priority": 5,
+   "description": "The ED's own leave needs no approval: it is approved as soon as it is applied.",
+   "roles": [
+    "Executive Director"
+   ],
+   "levels": {
+    "leave": [
+     {
+      "kind": "auto_approve"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Power Controls employees",
+   "priority": 10,
+   "branches": [
+    "PWC"
+   ],
+   "levels": {
+    "leave": [
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/Power Controls|Director"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR",
+      "inform": true
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/Power Controls|Director"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/Power Controls|Director"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Head Office HR team",
+   "priority": 20,
+   "branch_kind": "head_office",
+   "org_units": [
+    "Sai Balaji Group/SSBE Head Office/HR & Admin"
+   ],
+   "levels": {
+    "leave": [
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/SSBE Head Office/Management|Executive Director"
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/SSBE Head Office/Management|Executive Director"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/SSBE Head Office/Management|Executive Director"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Regional Admins",
+   "priority": 30,
+   "roles": [
+    "Regional Admin"
+   ],
+   "levels": {
+    "leave": [
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/SSBE Head Office/Management|Executive Director"
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Branch HR",
+   "priority": 40,
+   "roles": [
+    "Branch HR"
+   ],
+   "levels": {
+    "leave": [
+     {
+      "kind": "role_branch",
+      "role": "Regional Admin"
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "role_branch",
+      "role": "Regional Admin"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "role_branch",
+      "role": "Regional Admin"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Head Office department heads",
+   "priority": 50,
+   "branch_kind": "head_office",
+   "chief": "chief",
+   "levels": {
+    "leave": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     },
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/SSBE Head Office/Management|Executive Director"
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Project Managers at sites with no branch",
+   "priority": 55,
+   "roles": [
+    "Project Manager"
+   ],
+   "site_filter": "listed_sites",
+   "sites": [
+    "HYD-P03",
+    "HYD-P04",
+    "HYD-P05"
+   ],
+   "levels": {
+    "leave": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Head Office Project Managers",
+   "priority": 60,
+   "branch_kind": "head_office",
+   "roles": [
+    "Project Manager"
+   ],
+   "levels": {
+    "leave": [
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/SSBE Head Office/Management|Executive Director"
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Branch Project Managers",
+   "priority": 70,
+   "branch_kind": "other",
+   "roles": [
+    "Project Manager"
+   ],
+   "levels": {
+    "leave": [
+     {
+      "kind": "role_branch",
+      "role": "Regional Admin"
+     },
+     {
+      "kind": "seat",
+      "seat": "Sai Balaji Group/SSBE Head Office/Management|Executive Director",
+      "inform": true
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "role_branch",
+      "role": "Branch HR"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "role_branch",
+      "role": "Branch HR"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Site employees and workers",
+   "priority": 80,
+   "site_filter": "at_site",
+   "levels": {
+    "leave": [
+     {
+      "kind": "project_manager"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR",
+      "inform": true
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "project_manager"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "project_manager"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Regional branch employees",
+   "priority": 90,
+   "branch_kind": "other",
+   "levels": {
+    "leave": [
+     {
+      "kind": "role_branch",
+      "role": "Regional Admin"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "role_branch",
+      "role": "Branch HR"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "role_branch",
+      "role": "Branch HR"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Head Office department employees",
+   "priority": 100,
+   "branch_kind": "head_office",
+   "levels": {
+    "leave": [
+     {
+      "kind": "department_head"
+     },
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "attendance_correction": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ],
+    "wfh": [
+     {
+      "kind": "role_any",
+      "role": "Head Office HR"
+     }
+    ]
+   }
   }
  ]
 }

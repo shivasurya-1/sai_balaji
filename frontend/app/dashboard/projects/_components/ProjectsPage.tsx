@@ -54,7 +54,7 @@ export default function ProjectsPage() {
           <thead>
             <tr className="text-left text-xs text-[color:var(--on-variant)] bg-[color:var(--bg-mid)]">
               <th className="px-4 py-3">{t("Project")}</th>
-              <th className="px-4 py-3">{t("Branch")}</th>
+              <th className="px-4 py-3">{t("Managed by")}</th>
               <th className="px-4 py-3">{t("Project Manager")}</th>
               <th className="px-4 py-3">{t("Dates")}</th>
               <th className="px-4 py-3">{t("Headcount")}</th>

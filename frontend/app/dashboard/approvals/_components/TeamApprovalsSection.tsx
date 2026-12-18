@@ -22,6 +22,7 @@ import RequestDetailDrawer from "./RequestDetailDrawer";
 import BulkConfirmModal from "./BulkConfirmModal";
 import { confirmDialog } from "@/components/DialogProvider";
 import type { ApprovalLinkFilters } from "@/lib/approvalLink";
+import { useModules } from "@/hooks/useModules";
 
 interface ModalState {
   id:            string;
@@ -43,8 +44,9 @@ export default function TeamApprovalsSection({ initialFilters }: { initialFilter
   // not just whatever the active tab happens to be looking at. ──
   const { data: leaveRaw,      loading: leaveLoading,      error: leaveError,      refetch: refetchLeave } =
     useFetch<LeaveListResponse>(`${API.approvals.leaveRequests}?scope=team&page_size=100`);
+  const { isConfirmedOn: isModuleConfirmedOn } = useModules();   // Settings > Modules: no call to a switched-off module
   const { data: expenseRaw,    loading: expenseLoading,    error: expenseError,    refetch: refetchExpense } =
-    useFetch<ExpenseListResponse>(`${API.approvals.expenseList}?page_size=100`);
+    useFetch<ExpenseListResponse>(isModuleConfirmedOn("expenses") ? `${API.approvals.expenseList}?page_size=100` : null);
   // The corrections list needs attendance.view; without it the request is not made (the server would refuse it).
   const canSeeCorrections = usePermission("attendance.view");
   const { data: correctionRaw, loading: correctionLoading, error: correctionError, refetch: refetchCorrections } =
@@ -300,10 +302,11 @@ export default function TeamApprovalsSection({ initialFilters }: { initialFilter
 
   return (
     <div className="ta-root">
-      <SummaryCards pending={counts.pending} leave={counts.leave} expense={counts.expense} correction={counts.correction} loading={initialLoading} />
+      <SummaryCards pending={counts.pending} leave={counts.leave} expense={counts.expense} correction={counts.correction} loading={initialLoading}
+        showExpense={isModuleConfirmedOn("expenses")} />
 
       <div className="ta-tabs">
-        {TYPE_TABS.map(tab => (
+        {TYPE_TABS.filter(tab => tab.key !== "expense" || isModuleConfirmedOn("expenses")).map(tab => (
           <button
             key={tab.key}
             className={`ta-tab ${activeTab === tab.key ? "active" : ""}`}

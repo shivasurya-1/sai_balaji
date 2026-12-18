@@ -2,6 +2,7 @@
 import logging
 
 from django.db import IntegrityError
+from django.utils.dateparse import parse_date
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
@@ -19,7 +20,15 @@ LIMITS = {'probation_alert_days': (1, 60), 'reminder_every_days': (1, 30)}
 
 def _settings_data(row: ReviewSettings) -> dict:
     return {'probation_alert_days': row.probation_alert_days, 'reminder_every_days': row.reminder_every_days,
-            'reminders_enabled': row.reminders_enabled}
+            'reminders_enabled': row.reminders_enabled, 'probation_reviews_from': row.probation_reviews_from.isoformat()}
+
+
+def _parse_start(raw):
+    """A real calendar date, or None ("2026-02-31" and empty values included)."""
+    try:
+        return parse_date(str(raw or ''))
+    except ValueError:
+        return None
 
 
 class ReviewSettingsView(APIView):
@@ -44,6 +53,11 @@ class ReviewSettingsView(APIView):
                 if not low <= value <= high:
                     return error(f'{field.replace("_", " ").capitalize()} must be between {low} and {high}.')
                 setattr(row, field, value)
+        if 'probation_reviews_from' in request.data:
+            start = _parse_start(request.data['probation_reviews_from'])
+            if start is None:
+                return error('Enter the joining date probation reviews start from.')
+            row.probation_reviews_from = start
         if 'reminders_enabled' in request.data:
             row.reminders_enabled = bool(request.data['reminders_enabled'])
         row.save()

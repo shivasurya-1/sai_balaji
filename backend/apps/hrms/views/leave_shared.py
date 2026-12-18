@@ -2,7 +2,9 @@ from core.access import (
     SCOPE_DEFAULT, branch_names_in_scope, branch_scope_q, can_manage_branch, can_manage_team, data_scope,
     overrides_approvals, sees_all_branches,
 )
-from apps.hrms.services_leave_rules import leave_year_for, on_probation, probation_end, rules as leave_rules_settings
+from apps.hrms.services_leave_rules import (
+    leave_is_unpaid, leave_year_for, on_probation, probation_end, rules as leave_rules_settings, worker_leave_is_unpaid,
+)
 import base64
 import csv
 import io
@@ -48,6 +50,8 @@ from ..serializers import (
 
 if TYPE_CHECKING:
     from apps.accounts.models import User
+
+from apps.accounts.services_approval_groups import approver_pool_ids, is_pool_approver  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -97,8 +101,10 @@ def _can_hr_access_request(hr_user, leave_request) -> bool:
     """
     if _is_branch_admin(hr_user):
         return _branch_admin_covers(hr_user, leave_request.employee)
+    if is_pool_approver(hr_user, leave_request.l1_approver_id):
+        return True
     if leave_request.l2_approver_id:
-        return leave_request.l2_approver_id == hr_user.id
+        return is_pool_approver(hr_user, leave_request.l2_approver_id)
     branch = _user_branch(hr_user)
     if not branch:
         return True
@@ -130,14 +136,13 @@ def _can_approve_at_stage(user, leave_request, stage: str) -> bool:
     if _is_branch_admin(user):
         return _branch_admin_covers(user, leave_request.employee)
 
+    # The designated approver, or someone sharing their role pool (approval groups: either of two Regional Admins).
     if stage == 'l1':
-        if leave_request.l1_approver_id:
-            return leave_request.l1_approver_id == user.id
-        return False
+        return is_pool_approver(user, leave_request.l1_approver_id)
 
     if stage == 'l2':
         if leave_request.l2_approver_id:
-            return leave_request.l2_approver_id == user.id
+            return is_pool_approver(user, leave_request.l2_approver_id)
         # No designated L2 — any leave.approve holder with branch access may step in.
         return _has_perm(user, 'leave.approve') and _can_hr_access_request(user, leave_request)
 
@@ -179,10 +184,14 @@ def _approval_scope_filter(user) -> 'Q':
         return branch_q & Q(status__in=[REQ_PENDING, REQ_L2_PENDING]) & ~Q(employee=user)
 
     is_manager = can_manage_team(user)
-    scope = Q(l1_approver=user, status=REQ_PENDING) if is_manager else None
+    can_approve = _has_perm(user, 'leave.approve')
+    # A designated L1 approver sees their queue whether or not they manage a team (an approval group can name a Department
+    # Head, ED or Director); the pool lets the other holders of the same role see it too.
+    pool = approver_pool_ids(user)
+    scope = Q(l1_approver_id__in=pool, status=REQ_PENDING) if is_manager or can_approve else None
 
-    if _has_perm(user, 'leave.approve'):
-        l2_scope = Q(l2_approver=user, status=REQ_L2_PENDING)
+    if can_approve:
+        l2_scope = Q(l2_approver_id__in=pool, status=REQ_L2_PENDING)
         if not is_manager:
             branch = _user_branch(user)
             orphaned = Q(l2_approver__isnull=True, status=REQ_L2_PENDING)
@@ -470,7 +479,7 @@ def _validate_leave_policy(policy, employee, duration, total_days, start, end, d
             return 'You are not eligible for this leave type (department restriction).'
     if not employee_matches_policy_gender(employee, policy):
         return 'You are not eligible for this leave type (gender restriction).'
-    if not is_unpaid_lwp(policy.leave_type) and not policy.allow_probation_leave and on_probation(employee, start):
+    if not leave_is_unpaid(employee, policy.leave_type) and not policy.allow_probation_leave and on_probation(employee, start):
         # LeaveRuleSettings.probation_days from joining (200 by default): no paid leave; absence is loss of pay.
         return (f'No paid leave during probation (until {probation_end(employee):%d %b %Y}). '
                 'Absence in this period is loss of pay.')
@@ -533,7 +542,7 @@ def _leave_preview(request):
         return error('This leave type is not currently active.')
     if not employee_matches_policy_gender(request.user, policy):
         return error('You are not eligible for this leave type (gender restriction).')
-    if not is_unpaid_lwp(leave_type) and not policy.allow_probation_leave and on_probation(request.user, start):
+    if not leave_is_unpaid(request.user, leave_type) and not policy.allow_probation_leave and on_probation(request.user, start):
         return error(f'No paid leave during probation (until {probation_end(request.user):%d %b %Y}). '
                      'Absence in this period is loss of pay.')
     actual_days  = _calc_working_days(start, end, duration, policy, request.user)
@@ -548,7 +557,8 @@ def _leave_preview(request):
     available      = 0.0
     pending_days   = 0.0
     convert_to_lop = getattr(policy, 'convert_to_lop', False)
-    if leave_type and not is_unpaid_lwp(leave_type):
+    worker_unpaid = not is_unpaid_lwp(leave_type) and worker_leave_is_unpaid(request.user)
+    if leave_type and not is_unpaid_lwp(leave_type) and not worker_unpaid:
         start_year = leave_year_for(start)
         ensure_event_balance(request.user, leave_type, start_year, start)   # maternity / paternity: the case's balance appears on application
         bal = LeaveBalance.objects.filter(
@@ -559,9 +569,11 @@ def _leave_preview(request):
             available = float(bal.total_days - bal.used_days) - pending_days
 
     lop_days        = round(max(0.0, actual_days - available), 1) if convert_to_lop and not is_unpaid_lwp(leave_type) else 0.0
+    if worker_unpaid:   # Settings > Leave rules: every leave day a worker takes is loss of pay
+        lop_days = actual_days
     leave_days_used = round(actual_days - lop_days, 1)
 
-    warning = None
+    warning = 'Leave taken by a worker is loss of pay for every day.' if worker_unpaid else None
     max_consec = getattr(policy, 'maximum_consecutive_days', None)
     if max_consec and actual_days > max_consec:
         if convert_to_lop and lop_days > 0:
@@ -590,7 +602,8 @@ def _leave_preview(request):
         'leave_days_used':        leave_days_used,
         'lop_days':               lop_days,
         'lop_enabled':            convert_to_lop,
-        'sufficient_balance':     actual_days <= available,
+        'sufficient_balance':     worker_unpaid or actual_days <= available,
+        'is_unpaid':              worker_unpaid or is_unpaid_lwp(leave_type),
         'warning':                warning,
     })
 

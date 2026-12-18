@@ -1,6 +1,8 @@
 export type LoanStatus = "active" | "closed" | "foreclosed";
 export type EmiStatus = "pending" | "deducted" | "skipped" | "deferred";
 export type LoanInterestType = "none" | "simple" | "reducing";
+/** flexible: no EMI, Admin enters what each payroll recovers. schedule: the older fixed monthly plan. */
+export type LoanRepaymentMode = "flexible" | "schedule";
 
 export interface LoanType {
   id: string;
@@ -47,6 +49,7 @@ export interface EmployeeLoan {
   loan_type: string;
   loan_type_name: string;
   loan_type_code?: string;
+  repayment_mode: LoanRepaymentMode;
   interest_type?: LoanInterestType;
   interest_rate?: string;
   principal_amount: string;
@@ -75,6 +78,8 @@ export interface LoanEmi {
   status: EmiStatus;
   deducted_in_cycle: string | null;
   cycle_label: string;
+  /** The month the payroll pays, e.g. "Dec 2026" (empty when not on a payroll). */
+  pay_month: string;
   /** What this month was before HR changed it. */
   original_amount: string | null;
   change_note: string;
@@ -174,6 +179,37 @@ export interface CycleLoanRecovery extends LoanEmi {
 export interface CycleLoanRecoveries {
   lock_reason: string;
   rows: CycleLoanRecovery[];
+}
+
+/** A flexible loan (no EMI) of an employee on the payroll being run, with what this payroll recovers. */
+export interface FlexibleLoanRecovery {
+  loan: string;
+  employee: string;
+  employee_name: string;
+  employee_code: string;
+  loan_type_name: string;
+  principal_amount: string;
+  outstanding_balance: string;
+  /** The most this payroll may recover: the balance less what other unpaid payrolls already take. */
+  recoverable: string;
+  /** Entered for this payroll; "0.00" when nothing is recovered this month. */
+  amount: string;
+  net_pay: string;
+}
+
+export interface CycleFlexibleRecoveries {
+  lock_reason: string;
+  pay_month: string;
+  rows: FlexibleLoanRecovery[];
+}
+
+/** Recording a flexible loan: who, how much, when given. */
+export interface FlexibleLoanCreateRequest {
+  employee_code: string;
+  loan_type: string | null;
+  principal_amount: string;
+  disbursement_date: string;
+  notes: string;
 }
 
 export interface EmployeeLoanDetail extends EmployeeLoan {

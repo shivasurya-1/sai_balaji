@@ -1953,6 +1953,8 @@ class HireActionDocumentSerializer(serializers.ModelSerializer):
         extra_kwargs = {'file': {'write_only': True}, 'entry_ref': {'required': False, 'allow_blank': True}}
 
     def get_document_type_display(self, obj):
+        if obj.document_type == HireActionDocument.TYPE_FAMILY_AADHAAR:
+            return HireActionDocument.FAMILY_AADHAAR_LABEL
         from core.cache_service import DocumentTypeConfigCacheService
         return DocumentTypeConfigCacheService.label_for(obj.document_type)
 

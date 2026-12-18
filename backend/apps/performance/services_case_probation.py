@@ -2,7 +2,9 @@
 Probation reviews: the daily rule that opens a probation review a week before a probation ends and alerts Admin (decision of
 3 Dec 2026: Admin is alerted, Admin decides), plus the probation pipeline Admin sees on the Reviews page.
 
-Nobody is ever confirmed automatically: an undecided probation stays as it is and shows as overdue to Admin.
+Sai Balaji (17 Dec 2026): confirmation is automatic the day after probation ends (hrms.services_probation_confirm), so a
+review is only for extending probation or not confirming before that day. Only people who joined on or after
+ReviewSettings.probation_reviews_from are reviewed.
 """
 from __future__ import annotations
 
@@ -36,10 +38,16 @@ def review_admins() -> list:
     return list(User.objects.filter(is_active=True).filter(Q(is_superuser=True) | Q(pk__in=holder_ids)).distinct())
 
 
+def reviews_from() -> date:
+    """The earliest joining date that gets a probation review."""
+    from apps.performance.models_cycles import ReviewSettings
+    return ReviewSettings.current().probation_reviews_from
+
+
 def _on_probation():
     from apps.accounts.models import User
     return User.objects.filter(is_active=True, employment_status=User.EMPLOYMENT_STATUS_PROBATION,
-                               date_of_joining__isnull=False).exclude(employee_id='')
+                               date_of_joining__gte=reviews_from()).exclude(employee_id='')
 
 
 def extensions_of(employee) -> int:
@@ -54,6 +62,10 @@ def open_probation_case(employee, *, actor=None, reason: str = '') -> ReviewCase
     end = current_probation_end(employee)
     if end is None:
         raise CaseError(f'{employee.full_name} has no joining date, so the probation end is unknown.')
+    start = reviews_from()
+    if employee.date_of_joining is None or employee.date_of_joining < start:
+        raise CaseError(f'{employee.full_name} joined before {start:%d %b %Y}. Probation reviews are only for people who joined on or '
+                        'after that date (Settings > Reviews).')
     count = extensions_of(employee)
     title = f'Probation review — {employee.full_name}' + (f' (after extension {count})' if count else '')
     # Due on the probation end; if that has already passed, due today (never a deadline in the past).

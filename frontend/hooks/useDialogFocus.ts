@@ -3,7 +3,7 @@
 // Keyboard behaviour every dialog needs: focus moves into it when it opens, Tab stays inside it, Esc closes it, and focus goes
 // back to whatever opened it when it closes.
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -11,6 +11,10 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
 const openDialogs: HTMLElement[] = [];
 
 export function useDialogFocus(dialogRef: RefObject<HTMLElement | null>, onEscape: (() => void) | null): void {
+  // The latest handler, not the one from when the dialog opened: a dialog that is saving must stop closing on Esc.
+  const onEscapeRef = useRef(onEscape);
+  useLayoutEffect(() => { onEscapeRef.current = onEscape; });
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -25,9 +29,9 @@ export function useDialogFocus(dialogRef: RefObject<HTMLElement | null>, onEscap
 
     function onKeyDown(event: KeyboardEvent) {
       if (openDialogs[openDialogs.length - 1] !== dialog) return;
-      if (event.key === "Escape" && onEscape) {
+      if (event.key === "Escape" && onEscapeRef.current) {
         event.stopPropagation();
-        onEscape();
+        onEscapeRef.current();
         return;
       }
       if (event.key !== "Tab" || !dialog) return;

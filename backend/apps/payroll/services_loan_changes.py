@@ -89,6 +89,8 @@ def change_instalment(row: LoanEmiSchedule, amount: Decimal, *, reason: str = ''
     """Deduct `amount` for this month instead (0: the employee does not pay this month). What is short or extra moves to the
     end of the schedule; `from_now_on` makes it the agreed monthly amount for every month after it too."""
     loan = _lock_active(row.loan_id)
+    if loan.is_flexible:
+        raise LoanRequestError('This loan has no monthly plan. Enter what is recovered in the payroll run instead.')
     row = LoanEmiSchedule.objects.select_for_update(of=('self',)).select_related('deducted_in_cycle').get(pk=row.pk)
     cycle = row.deducted_in_cycle
     if row.status not in (PENDING, SKIPPED):

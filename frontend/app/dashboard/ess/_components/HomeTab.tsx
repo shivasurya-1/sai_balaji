@@ -36,6 +36,7 @@ import { currentFinancialYearStart } from "@/app/dashboard/my-payslip/_component
 import { tr } from "@/lib/i18n/tr";
 import { FEATURES } from "@/lib/features";
 import type { PayslipAccess } from "@/types/payslipRequests";
+import { useModules } from "@/hooks/useModules";
 
 interface ApiPayslip {
   cycle?:      string;   // these three only when employees get full payslips
@@ -86,7 +87,8 @@ export default function HomeTab({ onNavigate, status, isReadOnly = false }: Prop
   const { data: payrollSettings } = useFetch<PayrollSettings>(API.payroll.settings);
 
   const { data: leaveRaw }      = useFetch<PaginatedResponse<LeaveRequest>>(`${API.leave.requests}?page_size=100`);
-  const { data: expenseRaw }    = useFetch<PaginatedResponse<Expense>>(`${API.expenses.list}?page_size=100`);
+  const { isConfirmedOn: isModuleConfirmedOn } = useModules();   // Settings > Modules: no call to a switched-off module
+  const { data: expenseRaw }    = useFetch<PaginatedResponse<Expense>>(isModuleConfirmedOn("expenses") ? `${API.expenses.list}?page_size=100` : null);
   const { data: correctionRaw } = useFetch<PaginatedResponse<MyCorrectionRequest>>(`${API.attendance.myCorrections}?page_size=100`);
   const { data: wfhRaw }        = useFetch<PaginatedResponse<WorkFromHomeRequest>>(`${API.workFromHome.requests}?page_size=100`);
 
@@ -162,7 +164,9 @@ export default function HomeTab({ onNavigate, status, isReadOnly = false }: Prop
   ];
 
   const secondaryActions = [
-    { icon: "ti-wallet",         title: tr("Claim an expense"),   sub: tr("Submit a work expense for approval"),          onClick: () => onNavigate("expenses") },
+    ...(isModuleConfirmedOn("expenses")
+      ? [{ icon: "ti-wallet", title: tr("Claim an expense"), sub: tr("Submit a work expense for approval"), onClick: () => onNavigate("expenses") }]
+      : []),
     { icon: "ti-file-text",      title: tr("Complete appraisal"), sub: tr("Self-review, outcome and development plan"),   onClick: () => onNavigate("appraisals") },
     { icon: "ti-shield-check",   title: tr("Read policies"),      sub: tr("Company guidance and assigned assets"),        onClick: () => onNavigate("assets") },
   ];

@@ -29,7 +29,9 @@ from apps.accounts.services_employee_id import fits_joining_date, issue_employee
 from apps.accounts.services_placement import assign_position
 from apps.accounts.services_access_guards import assignment_refusal
 from apps.accounts.services_approver_assignment import FIELD_KINDS, AssignmentError, set_leave_l1_override, validate_assignments
+from apps.accounts.services_family_identity import attach_draft_files, clean_identity, draft_family_problems
 from apps.accounts.services_hire_duplicates import blocking_message, check_hire_duplicates
+from apps.accounts.services_joining_promises import create_from_draft, draft_promise_problems
 from apps.accounts.services_work_location import work_location_for_branch
 from apps.accounts.views_pincode import fill_state_and_district
 from apps.attendance.services_face_policy import hire_summary
@@ -121,6 +123,9 @@ def _missing_hire_requirements(action, draft):
         if total > 100:
             missing.append(f'nominee shares for {scheme} exceed 100% ({total:g}%) — adjust before hiring')
 
+    missing += draft_family_problems(action, draft)
+    missing += draft_promise_problems(draft)
+
     # Education & Experience: what Settings → Onboarding fields demands (the
     # "at least one qualification" switch and per-field Required toggles),
     # checked only on rows HR actually started.
@@ -135,39 +140,53 @@ def _missing_hire_requirements(action, draft):
     # this wizard writes the model directly, bypassing that serializer, so
     # the same rule is re-checked here.
     missing += missing_hire_ctc(draft, action.employment_type)
-    annual_ctc = draft.get('annual_ctc')
-    if annual_ctc not in (None, ''):
-        try:
-            if float(annual_ctc) <= 0:
-                missing.append('a positive Annual fixed CTC (or leave it blank)')
-        except (TypeError, ValueError):
-            missing.append('a valid Annual fixed CTC (or leave it blank)')
+    if hire_annual_ctc(draft) is _INVALID_CTC:
+        missing.append('a positive Monthly CTC (or leave it blank)')
 
     return missing
+
+
+_INVALID_CTC = object()
+
+
+def hire_annual_ctc(draft):
+    """The CTC the hire wizard collected, as an annual Decimal (stored as monthly x 12): None when left blank,
+    _INVALID_CTC when it is not a positive number. The wizard sends monthly_ctc; older drafts only hold annual_ctc."""
+    from decimal import Decimal, InvalidOperation
+    monthly, annual = draft.get('monthly_ctc'), draft.get('annual_ctc')
+    raw, factor = (monthly, 12) if monthly not in (None, '') else (annual, 1)
+    if raw in (None, ''):
+        return None
+    try:
+        value = Decimal(str(raw)) * factor
+    except (InvalidOperation, ValueError, TypeError):
+        return _INVALID_CTC
+    return value.quantize(Decimal('0.01')) if value.is_finite() and value > 0 else _INVALID_CTC
 
 
 def _assign_salary_and_tax(user, draft, actor):
     """Best-effort — a hire wizard that never reached Basic pay (e.g. a
     minimal draft completed early) still produces a valid employee; CTC/tax
-    regime are exactly the kind of thing HR can assign afterwards from the
-    employee's own Salary tab, same as today."""
-    annual_ctc = draft.get('annual_ctc')
-    if annual_ctc and float(annual_ctc) > 0:
-        from decimal import Decimal
+    regime are exactly the kind of thing HR can assign afterwards from
+    Salary Setup. The salary record carries the same choices Salary Setup
+    saves: monthly CTC (stored x 12), structure, PF applicable / PF on full
+    Basic (pf_mode) and ESI (esi_mode)."""
+    annual_ctc = hire_annual_ctc(draft)
+    if annual_ctc is not None and annual_ctc is not _INVALID_CTC:
         from apps.payroll.models import EmployeeSalaryConfig, SalaryStructure
         structure = None
         if draft.get('salary_structure'):
             structure = SalaryStructure.objects.filter(pk=draft['salary_structure']).first()
+        if structure is None:
+            # Same default Salary Setup assigns: the designation's structure, else the branch's, else the company default.
+            from apps.payroll.views.employee_salary import _resolve_structure_for_employee
+            structure_id = _resolve_structure_for_employee(user)
+            structure = SalaryStructure.objects.filter(pk=structure_id).first() if structure_id else None
+        pf_mode = draft.get('pf_mode') if draft.get('pf_mode') in EmployeeSalaryConfig.PF_MODES else EmployeeSalaryConfig.PF_MODE_BRANCH
+        esi_mode = draft.get('esi_mode') if draft.get('esi_mode') in EmployeeSalaryConfig.ESI_MODES else EmployeeSalaryConfig.ESI_MODE_STATE
+        # annual_ctc is a Decimal (never the draft's raw JSON str): notifications.signals formats it with ':,.0f'.
         EmployeeSalaryConfig.objects.create(
-            # draft_data is raw JSON — annual_ctc arrives as a plain str, not
-            # a Decimal. Passed through unconverted, the in-memory instance's
-            # annual_ctc is still that str the moment post_save fires (before
-            # any DB round trip normalizes it), which crashes
-            # notifications.signals._on_salary_config_created's ':,.0f'
-            # format spec ("Unknown format code 'f' for object of type
-            # 'str'") — a 500 on every hire wizard completion that has an
-            # Annual CTC set. Cast here, matching the float() check just above.
-            employee=user, annual_ctc=Decimal(str(annual_ctc)), salary_structure=structure,
+            employee=user, annual_ctc=annual_ctc, salary_structure=structure, pf_mode=pf_mode, esi_mode=esi_mode,
             effective_from=user.date_of_joining, reason=EmployeeSalaryConfig.REASON_OTHER,
             reason_note='Set at hire',
         )
@@ -222,7 +241,7 @@ def _copy_hire_action_documents(user, action, reviewer=None):
     action.documents.all().delete()
 
 
-def _apply_wizard_records(user, draft):
+def _apply_wizard_records(user, draft, action=None):
     """Everything the wizard's Personal identity/Statutory & accounts/Family &
     nomination/Education & experience/Assets steps collected into draft_data,
     applied to real rows now that a real employee exists to attach them to."""
@@ -252,9 +271,11 @@ def _apply_wizard_records(user, draft):
             employee=user, name=entry['name'].strip(), relationship=entry.get('relationship') or 'child',
             date_of_birth=entry.get('date_of_birth') or None, gender=entry.get('gender') or '',
             blood_group=entry.get('blood_group') or '', is_dependent=str(entry.get('is_dependent')).lower() == 'true',
-            order=i,
+            order=i, **clean_identity(entry, entry['name'].strip()),
         )
         family_id_map[entry.get('id')] = member
+    if action is not None:
+        attach_draft_files(action, family_id_map)   # before _copy_hire_action_documents, which turns the rest into employee documents
 
     for i, entry in enumerate(draft.get('nominee_entries') or []):
         member = family_id_map.get(entry.get('family_member'))
@@ -346,7 +367,9 @@ class HireActionCompleteView(APIView):
                 data={'missing_fields': missing},
             )
 
-        message, field_errors = blocking_message(check_hire_duplicates(email, str(draft.get('phone') or ''), exclude_action=action))
+        message, field_errors = blocking_message(check_hire_duplicates(
+            email, str(draft.get('phone') or ''), exclude_action=action, viewer=request.user,
+        ))
         if message:
             return error(message, data=field_errors)
 
@@ -439,8 +462,9 @@ class HireActionCompleteView(APIView):
                 assign_weekly_off(action.reserved_employee_id, policy, action.effective_from, actor=request.user)
 
             _assign_salary_and_tax(user, draft, request.user)
-            _apply_wizard_records(user, draft)
+            _apply_wizard_records(user, draft, action)
             _copy_hire_action_documents(user, action, reviewer=request.user)
+            create_from_draft(user, draft, recorded_by=request.user)
 
             # Assessments are opt-in per hire (assigned manually, e.g. from
             # the Assessments admin page), not auto-assigned here — this used

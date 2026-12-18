@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useT } from "@/hooks/useI18n";
 import { useApprovalRules } from "@/hooks/useApprovalRules";
+import ApprovalGroupsSection from "./_components/ApprovalGroupsSection";
 import ApprovalRulesList from "./_components/ApprovalRulesList";
 import { BRAND, summarise, tint } from "./_components/approvalFlowView";
 
@@ -17,7 +18,7 @@ export default function ApprovalRulesPage() {
       <div className="page-header">
         <div>
           <div className="page-title">{t("Approval Rules")}</div>
-          <div className="page-sub">{t("Who approves each workflow, for everyone. Individual employees can have their own override on their profile.")}</div>
+          <div className="page-sub">{t("Who approves each workflow: company-wide, then per group of employees below. Individual employees can have their own override on their profile.")}</div>
         </div>
         <div className="page-actions">
           <Link href="/dashboard/settings/audit?module=settings" className="btn btn-ghost"><i className="ti ti-history" /> {t("Change history")}</Link>
@@ -53,6 +54,7 @@ export default function ApprovalRulesPage() {
             rules={rules} loading={loading} editing={approval.editing} applyAll={approval.applyAll} saving={approval.saving} apiError={approval.apiError}
             onEdit={approval.openEdit} onClose={approval.closeEdit} onApplyAll={approval.setApplyAll} onChoice={approval.setChoice} onSave={approval.save}
           />
+          <ApprovalGroupsSection />
         </>
       )}
     </div>

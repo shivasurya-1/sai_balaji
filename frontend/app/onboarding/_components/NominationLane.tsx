@@ -6,7 +6,8 @@
 
 import { useT } from "@/hooks/useI18n";
 import { tr } from "@/lib/i18n/tr";
-import { RELATIONSHIP_LABELS, type FamilyEntry, type NomineeEntry } from "./familyNominationTypes";
+import NomineeIdentity from "./NomineeIdentity";
+import { RELATIONSHIP_LABELS, type FamilyEntry, type FamilyFiles, type NomineeEntry } from "./familyNominationTypes";
 import { equalShares, isMinor, remainingFor, schemeState, type SchemeState } from "./nominationRules";
 
 interface Props {
@@ -23,6 +24,9 @@ interface Props {
   onBlocked?: () => void;
   onField: (id: string, field: keyof NomineeEntry, value: string) => void;
   onRemove: (id: string) => void;
+  files?: FamilyFiles;
+  /** Changes the family member behind a nominee (contact number and Aadhaar live there). */
+  onMemberField: (id: string, field: keyof FamilyEntry, value: string) => void;
 }
 
 const BAR_COLOUR: Record<SchemeState, string> = {
@@ -41,7 +45,7 @@ function memberLabel(member: FamilyEntry): string {
   return member.relationship ? `${name} (${tr(RELATIONSHIP_LABELS[member.relationship] ?? member.relationship)})` : name;
 }
 
-export default function NominationLane({ scheme, nominees, allNominees, total, members, canAdd, onAdd, onBlocked, onField, onRemove }: Props) {
+export default function NominationLane({ scheme, nominees, allNominees, total, members, canAdd, onAdd, onBlocked, onField, onRemove, files, onMemberField }: Props) {
   const t = useT();
   const state = schemeState(total, nominees.length);
   const shares = equalShares(nominees.length);
@@ -80,6 +84,7 @@ export default function NominationLane({ scheme, nominees, allNominees, total, m
                 <i className="ti ti-trash" aria-hidden="true" />
               </button>
             </div>
+            {picked && <NomineeIdentity key={picked.id} member={picked} files={files} onChange={(field, value) => onMemberField(picked.id, field, value)} />}
             {picked && isMinor(picked.date_of_birth) && (
               <div role="note" style={{ fontSize: 11.5, color: "var(--warn, #b45309)", marginTop: 4 }}>
                 {t("{name} is under 18. Check whether a guardian must be named for a minor nominee.", { name: picked.name.trim() || t("This person") })}

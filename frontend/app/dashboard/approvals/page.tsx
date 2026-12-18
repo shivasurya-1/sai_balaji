@@ -16,6 +16,7 @@ import { approvalSectionsFor, sectionFromLink, type ApprovalSectionKey } from "@
 import { parseApprovalsLink } from "@/lib/approvalLink";
 import { useT } from "@/hooks/useI18n";
 import { FEATURES } from "@/lib/features";
+import { useModules } from "@/hooks/useModules";
 
 type Section = ApprovalSectionKey;
 
@@ -46,7 +47,8 @@ export default function ApprovalsPage() {
   // fallback is found by; timesheet.approve is the explicit grant). The server lists only the sheets this person may decide.
   const holdsTimesheetApprove = useAnyPermission("timesheet.approve", "leave.approve");
   // Sai Balaji: no timesheet approvals while timesheets are switched off (lib/features.ts).
-  const canApproveTimesheets = FEATURES.timesheets && (user?.can_manage_team === true || user?.is_superuser === true || holdsTimesheetApprove);
+  const { isConfirmedOn: isModuleConfirmedOn } = useModules();   // and while switched off in Settings > Modules
+  const canApproveTimesheets = FEATURES.timesheets && isModuleConfirmedOn("timesheets") && (user?.can_manage_team === true || user?.is_superuser === true || holdsTimesheetApprove);
 
   // Documents: Branch Admin, Admin and SuperAdmin approve in turn (the server lists only what waits for this person's level).
   const holdsDocumentApproval = useAnyPermission("documents.verify_branch", "documents.verify_admin");

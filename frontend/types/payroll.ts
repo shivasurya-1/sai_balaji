@@ -6,10 +6,12 @@ export interface PayrollSettings {
   cycle_start_day: number;
   cycle_end_day: number;
   pay_day: number;
-  approval_levels: "L1" | "L1_L2";
+  approval_levels: "HR" | "L1" | "L1_L2";
   employee_query_window_hours: number;
   default_working_days_per_month: number;
   pay_day_basis: PayDayBasis;
+  /** Back-to-back periods: days before the pay month's 1st that its period starts (null = start/end day fields). */
+  period_lead_days: number | null;
   statutory_on_earned_pay: boolean;
   deduct_income_tax: boolean;
   pf_default_rate: string;
@@ -190,6 +192,9 @@ export interface EmployeeSalaryConfig {
   earnings_override: Record<string, number>;
   /** The employee's own tax-regime election (read-only here). */
   employee_tax_regime: "old" | "new" | "";
+  pf_mode: "branch" | "capped" | "employee_actual" | "both_actual" | "not_applicable";
+  esi_mode: "state" | "not_applicable";
+  performance_hold: boolean;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -274,10 +279,15 @@ export interface EmployeePayslip {
   hra: string;
   special_allowance: string;
   other_earnings: Record<string, number>;
+  /** Named deductions besides the statutory ones (loan recovery, performance hold, rounding off). */
+  other_deductions?: Record<string, number>;
   reimbursements: string;
   bonus: string;
   bonus_breakdown: BonusEntry[];
   gross_earnings: string;
+  income_tax?: string;
+  adjustments_earning?: string;
+  adjustments_deduction?: string;
   total_working_days: number;
   lop_days: string;
   lop_deduction: string;

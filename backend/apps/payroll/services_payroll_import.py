@@ -41,13 +41,13 @@ _EDITABLE_CYCLE_STATUSES = (
 
 def build_salary_import_template() -> bytes:
     headers = [
-        'Employee Code *', 'Annual CTC *', 'Effective From (YYYY-MM-DD) *',
+        'Employee Code *', 'Monthly CTC *', 'Effective From (YYYY-MM-DD) *',
         'Salary Structure', 'PF Mode', 'ESI Mode', 'Reason', 'Note',
     ]
-    sample = [['EMP001', 600000, date.today().isoformat(), '', 'branch', 'state', 'initial', 'Bulk import']]
+    sample = [['EMP001', 50000, date.today().isoformat(), '', 'branch', 'state', 'initial', 'Bulk import']]
     instructions = [
         ('Employee Code *', 'Exact active employee code in the system (e.g. SB001).'),
-        ('Annual CTC *', 'Annual CTC in rupees, greater than 0 (e.g. 600000).'),
+        ('Monthly CTC *', 'Monthly CTC in rupees, greater than 0 (e.g. 50000). Stored as monthly x 12. A file with an Annual CTC column instead is still read.'),
         ('Effective From *', 'Date in YYYY-MM-DD format (e.g. 2026-04-01).'),
         ('Salary Structure', 'Optional active structure name. Blank auto-assigns branch/company default.'),
         ('PF Mode', 'Optional: branch (default), capped, employee_actual, both_actual, or not_applicable.'),
@@ -85,7 +85,12 @@ def parse_salary_import_rows(uploaded_file, *, user) -> dict:
                 raise ValueError(f'Duplicate Employee Code "{code}" in the same file.')
             seen_codes.add(code.upper())
 
-            annual_ctc = _parse_decimal(row.get('annual ctc'), 'Annual CTC', required=True, allow_zero=False)
+            # Salary is entered as a MONTHLY CTC; files made from the older template carry an Annual CTC column instead.
+            if str(row.get('monthly ctc') or '').strip():
+                monthly = _parse_decimal(row.get('monthly ctc'), 'Monthly CTC', required=True, allow_zero=False)
+                annual_ctc = (monthly * 12).quantize(_TWO_DP)
+            else:
+                annual_ctc = _parse_decimal(row.get('annual ctc'), 'Monthly CTC', required=True, allow_zero=False)
             eff_date = _parse_date(row.get('effective from'), 'Effective From')
             struct_name = str(row.get('salary structure') or '').strip()
             structure = None
@@ -116,7 +121,8 @@ def parse_salary_import_rows(uploaded_file, *, user) -> dict:
             })
             preview.append({
                 'row': row_num, 'employee_code': emp.employee_id, 'employee_name': emp.full_name,
-                'annual_ctc': str(annual_ctc), 'effective_from': eff_date.isoformat(),
+                'annual_ctc': str(annual_ctc), 'monthly_ctc': str((annual_ctc / 12).quantize(_TWO_DP)),
+                'effective_from': eff_date.isoformat(),
                 'structure': structure.name if structure else 'Default', 'pf_mode': pf_mode, 'esi_mode': esi_mode,
             })
         except ValueError as exc:

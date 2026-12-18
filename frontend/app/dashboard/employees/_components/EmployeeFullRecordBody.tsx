@@ -12,12 +12,15 @@ import { API } from "@/lib/api/endpoints";
 import { useFetch } from "@/hooks/useFetch";
 import { usePermission } from "@/hooks/usePermission";
 import { formatDate, formatDateSlash } from "@/lib/formatDate";
+import { rupees } from "@/lib/salaryFields";
+import { pfModeLabel } from "@/lib/pfChoice";
 import { directoryStatusLabel, fullName, reportingManagerDisplay, type Employee } from "../_data";
 import type { EmployeeSalaryConfig } from "@/types/payroll";
 import { SectionCard, Row, ageYears, titleCase, STATUS_CHIP } from "./EmployeeDrawerParts";
 import EmployeeDrawerLeaveCard from "./EmployeeDrawerLeaveCard";
 import EmployeeDrawerActions from "./EmployeeDrawerActions";
 import ApprovalAssignmentsSection from "./ApprovalAssignmentsSection";
+import PunchLocationsSection from "./PunchLocationsSection";
 import type { PersonnelActionRequest } from "@/types/personnelAction";
 import EmployeeDrawerAuditTrail, { type AuditTrailRow } from "./EmployeeDrawerAuditTrail";
 import WorkStatusPanel from "@/components/work-status/WorkStatusPanel";
@@ -230,9 +233,6 @@ export default function EmployeeFullRecordBody({ employee, mode = "admin" }: Pro
   // Show the account number masked until it is explicitly revealed (the card is titled "Masked").
   const accountValue = revealed?.account_number || p?.account_number_masked;
   const ifscValue     = revealed?.ifsc_code     || p?.ifsc_code_masked;
-  const payScale = detail?.position_grade
-    ? `${detail.position_grade} / ${String(salaryHistory?.length ?? 1).padStart(2, "0")}`
-    : undefined;
 
   return (
     <div className="emp-record">
@@ -269,6 +269,7 @@ export default function EmployeeFullRecordBody({ employee, mode = "admin" }: Pro
         </SectionCard>
 
         {canViewApprovers && employee.code && <ApprovalAssignmentsSection employeeCode={employee.code} />}
+        {isAdmin && canViewApprovers && employee.uuid && <PunchLocationsSection employeeUuid={employee.uuid} />}
 
         <SectionCard title={t("Contact & Address")}>
           <Row label={t("Work email")} value={employee.email} />
@@ -289,12 +290,12 @@ export default function EmployeeFullRecordBody({ employee, mode = "admin" }: Pro
             <Row label={t("Visibility")} value={t("Permission required")} />
           ) : currentSalary ? (
             <>
-              <Row label={t("Annual fixed CTC")} value={`₹${Number(currentSalary.annual_ctc).toLocaleString("en-IN")}`} />
-              <Row label={t("Pay scale")} value={payScale} />
+              <Row label={t("Monthly CTC")} value={`${rupees(Number(currentSalary.annual_ctc) / 12)} (${t("annual")} ${rupees(currentSalary.annual_ctc)})`} />
+              <Row label={t("PF")} value={t(pfModeLabel(currentSalary.pf_mode))} />
               <Row label={t("Valid from")} value={t("{date} → 31/12/9999", { date: formatDateSlash(currentSalary.effective_from) })} />
             </>
           ) : (
-            <Row label={t("Annual fixed CTC")} value={t("No CTC on file yet.")} />
+            <Row label={t("Monthly CTC")} value={t("No CTC on file yet.")} />
           )}
         </SectionCard>
 

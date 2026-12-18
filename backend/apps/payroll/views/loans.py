@@ -71,12 +71,15 @@ class LoanListCreateView(APIView):
             )
         except LoanRequestError as exc:
             return error(str(exc))
-        _audit(request, 'loan_created', loan, {'principal': str(loan.principal_amount), 'tenure_months': loan.tenure_months,
+        _audit(request, 'loan_created', loan, {'principal': str(loan.principal_amount), 'repayment_mode': loan.repayment_mode,
+                                                'tenure_months': loan.tenure_months,
                                                 'interest_type': loan.interest_type, 'interest_rate': str(loan.interest_rate)})
         logger.info('Loan %s recorded by %s', loan.id, request.user.pk)
         first = loan.emi_schedule.order_by('installment_number').first()
+        recovery = (f'{rupees(first.emi_amount)} a month is deducted from {first.due_date:%d %b %Y}.' if first
+                    else 'It is recovered from your salary as agreed with management.')
         _notify(employee, 'Loan recorded', f'{rupees(loan.principal_amount)} given on {loan.disbursement_date:%d %b %Y}. '
-                f'{rupees(first.emi_amount)} a month is deducted from {first.due_date:%d %b %Y}. See Payslips for the balance.', str(loan.id))
+                f'{recovery} See Payslips for the balance.', str(loan.id))
         return success('Loan recorded.', EmployeeLoanDetailSerializer(loan).data, http_status=201)
 
 

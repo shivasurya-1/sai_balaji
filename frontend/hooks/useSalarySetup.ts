@@ -15,7 +15,8 @@ const SEARCH_DELAY_MS = 300;
 
 export interface SalarySavePayload {
   employee: string;
-  annual_ctc: string;
+  /** Monthly CTC; the server stores it as annual (x 12). */
+  monthly_ctc: string;
   effective_from: string;
   salary_structure: string | null;
   pf_mode: PfMode;

@@ -2,7 +2,7 @@ from django.urls import path
 
 from apps.platform_core import (
     views, views_attachments, views_events_notifications, views_import_export, views_list_views,
-    views_meta, views_privacy, views_rules, views_scheduler, views_workflow,
+    views_meta, views_modules, views_privacy, views_rules, views_scheduler, views_workflow,
 )
 
 urlpatterns = [
@@ -65,6 +65,8 @@ urlpatterns = [
     path('feature-flags/', views.FeatureFlagListCreateView.as_view(), name='platform-feature-flag-list'),
     path('feature-flags/<int:pk>/', views.FeatureFlagDetailView.as_view(), name='platform-feature-flag-detail'),
     path('feature-flag-overrides/', views.FeatureFlagOverrideListCreateView.as_view(), name='platform-feature-flag-override-list'),
+    path('modules/', views_modules.ModuleListView.as_view(), name='platform-module-list'),
+    path('modules/<str:code>/', views_modules.ModuleSwitchView.as_view(), name='platform-module-switch'),
     path('module-toggles/', views.ModuleToggleListCreateView.as_view(), name='platform-module-toggle-list'),
     path('module-toggles/<int:pk>/', views.ModuleToggleDetailView.as_view(), name='platform-module-toggle-detail'),
 

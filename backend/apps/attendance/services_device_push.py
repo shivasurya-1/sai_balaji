@@ -21,6 +21,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.attendance.models_device import DevicePunchLog
+from apps.attendance.services_device_locations import location_match
 
 
 class DevicePushResult:
@@ -59,24 +60,9 @@ def _in_signed_off_pay_period(employee, punch_date) -> bool:
 
 
 def device_serves(employee, device, on_date) -> bool:
-    """A project-site device serves the workers assigned to that project on `on_date` (unskilled labour at the site); any
-    other device serves the employees of its own branch (skilled staff at the branch office)."""
-    if device.project_id is not None:
-        from apps.hrms.services_project_sites import current_project
-        project = current_project(employee, on_date)
-        return project is not None and project.pk == device.project_id
-    return _in_device_branch(employee, device)
-
-
-def _in_device_branch(employee, device) -> bool:
-    """A device only serves the employees of the branch it is assigned to. A device with no branch serves nobody."""
-    branch = device.branch
-    if branch is None:
-        return False
-    if employee.branch_fk_id is not None:
-        return employee.branch_fk_id == branch.pk
-    name = (employee.branch or '').strip().lower()
-    return bool(name) and name == (branch.branch_name or '').strip().lower()
+    """True when `device` is at one of the person's punch locations on `on_date`: their master branch, their current
+    project site, or an extra branch/site HR listed for them (services_device_locations)."""
+    return location_match(employee, device, on_date) is not None
 
 
 def _reject(device, row: dict, device_time, skew_seconds: int, *, internal: str, told: str) -> DevicePushResult:
@@ -115,7 +101,8 @@ def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:
     """`rows`: [{'device_punch_id', 'employee_code', 'punch_type', 'device_time'}, ...].
     Returns one DevicePushResult per row, in order.
 
-    A punch is accepted only for an ACTIVE employee of the device's own branch whose Employment Stage allows punching (not
+    A punch is accepted only for an ACTIVE employee for whom the device is a punch location (master branch, current
+    site, or a listed extra branch/site) and whose Employment Stage allows punching (not
     Pre-Joining, no joining date, or past an approved last working day: the same rule as a web punch)."""
     from apps.accounts.services_lifecycle_status import ACTION_PUNCH, STAGE_PRE_JOINING, STAGE_TERMINATED, blocked_stage
     from apps.attendance.models import AttendancePunch
@@ -139,7 +126,8 @@ def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:
             results.append(_reject(device, row, device_time, skew_seconds, internal='unknown_employee', told=REJECT_UNKNOWN_EMPLOYEE))
             continue
         punch_date = (timezone.localtime(device_time) if timezone.is_aware(device_time) else device_time).date()
-        if not device_serves(employee, device, punch_date):
+        match = location_match(employee, device, punch_date)
+        if match is None:
             if device.project_id is not None:
                 reason = 'not_assigned_to_project'
             else:
@@ -167,6 +155,7 @@ def push_punches(device, rows: list[dict]) -> list[DevicePushResult]:
             DevicePunchLog.objects.create(
                 device=device, device_punch_id=device_punch_id, employee_code_raw=row['employee_code'],
                 punch=punch, status='accepted', device_time=device_time, clock_skew_seconds=skew_seconds,
+                location_match=match,
             )
         try:
             from apps.attendance.services_attendance import AttendanceProcessorService

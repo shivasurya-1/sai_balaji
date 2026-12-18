@@ -47,7 +47,7 @@ export const PROBATION_PAGE_SIZE = 25;
 /** Probations ending within `days` days, or already ended without a decision (Admin only), optionally searched. */
 export function useProbationPipeline(days: number, page: number, search: string, isEnabled: boolean) {
   const query = `days=${days}&page=${page}&page_size=${PROBATION_PAGE_SIZE}&search=${encodeURIComponent(search.trim())}`;
-  return useFetch<Paged<ProbationRow>>(isEnabled ? `${API.reviews.probation}?${query}` : null);
+  return useFetch<Paged<ProbationRow> & { joined_from: string }>(isEnabled ? `${API.reviews.probation}?${query}` : null);
 }
 
 /** Admin: current CTC, reasons and positions for a pay change or promotion decision. */
@@ -56,8 +56,10 @@ export function usePayOptions(caseId: string, isEnabled: boolean) {
 }
 
 /** Admin: arrears (or recovery) a back-dated CTC would cause for months already paid. Nothing is saved. */
-export function useArrearsPreview(caseId: string, annualCtc: string, effectiveFrom: string) {
-  const amount = annualCtc.replace(/,/g, "").trim();
+export function useArrearsPreview(caseId: string, monthlyCtc: string, effectiveFrom: string) {
+  // Entered monthly; the arrears endpoint takes the annual figure (monthly x 12).
+  const monthly = Number(monthlyCtc.replace(/,/g, "").trim());
+  const amount = Number.isFinite(monthly) && monthly > 0 ? String(Math.round(monthly * 12 * 100) / 100) : "";
   const isReady = Number(amount) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom);
   const query = new URLSearchParams({ annual_ctc: amount, effective_from: effectiveFrom }).toString();
   return useFetch<ArrearsPreview>(isReady ? `${API.reviews.caseArrears(caseId)}?${query}` : null);

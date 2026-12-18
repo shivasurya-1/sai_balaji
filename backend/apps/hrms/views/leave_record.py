@@ -140,7 +140,11 @@ class LeaveRecordView(APIView):
             if clash:
                 return error(clash)
             lop_days = 0.0
-            if data['leave_type'] != LEAVE_LWP:
+            from apps.hrms.services_leave_rules import worker_leave_is_unpaid
+            worker_unpaid = data['leave_type'] != LEAVE_LWP and worker_leave_is_unpaid(target)
+            if worker_unpaid:
+                lop_days = float(total_days)   # Settings > Leave rules: a worker's leave is loss of pay in full
+            elif data['leave_type'] != LEAVE_LWP:
                 from apps.hrms.services_leave_rules import leave_year_for
                 record_year = leave_year_for(data['start_date'])
                 ensure_event_balance(target, data['leave_type'], record_year, data['start_date'])
@@ -157,7 +161,7 @@ class LeaveRecordView(APIView):
             leave = LeaveRequest.objects.create(
                 employee=target, leave_type=data['leave_type'], duration=data['duration'],
                 start_date=data['start_date'], end_date=data['end_date'], total_days=total_days,
-                lop_days=lop_days, reason=data['reason'], is_lwp=(data['leave_type'] == LEAVE_LWP),
+                lop_days=lop_days, reason=data['reason'], is_lwp=(data['leave_type'] == LEAVE_LWP or worker_unpaid),
                 status=REQ_APPROVED, l2_approver=request.user, l2_status=APPROVAL_APPROVED,
                 l2_remarks='Recorded by HR', l2_actioned_at=now,
             )

@@ -184,6 +184,10 @@ def send_timesheet_employee_reminders(self):
     is the record), so a retry after a partial failure, or two workers running at once, never reminds anyone twice.
     """
     from apps.attendance.services_timesheet_reminders import send_employee_reminders
+    from apps.platform_core.services_modules import is_on
+
+    if not is_on('timesheets'):   # Settings > Modules
+        return {'skipped': 'timesheets switched off'}
 
     try:
         return send_employee_reminders()
@@ -198,6 +202,10 @@ def send_timesheet_approver_reminders(self):
     Monday reminder to every approver who has submitted timesheets waiting. At most one per approver per day.
     """
     from apps.attendance.services_timesheet_reminders import send_approver_reminders
+    from apps.platform_core.services_modules import is_on
+
+    if not is_on('timesheets'):   # Settings > Modules
+        return {'skipped': 'timesheets switched off'}
 
     try:
         return send_approver_reminders()

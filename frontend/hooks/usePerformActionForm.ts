@@ -12,7 +12,7 @@ export interface PerformActionValues {
   reason: string;
   effectiveFrom: string;
   positionId: string;
-  annualCtc: string;
+  monthlyCtc: string;
   managerId: string;
   workLocation: string;
   moveUnitId: string;
@@ -25,7 +25,7 @@ type FieldSetters = { [K in keyof PerformActionValues as `set${Capitalize<string
 
 function blankFor(actionType: ActionType | "", effectiveFrom: string): PerformActionValues {
   return {
-    actionType, effectiveFrom, reason: "", positionId: "", annualCtc: "", managerId: "", workLocation: "", moveUnitId: "",
+    actionType, effectiveFrom, reason: "", positionId: "", monthlyCtc: "", managerId: "", workLocation: "", moveUnitId: "",
     separationType: "", lastWorkingDay: "", separationConfirmed: false,
   };
 }
@@ -45,7 +45,7 @@ export function usePerformActionForm(initialActionType?: ActionType) {
     setReason: value => update("reason", value),
     setEffectiveFrom: value => update("effectiveFrom", value),
     setPositionId: value => update("positionId", value),
-    setAnnualCtc: value => update("annualCtc", value),
+    setMonthlyCtc: value => update("monthlyCtc", value),
     setManagerId: value => update("managerId", value),
     setWorkLocation: value => update("workLocation", value),
     setMoveUnitId: value => update("moveUnitId", value),

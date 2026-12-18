@@ -18,7 +18,7 @@ interface BranchPayrollStatus {
 
 interface Props {
   onRunBranch:    (branchId: string, branchName: string) => void;
-  onResumeBranch: (cycleId: string, status: string, cycleStart?: string) => void;
+  onResumeBranch: (cycleId: string, status: string, payMonthDate?: string) => void;
 }
 
 const IN_PROGRESS_STATUSES = new Set([
@@ -209,7 +209,7 @@ export default function BranchStatusOverview({ onRunBranch, onResumeBranch }: Pr
                       ) : isInProgress && branch.cycle_id && branch.status ? (
                         <button
                           className="btn btn-outline btn-sm"
-                          onClick={() => onResumeBranch(branch.cycle_id!, branch.status!, branch.cycle_start ?? undefined)}
+                          onClick={() => onResumeBranch(branch.cycle_id!, branch.status!, branch.cycle_end ?? undefined)}
                         >
                           <i className="ti ti-player-play" /> {t("Resume")}
                         </button>

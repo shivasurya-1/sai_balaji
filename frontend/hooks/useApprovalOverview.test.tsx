@@ -6,6 +6,9 @@ let allowed: Set<string>;
 let requested: string[];
 
 vi.mock("@/hooks/usePermission", () => ({ usePermission: (code: string) => allowed.has(code) }));
+// Settings > Modules: the module list is its own request; here it answers "on" unless a test switches expenses off.
+let expensesOn = true;
+vi.mock("@/hooks/useModules", () => ({ useModules: () => ({ isConfirmedOn: (code: string) => code !== "expenses" || expensesOn }) }));
 vi.mock("@/hooks/useFetch", () => ({
   useFetch: (url: string | null) => {
     if (url) requested.push(url);
@@ -25,6 +28,7 @@ const corrections = () => requested.some(url => url.startsWith("/attendance/corr
 beforeEach(() => {
   requested = [];
   allowed = new Set();
+  expensesOn = true;
 });
 
 describe("useApprovalOverview corrections gate", () => {
@@ -55,5 +59,18 @@ describe("useApprovalOverview corrections gate", () => {
   it("only lists the workflows the person may approve", () => {
     allowed = new Set(["leave.approve"]);
     expect(run()).toBe("<span>leave</span>");
+  });
+});
+
+describe("useApprovalOverview and switched-off modules", () => {
+  it("never asks for expense claims while Expense claims is switched off", () => {
+    allowed = new Set(["expenses.approve", "leave.approve"]);
+    expensesOn = false;
+    expect(run()).not.toContain("expense");
+    expect(requested.some(url => url.includes("expense"))).toBe(false);
+    expensesOn = true;
+    requested = [];
+    run();
+    expect(requested.some(url => url.includes("expense"))).toBe(true);
   });
 });

@@ -7,6 +7,7 @@ expired or missing is answered with 401, which is what ends the session on the f
 """
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.db.utils import OperationalError
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
@@ -15,6 +16,32 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.factories import make_role, make_user
+from apps.accounts.throttles import TokenRefreshRateThrottle
+
+
+class RefreshLimitTests(TestCase):
+    """Everyone in an office shares one IP address, so one person's refreshes must not use up everybody's allowance."""
+
+    def _refresh(self, token: str) -> int:
+        client = APIClient()
+        client.cookies['sbhrms_refresh_token'] = token
+        return client.post(reverse('token-refresh'), {}, format='json').status_code
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.limit = patch.object(TokenRefreshRateThrottle, 'rate', '2/hour', create=True)
+
+    def test_each_person_has_their_own_allowance(self):
+        first, second = (make_user(f'office{number}@test.com', employee_id=f'EMP0090{number}') for number in (1, 2))
+        with self.limit:
+            answers = [self._refresh(str(RefreshToken.for_user(first))) for _ in range(3)]
+            self.assertEqual(answers, [200, 200, 429])
+            self.assertEqual(self._refresh(str(RefreshToken.for_user(second))), 200)
+
+    def test_made_up_tokens_are_counted_together_by_address(self):
+        with self.limit:
+            self.assertEqual([self._refresh(f'forged-{number}') for number in range(3)], [401, 401, 429])
 
 
 class TokenRefreshResilienceTests(TestCase):
@@ -27,14 +54,14 @@ class TokenRefreshResilienceTests(TestCase):
     def post(self, refresh: str | None = None):
         client = APIClient(raise_request_exception=False)
         if refresh is not None:
-            client.cookies['royal_refresh_token'] = refresh
+            client.cookies['sbhrms_refresh_token'] = refresh
         return client.post(self.url, {}, format='json')
 
     def test_a_good_refresh_token_is_accepted_and_rotated(self):
         response = self.post(self.refresh)
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertIn('royal_access_token', response.cookies)
-        self.assertIn('royal_refresh_token', response.cookies)
+        self.assertIn('sbhrms_access_token', response.cookies)
+        self.assertIn('sbhrms_refresh_token', response.cookies)
         self.assertEqual(BlacklistedToken.objects.count(), 1)
 
     def test_a_database_failure_is_a_503_not_a_401(self):
@@ -42,7 +69,7 @@ class TokenRefreshResilienceTests(TestCase):
             response = self.post(self.refresh)
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()['status'], 'error')
-        self.assertNotIn('royal_access_token', response.cookies)         # nothing half-issued
+        self.assertNotIn('sbhrms_access_token', response.cookies)         # nothing half-issued
 
     def test_the_same_refresh_token_works_once_the_database_is_back(self):
         with patch.object(RefreshToken, 'blacklist', side_effect=OperationalError('server closed the connection unexpectedly')):
@@ -50,7 +77,7 @@ class TokenRefreshResilienceTests(TestCase):
         self.assertEqual(BlacklistedToken.objects.count(), 0)            # the failed attempt consumed nothing
         recovered = self.post(self.refresh)                              # the frontend's next attempt
         self.assertEqual(recovered.status_code, 200, recovered.content)
-        self.assertIn('royal_access_token', recovered.cookies)
+        self.assertIn('sbhrms_access_token', recovered.cookies)
 
     def test_several_failures_in_a_row_still_leave_the_session_recoverable(self):
         with patch.object(RefreshToken, 'blacklist', side_effect=OperationalError('could not translate host name')):
