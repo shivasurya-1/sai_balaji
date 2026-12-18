@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pfChoiceFromMode, pfModeFromChoice } from "./pfChoice";
+import { pfChoiceFromMode, pfModeFromChoice, payslipHasPf } from "./pfChoice";
 
 describe("PF Yes/No questions", () => {
   it("PF DEBIT MAXIMUM = Yes means employee PF on the full Basic", () => {
@@ -17,3 +17,12 @@ describe("PF Yes/No questions", () => {
     expect(pfModeFromChoice({ applicable: true, fullBasic: true }, "both_actual")).toBe("both_actual");
   });
 });
+
+describe("payslipHasPf", () => {
+  it("puts a payslip with any PF share under With PF, and one with none under Without PF", () => {
+    expect(payslipHasPf({ pf_employee: "1690.00", pf_employer: "1690.00" })).toBe(true)
+    expect(payslipHasPf({ pf_employee: "0.00", pf_employer: "782" })).toBe(true)
+    expect(payslipHasPf({ pf_employee: "0.00", pf_employer: "0.00" })).toBe(false)
+    expect(payslipHasPf({})).toBe(false)
+  })
+})

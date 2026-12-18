@@ -6,6 +6,7 @@ import { useT } from "@/hooks/useI18n";
 import { API } from "@/lib/api/endpoints";
 import type { EmployeePayslip } from "@/types/payroll";
 import { payslipFigures } from "@/lib/payslipFigures";
+import { payslipHasPf } from "@/lib/pfChoice";
 import BackButton from "@/components/shared/BackButton";
 
 interface Props { cycleId: string; onNext: () => void; onBack: () => void; }
@@ -17,11 +18,15 @@ const fmt = (n: number | string) =>
 export default function CalculationStep({ cycleId, onNext, onBack }: Props) {
   const t = useT();
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [pfTab, setPfTab] = useState<"with" | "without">("with");
 
   const { data: payslipPage, loading, refetch } =
     useFetch<PagedResponse<EmployeePayslip>>(API.payroll.cyclePayslips(cycleId));
 
-  const payslips = payslipPage?.results ?? [];
+  const allPayslips = payslipPage?.results ?? [];
+  const withPf = allPayslips.filter(payslipHasPf);
+  const withoutPf = allPayslips.filter(p => !payslipHasPf(p));
+  const payslips = pfTab === "with" ? withPf : withoutPf;
 
   const totalGross = payslips.reduce((s, p) => s + Number(p.gross_earnings), 0);
   const totalDed   = payslips.reduce((s, p) => s + Number(p.total_deductions), 0);
@@ -30,6 +35,16 @@ export default function CalculationStep({ cycleId, onNext, onBack }: Props) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+
+      {/* With PF / Without PF: the totals below follow the chosen tab */}
+      <div className="tabs" role="tablist" aria-label={t("PF")}>
+        {([["with", t("With PF"), withPf.length], ["without", t("Without PF"), withoutPf.length]] as const).map(([key, label, count]) => (
+          <button key={key} type="button" role="tab" aria-selected={pfTab === key}
+            className={`tab${pfTab === key ? " active" : ""}`} onClick={() => { setPfTab(key); setExpanded(null); }}>
+            {label} ({loading ? "…" : count})
+          </button>
+        ))}
+      </div>
 
       {/* Summary bar */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 16 }}>
@@ -66,8 +81,10 @@ export default function CalculationStep({ cycleId, onNext, onBack }: Props) {
         ) : payslips.length === 0 ? (
           <div style={{ padding: "48px", textAlign: "center", color: "var(--on-variant)" }}>
             <i className="ti ti-file-off" style={{ fontSize: 36, display: "block", marginBottom: 12 }} />
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>{t("No payslips found")}</div>
-            <div style={{ fontSize: 13 }}>{t("Ensure employees have CTC configured and the cycle was processed in the previous step.")}</div>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>
+              {allPayslips.length > 0 ? (pfTab === "with" ? t("No employees with PF in this run") : t("No employees without PF in this run")) : t("No payslips found")}
+            </div>
+            {allPayslips.length === 0 && <div style={{ fontSize: 13 }}>{t("Ensure employees have CTC configured and the cycle was processed in the previous step.")}</div>}
           </div>
         ) : (
           <div>

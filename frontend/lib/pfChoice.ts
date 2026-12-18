@@ -35,3 +35,8 @@ export function pfModeLabel(mode: PfMode): string {
     default: return "PF up to ceiling";
   }
 }
+
+/** True when this month's payslip carries PF (employee or employer share): the "With PF" tab of the Calculation step. */
+export function payslipHasPf(payslip: { pf_employee?: string | number | null; pf_employer?: string | number | null }): boolean {
+  return Number(payslip.pf_employee ?? 0) > 0 || Number(payslip.pf_employer ?? 0) > 0;
+}
