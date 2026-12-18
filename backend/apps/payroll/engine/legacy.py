@@ -39,6 +39,7 @@ from apps.attendance.models import AttendanceRecord, AttendanceSettings, Attenda
 from apps.branch.models import Branch
 from apps.payroll.services_salary_structure import effective_components
 from apps.payroll.services_pay_periods import financial_year_start, pay_month
+from apps.payroll.engine.attendance_summary import attendance_summary
 
 logger = logging.getLogger(__name__)
 
@@ -849,28 +850,6 @@ def _run_payroll_processing(cycle: PayrollCycle, selected_employee_codes=None) -
         )
     }
 
-    # ── Load attendance LOP rules from settings ───────────────────────────
-    att_settings = (
-        AttendanceSettings.objects
-        .select_related('late_mark_rules')
-        .filter(is_active=True)
-        .first()
-    )
-    late_mark_rules = getattr(att_settings, 'late_mark_rules', None) if att_settings else None
-    late_per_lop = (
-        late_mark_rules.late_marks_per_lop
-        if late_mark_rules and late_mark_rules.late_marks_per_lop > 0
-        else 0
-    )
-    # Each late-mark LOP trigger counts as full day or half day per policy.
-    late_lop_unit = Decimal('0')
-    if late_per_lop:
-        late_lop_unit = (
-            Decimal('1')
-            if late_mark_rules.lop_deduction_unit == AttendanceLateMarkRules.LOP_UNIT_FULL_DAY
-            else Decimal('0.5')
-        )
-
     # ── Bulk fetch: ESI coverage earlier in the current contribution period ──
     period_start, _period_end = _esi_contribution_period(cycle.cycle_start)
     esi_covered_earlier_ids = set(
@@ -885,56 +864,12 @@ def _run_payroll_processing(cycle: PayrollCycle, selected_employee_codes=None) -
         .distinct()
     )
 
-    # ── Bulk fetch: daily attendance for LOP calculation ──────────────────
-    # Fetched once per employee (not re-queried) and kept as a raw
-    # (date, status) list per employee — join/leave-date proration below
-    # needs each employee's own record dates twice: once to find a mid-cycle
-    # leaver's last actual attendance date (their proxy "employed through"
-    # date, since no dedicated relieving-date field exists), and again to
-    # aggregate absent/half-day/late/working-days counts bounded to their
-    # own employed window within the cycle, not the full cycle every other
-    # employee uses.
-    _NON_WORKING = {AttendanceRecord.STATUS_WEEKLY_OFF, AttendanceRecord.STATUS_HOLIDAY}
-    records_by_emp: dict = defaultdict(list)
-    for rec in AttendanceRecord.objects.filter(
-        employee_id__in=employee_ids,
-        date__range=(cycle.cycle_start, cycle.cycle_end),
-    ).only('employee_id', 'status', 'date'):
-        records_by_emp[rec.employee_id].append((rec.date, rec.status))
-    leave_lop_by_emp = _approved_leave_lop_by_employee(employee_ids, cycle)
+    # ── Attendance → LOP per employee ─────────────────────────────────────
+    # Window (join/leave-date proration), absent / half-day / late-mark / unpaid-leave LOP and working-day counts, all in
+    # engine/attendance_summary.attendance_summary — the same function the run's Approval step shows HR, so the two can
+    # never disagree.
+    attendance_by_emp = attendance_summary(employees, cycle)
     emis_by_emp = due_emis_for_cycle(employee_ids, cycle)
-
-    # ── Join/leave-date proration ──────────────────────────────────────────
-    # Previously: a mid-cycle joiner's date_of_joining was never consulted at
-    # all — they were paid the full monthly amount regardless of how many
-    # days of the cycle they'd actually been employed for. A mid-cycle
-    # leaver was excluded entirely by _eligible_employees_qs's is_active
-    # filter (now widened above) and so got zero payslip for days they did
-    # work. Both are fixed here via the same mechanism: prorate every
-    # earning component by employed_days_in_cycle / total_days_in_cycle,
-    # and bound the LOP/working-days calculation to that same window.
-    window_by_emp, proration_factor_by_emp = _proration_windows(
-        employees, cycle, records_by_emp, _approved_last_working_days(employee_ids),
-    )
-
-    absent_count_by_emp:   dict = defaultdict(int)
-    half_day_count_by_emp: dict = defaultdict(int)
-    late_count_by_emp:     dict = defaultdict(int)
-    working_days_by_emp:   dict = defaultdict(int)
-
-    for employee in employees:
-        eff_start, eff_end = window_by_emp[employee.id]
-        for rec_date, rec_status in records_by_emp.get(employee.id, []):
-            if not (eff_start <= rec_date <= eff_end):
-                continue
-            if rec_status not in _NON_WORKING:
-                working_days_by_emp[employee.id] += 1
-            if rec_status == AttendanceRecord.STATUS_ABSENT:
-                absent_count_by_emp[employee.id] += 1
-            elif rec_status == AttendanceRecord.STATUS_HALF_DAY:
-                half_day_count_by_emp[employee.id] += 1
-            elif rec_status == AttendanceRecord.STATUS_LATE:
-                late_count_by_emp[employee.id] += 1
 
     # ── Per-distinct-structure / per-distinct-state caches ──────────────────
     # (was: structure.components.filter(...) and StatutoryConfig.objects.filter(...)
@@ -993,22 +928,9 @@ def _run_payroll_processing(cycle: PayrollCycle, selected_employee_codes=None) -
         statutory = _statutory_for(branch_obj.state) if branch_obj else None
         adjustments = adjustments_by_employee.get(employee.id, [])
 
-        absent_days  = Decimal(absent_count_by_emp.get(employee.id, 0))
-        half_days    = Decimal(half_day_count_by_emp.get(employee.id, 0))
-        late_count   = late_count_by_emp.get(employee.id, 0)
-        # Late marks → LOP per the configured policy threshold (0 if late-mark LOP is disabled)
-        late_lop     = (Decimal(late_count // late_per_lop) * late_lop_unit) if late_per_lop else Decimal('0')
-        emp_lop      = (
-            absent_days + (half_days * Decimal('0.5')) + late_lop
-            + leave_lop_by_emp.get(employee.id, Decimal('0'))
-        )
-        if use_calendar_days:
-            # Every day of the employee's own window in the period counts, weekly offs and holidays included.
-            eff_start, eff_end = window_by_emp[employee.id]
-            emp_working_days = max(0, (eff_end - eff_start).days + 1)
-        else:
-            # Use actual working days from attendance records; fall back to settings default if no records
-            emp_working_days = working_days_by_emp.get(employee.id) or default_working_days
+        attendance = attendance_by_emp[employee.id]
+        emp_lop = attendance.total_lop
+        emp_working_days = attendance.pay_days(use_calendar_days, default_working_days)
         tax_declaration = tax_declaration_by_employee.get(employee.id)
         profile = getattr(employee, 'profile', None)
         computed[employee.id] = _compute_employee_payslip(
@@ -1017,7 +939,7 @@ def _run_payroll_processing(cycle: PayrollCycle, selected_employee_codes=None) -
             total_working_days=emp_working_days,
             cycle_month=adj_month.month,
             esi_covered_earlier_this_period=employee.id in esi_covered_earlier_ids,
-            proration_factor=proration_factor_by_emp.get(employee.id, Decimal('1')),
+            proration_factor=attendance.proration_factor,
             is_metro=branch_obj.is_metro if branch_obj else False,
             tax_regime=tax_declaration.tax_regime if tax_declaration else EmployeeTaxDeclaration.REGIME_NEW,
             declared_investments=tax_declaration.declared_investments if tax_declaration else None,

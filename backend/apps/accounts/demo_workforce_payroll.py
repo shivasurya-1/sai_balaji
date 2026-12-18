@@ -12,7 +12,7 @@ from django.db import close_old_connections
 from rest_framework.test import APIClient
 
 from apps.accounts.demo_workforce_data import CYCLE_TAG
-from apps.payroll.models import EmployeePayslip, ManagerAttendanceApproval, PayrollCycle
+from apps.payroll.models import EmployeePayslip, ManagerAttendanceApproval, PayrollCycle, PayrollSettings
 
 DEMO_EMAIL_DOMAIN = '@example.com'
 
@@ -49,7 +49,12 @@ def _find_or_create_cycle(client, actor, branch, period, tag=CYCLE_TAG):
 def _approve_attendance(client, actor, cycle, can_act_as_any_manager):
     """L1: each manager row is approved by that manager (demo accounts only unless allowed), then HR L2."""
     if cycle.status != PayrollCycle.STATUS_ATTENDANCE_PENDING:
-        return   # "HR only" setting: attendance was taken as checked when HR created the run
+        return
+    settings_obj = PayrollSettings.objects.first()
+    if settings_obj and settings_obj.approval_levels == PayrollSettings.APPROVAL_HR:
+        # "HR only": no manager signs off; Admin / HR submits the run's attendance from its Approval step.
+        _call(client, actor, 'post', f'/api/payroll/cycles/{cycle.pk}/approve-attendance/', {'level': 'HR'})
+        return
     for row in ManagerAttendanceApproval.objects.filter(cycle=cycle, approved_at__isnull=True).select_related('manager'):
         if not (can_act_as_any_manager or row.manager.email.lower().endswith(DEMO_EMAIL_DOMAIN)):
             raise PayrollStepError(

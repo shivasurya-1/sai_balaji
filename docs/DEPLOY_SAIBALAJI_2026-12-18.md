@@ -113,17 +113,22 @@ venv/bin/python manage.py shell -c "from apps.hrms.services_probation_confirm im
 
 Sign in as Admin and check each of these:
 
-1. **Payroll → Payroll Demo cycle:**
+1. **Payroll → Payroll Demo cycle, Approval step** (attendance is "HR only"):
+   - A new run stops at Approval and waits. Admin or HR sees each employee's attendance for the period, opens a
+     person to change a day (with a reason; every change is logged), then presses **Submit attendance**.
+   - Nobody else is asked or notified. Until it is submitted, the run cannot go on to Earnings & Deductions.
+   - The demo seed submits the demo cycle's attendance as HR, so the demo run shows "Submitted by …".
+2. **Payroll → Payroll Demo cycle, later steps:**
    - The Validation and Payslips steps have **Download salary statement (Excel)**.
    - The loan recovery card shows the 10,000 / 5,000 / 2,000 recoveries.
-2. **Settings → Payroll Configuration → Payroll Run Settings:** "HR only" is selected and readable.
-3. **Settings → Approval Rules:** "Rules per group of employees" lists 12 groups, with "Executive Director" first.
-4. **Settings → Optional Modules:** Expense claims, Timesheets and Referrals are off.
-5. **The employee page:**
+3. **Settings → Payroll Configuration → Payroll Run Settings:** "HR only" is selected and readable.
+4. **Settings → Approval Rules:** "Rules per group of employees" lists 12 groups, with "Executive Director" first.
+5. **Settings → Optional Modules:** Expense claims, Timesheets and Referrals are off.
+6. **The employee page:**
    - It has **Transfer branch** (Head Office HR / Admin only) and **Joining promises**.
    - The salary is entered as **Monthly CTC**, with the take-home box.
-6. **Hire form:** Employment step → Monthly CTC, PF yes/no, ESI. The Review step lists what is still missing.
-7. **Sign-in:** everyone is asked to sign in again once, because the cookies were renamed.
+7. **Hire form:** Employment step → Monthly CTC, PF yes/no, ESI. The Review step lists what is still missing.
+8. **Sign-in:** everyone is asked to sign in again once, because the cookies were renamed.
 
 ## 7. Still open
 

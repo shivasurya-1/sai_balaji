@@ -38,7 +38,20 @@ def _resolve_user_branch(user):
 
 
 def _can_view_approvals(user):
-    return _is_manager(user) or _is_hr(user)
+    return _is_manager(user) or _is_payroll_reviewer(user)
+
+
+def _is_payroll_reviewer(user):
+    """HR / Admin (payroll edit right or settings.edit): sees the run's whole payroll population, scoped to their branch."""
+    from apps.payroll.services_attendance_review import can_review
+
+    return can_review(user)
+
+
+def _out_of_scope(user, cycle):
+    from apps.payroll.services_attendance_review import cycle_in_scope
+
+    return _is_payroll_reviewer(user) and not cycle_in_scope(user, cycle)
 
 
 class AttendancePendingCyclesView(APIView):
@@ -114,6 +127,8 @@ class CycleAttendanceSummaryView(APIView):
             return error('Access denied.', http_status=403)
 
         cycle = get_object_or_404(PayrollCycle, pk=pk)
+        if _out_of_scope(request.user, cycle):
+            return error('Access denied.', http_status=403)
 
         from apps.attendance.models import AttendanceRecord
 
@@ -122,7 +137,7 @@ class CycleAttendanceSummaryView(APIView):
             employee__is_active=True,
         ).select_related('employee')
 
-        if _is_manager(request.user) and not _is_hr(request.user):
+        if _is_manager(request.user) and not _is_payroll_reviewer(request.user):
             # Always scope to direct reportees — a manager with no reportees
             # configured must see an empty table, never every employee.
             records = records.filter(employee__reporting_manager=request.user)
@@ -200,6 +215,12 @@ class CycleAttendanceSummaryView(APIView):
             for row in summary
         ]
 
+        # The payslip's own figures (LOP incl. late marks and unpaid leave, paid days); HR / Admin see the run's whole payroll
+        # population, including people with no attendance record yet.
+        from apps.payroll.services_attendance_review import review_state, with_payroll_figures
+
+        employees = with_payroll_figures(cycle, employees, include_everyone_paid=_is_payroll_reviewer(request.user))
+        cycle_data.update(review_state(cycle, request.user))
         return success('Attendance summary retrieved.', {'cycle': cycle_data, 'employees': employees})
 
 
@@ -213,6 +234,8 @@ class CycleEmployeeDailyView(APIView):
             return error('Access denied.', http_status=403)
 
         cycle = get_object_or_404(PayrollCycle, pk=pk)
+        if _out_of_scope(request.user, cycle):
+            return error('Access denied.', http_status=403)
 
         import uuid as _uuid_mod
         from django.contrib.auth import get_user_model
@@ -227,7 +250,7 @@ class CycleEmployeeDailyView(APIView):
             return error('Employee not found.', http_status=404)
 
         # Managers can only drill into their own direct reportees
-        if _is_manager(request.user) and not _is_hr(request.user):
+        if _is_manager(request.user) and not _is_payroll_reviewer(request.user):
             if employee.reporting_manager_id != request.user.pk:
                 return error('Access denied.', http_status=403)
 
@@ -244,14 +267,8 @@ class CycleEmployeeDailyView(APIView):
         }
 
         STATUS_LABELS = {
-            'present':    'Present',
-            'late':       'Late Arrival',
-            'half_day':   'Half Day',
-            'on_leave':   'On Leave',
-            'weekly_off': 'Week Off',
-            'holiday':    'Holiday',
-            'absent':     'Absent',
-            'incomplete': 'Incomplete',
+            'present': 'Present', 'late': 'Late Arrival', 'half_day': 'Half Day', 'on_leave': 'On Leave',
+            'weekly_off': 'Week Off', 'holiday': 'Holiday', 'absent': 'Absent', 'incomplete': 'Incomplete',
         }
 
         days = []
@@ -270,8 +287,12 @@ class CycleEmployeeDailyView(APIView):
             })
             current += timedelta(days=1)
 
+        from apps.payroll.services_attendance_review import review_state, with_day_details
+
         return success('Daily attendance retrieved.', {
-            'employee_id': employee.employee_id,
-            'full_name':   employee.full_name,
-            'days':        days,
+            'employee_id':   employee.employee_id,
+            'employee_uuid': str(employee.pk),
+            'full_name':     employee.full_name,
+            'days':          with_day_details(cycle, employee, days),
+            'state':         review_state(cycle, request.user),
         })

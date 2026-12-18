@@ -70,6 +70,9 @@ class AttendanceApprovalView(APIView):
         note = request.data.get('comment', '').strip()
         self_approve = bool(request.data.get('self_approve', False))
 
+        if settings_obj and settings_obj.approval_levels == PayrollSettings.APPROVAL_HR:
+            return _submit_hr_only(request, cycle, note)
+
         if level == 'L1':
             manager_row = ManagerAttendanceApproval.objects.filter(
                 cycle=cycle, manager=request.user,
@@ -188,6 +191,23 @@ class AttendanceApprovalView(APIView):
         return error('level must be "L1" or "L2".')
 
 
+def _submit_hr_only(request, cycle, note):
+    """"HR only" mode: no manager sign-off. Admin or HR (payroll edit right / settings.edit) of the run's branch submits the run's
+    attendance after reviewing and correcting it in the run's Approval step; any level sent is treated as that submit."""
+    from apps.payroll.services_attendance_review import can_review, cycle_in_scope
+    from apps.payroll.services_attendance_review_actions import ReviewActionError, submit_attendance
+
+    if not can_review(request.user):
+        return error('Only Admin or HR with payroll rights can submit attendance.', http_status=403)
+    if not cycle_in_scope(request.user, cycle):
+        return error('Access denied.', http_status=403)
+    try:
+        cycle = submit_attendance(request.user, cycle, note=note, ip_address=get_client_ip(request))
+    except ReviewActionError as refused:
+        return error(refused.message, http_status=refused.http_status)
+    return success('Attendance submitted. Payroll can now be computed.', PayrollCycleSerializer(cycle).data)
+
+
 class ManagerAttendanceApprovalListView(APIView):
     """GET per-manager approval status for a cycle.
 
@@ -205,8 +225,12 @@ class ManagerAttendanceApprovalListView(APIView):
 
         # Auto-seed rows for cycles created before this feature existed.
         # Only runs when the cycle is still pending and no rows exist yet.
+        # Never in "HR only" mode: there no manager signs off (Admin / HR submits in the run's Approval step).
+        settings_obj = PayrollSettings.objects.first()
+        is_hr_only = bool(settings_obj and settings_obj.approval_levels == PayrollSettings.APPROVAL_HR)
         if (
-            cycle.status == PayrollCycle.STATUS_ATTENDANCE_PENDING
+            not is_hr_only
+            and cycle.status == PayrollCycle.STATUS_ATTENDANCE_PENDING
             and not ManagerAttendanceApproval.objects.filter(cycle=cycle).exists()
         ):
             managers = list(_cycle_attendance_managers(cycle))

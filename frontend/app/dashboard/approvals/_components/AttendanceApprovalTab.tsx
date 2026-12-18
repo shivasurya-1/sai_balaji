@@ -5,11 +5,10 @@ import { useFetch } from "@/hooks/useFetch";
 import { useT } from "@/hooks/useI18n";
 import clientApi from "@/lib/clientApi";
 import { API } from "@/lib/api/endpoints";
-import type { ManagerApproval } from "@/types/payroll";
-import EmployeeAttendanceRow, { type EmployeeRow } from "./EmployeeAttendanceRow";
+import type { CycleAttendanceSummary } from "@/types/payroll";
 import { formatDate } from "@/lib/formatDate";
 import AttendanceCycleSteps from "./AttendanceCycleSteps";
-import AttendanceTotals from "./AttendanceTotals";
+import AttendanceSummaryTable from "./AttendanceSummaryTable";
 import { AttendanceApprovalStyles } from "./attendanceApprovalStyles";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -27,26 +26,7 @@ interface PendingCycle {
   payslip_count: number;
 }
 
-interface CycleSummary {
-  cycle: {
-    id: string;
-    cycle_start: string;
-    cycle_end: string;
-    pay_date: string;
-    status: string;
-    l1_approver: string | null;
-    l2_approver: string | null;
-    l1_approved_at: string | null;
-    l2_approved_at: string | null;
-    hr_self_approved_at: string | null;
-    manager_approvals: ManagerApproval[];
-    mgr_approved_count: number;
-    mgr_total_count: number;
-    mgr_all_approved: boolean;
-    current_user_pending: boolean;
-  };
-  employees: EmployeeRow[];
-}
+type CycleSummary = CycleAttendanceSummary;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -54,9 +34,6 @@ const fmtDate = (d: string) => formatDate(d);
 
 const fmtMonth = (d: string) =>
   new Date(d).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-
-/** Employees who deserve a second look before sign-off: any absence or loss-of-pay day. */
-const needsAttention = (employee: EmployeeRow) => employee.absent_days > 0 || employee.lop_days > 0;
 
 // ── Main component ─────────────────────────────────────────────────────────────
 
@@ -68,8 +45,6 @@ export default function AttendanceApprovalTab() {
   const [approving,   setApproving]   = useState(false);
   const [apiErr,      setApiErr]      = useState<string | null>(null);
   const [successMsg,  setSuccessMsg]  = useState<string | null>(null);
-  const [query,        setQuery]        = useState("");
-  const [isAttentionOnly, setIsAttentionOnly] = useState(false);
 
   const { data: cycles, loading: cyclesLoading, error: cyclesError, refetch: refetchCycles } =
     useFetch<PendingCycle[]>(API.payroll.pendingApprovalCycles);
@@ -78,13 +53,6 @@ export default function AttendanceApprovalTab() {
     useFetch<CycleSummary>(selectedId ? API.payroll.attendanceSummary(selectedId) : null);
 
   const selected = cycles?.find(c => c.id === selectedId) ?? null;
-
-  const allEmployees = summary?.employees ?? [];
-  const attentionCount = allEmployees.filter(needsAttention).length;
-  const needle = query.trim().toLowerCase();
-  const visibleEmployees = allEmployees.filter(employee =>
-    (!isAttentionOnly || needsAttention(employee)) &&
-    (!needle || `${employee.full_name} ${employee.employee_id} ${employee.department}`.toLowerCase().includes(needle)));
 
   const l1Done            = !!summary?.cycle.l1_approver;
   const l2Done            = !!summary?.cycle.l2_approver;
@@ -171,7 +139,7 @@ export default function AttendanceApprovalTab() {
               type="button"
               className={`aa-cycle${selectedId === c.id ? " is-on" : ""}`}
               aria-pressed={selectedId === c.id}
-              onClick={() => { setSelectedId(c.id); setApiErr(null); setQuery(""); setIsAttentionOnly(false); }}
+              onClick={() => { setSelectedId(c.id); setApiErr(null); }}
             >
               <b>{fmtMonth(c.cycle_start)}</b>
               <small>{fmtDate(c.cycle_start)} → {fmtDate(c.cycle_end)}</small>
@@ -215,7 +183,6 @@ export default function AttendanceApprovalTab() {
                 l2Name={summary.cycle.l2_approver}
                 isHrSelfApproved={Boolean(summary.cycle.hr_self_approved_at)}
               />
-              {allEmployees.length > 0 && <AttendanceTotals employees={allEmployees} />}
             </>
           )}
 
@@ -224,51 +191,10 @@ export default function AttendanceApprovalTab() {
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "40px 20px", justifyContent: "center", fontSize: 13, color: "var(--on-variant)" }}>
               <i className="ti ti-loader-2 animate-spin" style={{ fontSize: 18, color: "var(--primary)" }} /> {t("Loading attendance data…")}
             </div>
-          ) : !summary || summary.employees.length === 0 ? (
-            <div style={{ padding: "40px 20px", textAlign: "center", color: "var(--on-variant)", fontSize: 13 }}>
-              {t("No attendance records found for this period.")}
-            </div>
-          ) : (
-            <>
-            <div className="aa-find">
-              <div className="aa-find-box">
-                <i className="ti ti-search" />
-                <input type="search" placeholder={t("Search name, ID or department…")} aria-label={t("Search employees")} value={query} onChange={e => setQuery(e.target.value)} />
-              </div>
-              <button type="button" className={`aa-filter${isAttentionOnly ? " is-on" : ""}`} aria-pressed={isAttentionOnly} onClick={() => setIsAttentionOnly(v => !v)}>
-                <i className="ti ti-alert-triangle" /> {t("Needs a look ({count})", { count: attentionCount })}
-              </button>
-              <span className="aa-find-count">{t("Showing {shown} of {total}", { shown: visibleEmployees.length, total: allEmployees.length })}</span>
-            </div>
-            {visibleEmployees.length === 0 ? (
-              <div className="aa-empty"><i className="ti ti-mood-check" />{t("Nobody matches. Clear the search or the filter.")}</div>
-            ) : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                <thead>
-                  <tr style={{ borderBottom: "2px solid var(--outline-v)" }}>
-                    {["Employee", "Department", "Present", "Late", "Half Day", "On Leave", "Absent", "LOP Days", "Hrs Worked"].map(h => (
-                      <th key={h} style={{ padding: "10px 12px", textAlign: h === "Employee" || h === "Department" ? "left" : "center", color: "var(--on-variant)", fontWeight: 600, whiteSpace: "nowrap", fontSize: 12 }}>
-                        {t(h)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleEmployees.map(emp => (
-                    <EmployeeAttendanceRow
-                      key={emp.employee_id}
-                      emp={emp}
-                      cycleId={selectedId}
-                      cycleStart={summary.cycle.cycle_start}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            )}
-            </>
-          )}
+          ) : summary ? (
+            <AttendanceSummaryTable key={selectedId} summary={summary} cycleId={selectedId}
+                                    canEditDays={summary.cycle.can_edit_days} onChanged={refetchSummary} />
+          ) : null}
 
           {/* Approval footer */}
           {approvalLevel && !summaryLoading && (

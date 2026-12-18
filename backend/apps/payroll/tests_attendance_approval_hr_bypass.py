@@ -254,13 +254,25 @@ class HrOnlyAttendanceTests(TestCase):
         _login(self.client, 'hr-only@test.com')
 
     def test_new_run_starts_with_attendance_taken_as_checked_by_hr(self):
+        """Renamed behaviour (owner, Dec 2026): the run now WAITS for Admin / HR to review and submit attendance in its Approval
+        step — still no manager rows and no notifications."""
+        from apps.notifications.models import Notification
+
+        before = Notification.objects.count()
         resp = self.client.post(
             reverse('payroll-cycle-list'),
             {'cycle_start': '2026-03-01', 'cycle_end': '2026-03-31', 'pay_date': '2026-04-01'}, format='json',
         )
         self.assertEqual(resp.status_code, 201, resp.data)
         cycle = PayrollCycle.objects.get()
+        self.assertEqual(cycle.status, PayrollCycle.STATUS_ATTENDANCE_PENDING)
+        self.assertIsNone(cycle.attendance_approved_by_l2)
+        self.assertFalse(ManagerAttendanceApproval.objects.filter(cycle=cycle).exists())   # no manager asked
+        self.assertEqual(Notification.objects.count(), before)                              # nobody notified
+        self.assertTrue(AuditLog.objects.filter(action='payroll_attendance_hr_only', object_id=str(cycle.id)).exists())
+
+        submit = self.client.post(reverse('payroll-approve-attendance', kwargs={'pk': cycle.pk}), {'level': 'HR'}, format='json')
+        self.assertEqual(submit.status_code, 200, submit.data)
+        cycle.refresh_from_db()
         self.assertEqual(cycle.status, PayrollCycle.STATUS_ATTENDANCE_APPROVED)
         self.assertEqual(cycle.attendance_approved_by_l2, self.hr_user)
-        self.assertFalse(ManagerAttendanceApproval.objects.filter(cycle=cycle).exists())   # no manager asked
-        self.assertTrue(AuditLog.objects.filter(action='payroll_attendance_hr_only', object_id=str(cycle.id)).exists())

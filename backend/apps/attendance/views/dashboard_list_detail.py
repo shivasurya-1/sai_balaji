@@ -152,9 +152,7 @@ class HRAttendanceDetailView(APIView):
         if not ser.is_valid():
             return error(first_error(ser.errors))
 
-        from apps.attendance.models import AttendanceRecord, AttendanceAuditLog
-        from apps.attendance.services_audit_log import write_audit_log
-        from apps.payroll.models import PayrollCycle
+        from apps.attendance.models import AttendanceRecord
 
         try:
             record = AttendanceRecord.objects.select_related('employee').get(pk=pk)
@@ -164,52 +162,9 @@ class HRAttendanceDetailView(APIView):
         if not _manager_can_access_employee(request.user, record.employee):
             return error('Attendance record not found.', http_status=404)
 
-        locked = PayrollCycle.objects.filter(
-            cycle_start__lte=record.date,
-            cycle_end__gte=record.date,
-            status__in=['paid', 'closed'],
-        ).first()
-        if locked:
-            return error(
-                f'This date is locked — payroll cycle is {locked.get_status_display()}.',
-                http_status=409,
-            )
-
-        data = ser.validated_data
-        # The time that will be on the record after this edit: the one sent, or the one it already has.
-        from apps.attendance.services_manual_punches import todays_clock_in_problem
-        missing_time = todays_clock_in_problem(
-            record.employee, record.date, data.get('status', record.status),
-            data['clock_in'] if 'clock_in' in data else record.first_punch_in,
-        )
-        if missing_time:
-            return error(missing_time, http_status=400)
-        old_val = (
-            f"{record.status} | "
-            f"{record.first_punch_in or '—'} → {record.last_punch_out or '—'}"
-        )
-
-        from apps.attendance.services_hr_edit import apply_hr_edit
-        apply_hr_edit(record, data)
-
-        record.save()
-        # So the employee's own dashboard follows what HR entered (Punch out after an HR punch in).
-        from apps.attendance.services_manual_punches import sync_manual_punches
-        sync_manual_punches(record.employee, record.date, record.first_punch_in, record.last_punch_out, record.status)
-
-        new_val = (
-            f"{record.status} | "
-            f"{record.first_punch_in or '—'} → {record.last_punch_out or '—'}"
-        )
-        write_audit_log(
-            employee=record.employee,
-            date=record.date,
-            event=AttendanceAuditLog.EVENT_MANUALLY_EDITED,
-            performed_by=request.user,
-            record=record,
-            old_value=old_val,
-            new_value=new_val,
-            action='HR manually edited attendance record.',
-            remarks=data.get('reason', ''),
-        )
+        from apps.attendance.services_hr_record_write import HRRecordWriteError, edit_hr_record
+        try:
+            edit_hr_record(request.user, record, ser.validated_data)
+        except HRRecordWriteError as refused:
+            return error(refused.message, http_status=refused.http_status)
         return success('Attendance record updated.', {'record_id': str(record.id)})

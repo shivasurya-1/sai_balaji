@@ -444,3 +444,81 @@ export interface TaxPreviewResult {
   monthly_tds: string;
   effective_rate_pct: string;
 }
+
+// ── Attendance approval screen (payroll attendance-summary / attendance-daily) ──
+// Shared by Approvals → Attendance Approval and the payroll run's Approval step ("HR only" mode).
+
+/** One employee row of a cycle's attendance summary. The payroll fields come from the salary engine's own rules. */
+export interface AttendanceSummaryEmployee {
+  employee_id: string;
+  employee_uuid: string;
+  full_name: string;
+  department: string;
+  designation: string;
+  present_days: number;
+  late_days: number;
+  half_days: number;
+  absent_days: number;
+  on_leave_days: number;
+  /** Loss-of-pay days exactly as the payslip counts them (absent + ½ half days + late-mark LOP + unpaid leave). */
+  lop_days: number;
+  working_hours: number;
+  in_payroll?: boolean;
+  pay_days?: number;
+  late_lop?: number;
+  leave_lop?: number;
+  paid_days?: number;
+}
+
+export interface CycleAttendanceSummary {
+  cycle: {
+    id: string;
+    cycle_start: string;
+    cycle_end: string;
+    pay_date: string;
+    status: string;
+    l1_approver: string | null;
+    l2_approver: string | null;
+    l1_approved_at: string | null;
+    l2_approved_at: string | null;
+    hr_self_approved_at: string | null;
+    manager_approvals: ManagerApproval[];
+    mgr_approved_count: number;
+    mgr_total_count: number;
+    mgr_all_approved: boolean;
+    current_user_pending: boolean;
+    /** "HR" when no manager signs off (Admin / HR reviews and submits in the run), else null. */
+    approval_levels: "HR" | null;
+    is_submitted: boolean;
+    /** Admin / HR may still change days from the run (HR-only mode, not yet submitted). */
+    can_edit_days: boolean;
+    submitted_by: string | null;
+    submitted_at: string | null;
+  };
+  employees: AttendanceSummaryEmployee[];
+}
+
+export interface AttendanceDailyDay {
+  date: string;
+  day: string;
+  status: string;
+  status_label: string;
+  working_hours: number;
+  is_flagged: boolean;
+  record_id: string | null;
+  clock_in: string;
+  clock_out: string;
+  note: string;
+  leave: { type: string; is_unpaid: boolean } | null;
+  hr_changed: boolean;
+  /** Inside the employee's employed window of the period (only these days count for pay). */
+  in_window: boolean;
+}
+
+export interface AttendanceDaily {
+  employee_id: string;
+  employee_uuid: string;
+  full_name: string;
+  days: AttendanceDailyDay[];
+  state: { can_edit_days: boolean };
+}

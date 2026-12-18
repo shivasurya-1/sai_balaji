@@ -76,10 +76,6 @@ class HRAttendanceCreateView(APIView):
 
         import uuid as _uuid_mod
         from django.contrib.auth import get_user_model
-        from apps.attendance.models import AttendanceRecord, AttendanceAuditLog
-        from apps.attendance.services_audit_log import write_audit_log
-        from apps.payroll.models import PayrollCycle
-
         User = get_user_model()
         employee_pk = str(data['employee_id'])
         try:
@@ -94,77 +90,11 @@ class HRAttendanceCreateView(APIView):
         if not _manager_can_access_employee(request.user, employee):
             return error('Employee not found.', http_status=404)
 
-        target_date = data['date']
-
-        # No attendance for a day before the employee joined, with no joining date on record, or after their last working day.
-        # There is no override: HR corrects the joining date first (which is audited), then records the day.
-        from apps.accounts.services_lifecycle_status import attendance_date_problem
-
-        not_employed = attendance_date_problem(employee, target_date)
-        if not_employed:
-            return error(not_employed, http_status=400)
-
-        locked = PayrollCycle.objects.filter(
-            cycle_start__lte=target_date,
-            cycle_end__gte=target_date,
-            status__in=['paid', 'closed'],
-        ).first()
-        if locked:
-            return error(
-                f'This date is locked — payroll cycle is {locked.get_status_display()}.',
-                http_status=409,
-            )
-
-        if AttendanceRecord.objects.filter(employee=employee, date=target_date).exists():
-            return error(
-                'An attendance record already exists for this date. Use edit instead.',
-                http_status=409,
-            )
-
-        clock_in  = data.get('clock_in')
-        clock_out = data.get('clock_out')
-        from apps.attendance.services_manual_punches import todays_clock_in_problem
-        missing_time = todays_clock_in_problem(employee, target_date, data['status'], clock_in)
-        if missing_time:
-            return error(missing_time, http_status=400)
-        total_minutes = 0
-        if clock_in and clock_out:
-            import datetime as _dt
-            _dummy = _dt.date(2000, 1, 1)
-            t_in  = _dt.datetime.combine(_dummy, clock_in)
-            t_out = _dt.datetime.combine(_dummy, clock_out)
-            if t_out < t_in:
-                t_out = _dt.datetime.combine(_dummy + _dt.timedelta(days=1), clock_out)
-            total_minutes = max(0, int((t_out - t_in).total_seconds() / 60))
-
-        record = AttendanceRecord.objects.create(
-            employee=employee,
-            date=target_date,
-            status=data['status'],
-            first_punch_in=clock_in,
-            last_punch_out=clock_out,
-            total_working_minutes=total_minutes,
-            note=data.get('note', ''),
-        )
-
-        # So the employee's own dashboard shows Punch out (not Punch in again) when HR punched them in today.
-        from apps.attendance.services_manual_punches import sync_manual_punches
-        sync_manual_punches(employee, target_date, clock_in, clock_out, record.status)
-
-        write_audit_log(
-            employee=employee,
-            date=target_date,
-            event=AttendanceAuditLog.EVENT_MANUALLY_EDITED,
-            performed_by=request.user,
-            record=record,
-            old_value='No Record',
-            new_value=(
-                f"{record.status} | "
-                f"{record.first_punch_in or '—'} → {record.last_punch_out or '—'}"
-            ),
-            action='HR manually created attendance record.',
-            remarks=data.get('reason', ''),
-        )
+        from apps.attendance.services_hr_record_write import HRRecordWriteError, create_hr_record
+        try:
+            record = create_hr_record(request.user, employee, data)
+        except HRRecordWriteError as refused:
+            return error(refused.message, http_status=refused.http_status)
 
         return success('Attendance record created.', {'record_id': str(record.id)}, http_status=201)
 

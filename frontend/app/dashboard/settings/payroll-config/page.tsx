@@ -174,7 +174,7 @@ export default function PayrollConfigPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[12px] font-semibold mb-1" style={{ color: "var(--on-bg)" }}>{t("Attendance Approval Levels")}</label>
-                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{draft.approval_levels === "HR" ? t("No manager sign-off and no notifications: HR checks and corrects attendance inside the payroll run before computing pay") : t("Who must approve attendance before payroll can run")}</div>
+                    <div className="text-[11px] mb-2" style={{ color: "var(--outline)" }}>{draft.approval_levels === "HR" ? t("No manager sign-off: Admin or HR reviews and corrects attendance in the payroll run's Approval step and submits it before payroll is computed") : t("Who must approve attendance before payroll can run")}</div>
                     <div className="flex gap-2">
                       {(["HR", "L1", "L1_L2"] as const).map(level => (
                         <button

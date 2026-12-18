@@ -7,6 +7,7 @@ import { API } from "@/lib/api/endpoints";
 import type { PayrollSettings } from "@/types/payroll";
 import PayrollPeriodStep      from "./PayrollPeriodStep";
 import ApprovalStep           from "./ApprovalStep";
+import HrAttendanceApprovalStep from "./HrAttendanceApprovalStep";
 import EarningsDeductionsStep from "./EarningsDeductionsStep";
 import ReimbBonusesStep       from "./ReimbBonusesStep";
 import CalculationStep        from "./CalculationStep";
@@ -62,10 +63,12 @@ export default function RunPayrollWizard({
   const jumped = useRef(false);
 
   const showReimb = !!(settings?.enable_reimbursements || settings?.enable_bonuses);
+  // "HR only": no manager sign-off — Admin / HR reviews, corrects and submits attendance in the Approval step itself.
+  const isHrOnly = settings?.approval_levels === "HR";
 
   const STEPS: StepDef[] = [
     { key: "period",     label: "Period Setup",    icon: "ti-calendar"      },
-    { key: "approval",   label: "Approval",        icon: "ti-user-check"    },
+    { key: "approval",   label: isHrOnly ? "Attendance approval" : "Approval", icon: "ti-user-check" },
     { key: "earnings",   label: "Earn. & Deduct.", icon: "ti-cash"          },
     ...(showReimb ? [{ key: "reimb", label: "Reimb. & Bonuses", icon: "ti-gift" }] : []),
     { key: "calc",       label: "Calculation",     icon: "ti-calculator"    },
@@ -161,7 +164,10 @@ export default function RunPayrollWizard({
           isAdmin={isAdmin}
         />
       )}
-      {currentKey === "approval" && cycleId && (
+      {currentKey === "approval" && cycleId && isHrOnly && (
+        <HrAttendanceApprovalStep cycleId={cycleId} onNext={next} onBack={back} />
+      )}
+      {currentKey === "approval" && cycleId && !isHrOnly && (
         <ApprovalStep cycleId={cycleId} settings={settings} onNext={next} onBack={back} />
       )}
       {currentKey === "earnings" && cycleId && (
