@@ -14,11 +14,11 @@ vi.mock("@/components/ToastProvider", () => ({ useToast: () => toast }));
 
 import HrAttendanceApprovalStep from "./HrAttendanceApprovalStep";
 
-const PENDING = {
+const PENDING: CycleAttendanceSummary["cycle"] = {
   id: "cycle-1", cycle_start: "2025-11-01", cycle_end: "2025-11-30", pay_date: "2025-12-01", status: "attendance_pending",
   l1_approver: null, l2_approver: null, l1_approved_at: null, l2_approved_at: null, hr_self_approved_at: null,
   manager_approvals: [], mgr_approved_count: 0, mgr_total_count: 0, mgr_all_approved: false, current_user_pending: false,
-  approval_levels: "HR" as const, is_submitted: false, can_edit_days: true, submitted_by: null, submitted_at: null,
+  approval_levels: "HR", is_submitted: false, can_edit_days: true, submitted_by: null, submitted_at: null,
 };
 
 function summary(cycle = PENDING): CycleAttendanceSummary {
